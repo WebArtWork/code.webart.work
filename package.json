@@ -1,14 +1,14 @@
 {
-	"name": "ai-constructor-app",
-	"version": "0.2.0",
-	"description": "The Agent App starter of the IT Kamianets AI Framework: an Angular app on the ngx-default template that drives an agent over its HTTP API.",
+	"name": "waw-code-app",
+	"version": "0.1.0",
+	"description": "The wawCode app: a web client for the wawCode coding agent (waw-code --serve), built from the IT Kamianets AI Framework Agent App starter.",
 	"license": "MIT",
 	"private": true,
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/IT-Kamianets/ai-constructor-app.git"
+		"url": "git+https://github.com/WebArtWork/waw-code-app.git"
 	},
-	"homepage": "https://ai.itkamianets.com/constructors/app",
+	"homepage": "https://ai.itkamianets.com/agents/waw-code",
 	"engines": {
 		"node": ">=24"
 	},

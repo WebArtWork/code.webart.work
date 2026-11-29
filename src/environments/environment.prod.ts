@@ -6,7 +6,7 @@ export const environment: {
 	 * own id.
 	 */
 	appId: string;
-	/** The address the connect screen suggests: an agent on this computer, at its usual port. */
+	/** The address the connect screen suggests: `waw-code --serve` on this computer, at its default port. */
 	defaultAgentUrl: string;
 	defaultLanguage: string;
 	languages: AppLanguage[];
@@ -21,8 +21,8 @@ export const environment: {
 	};
 } = {
 	production: true,
-	appId: 'agent-app',
-	defaultAgentUrl: 'http://127.0.0.1:53011',
+	appId: 'waw-code',
+	defaultAgentUrl: 'http://127.0.0.1:53012',
 	defaultLanguage: 'ua',
 	languages: [
 		{

@@ -1,8 +1,8 @@
 {
 	"_id": "",
-	"name": "Agent App",
-	"title": "Agent App",
-	"description": "Chat with an AI agent on your computer: projects, sessions, tool calls and approvals.",
+	"name": "wawCode",
+	"title": "wawCode",
+	"description": "The wawCode coding agent in your browser: projects, sessions, tool calls and approvals for the Web Art Work and IT Kamianets frameworks.",
 	"image": "/logo.png",
 	"siteUrl": "http://localhost:4200",
 	"locale": "uk_UA",

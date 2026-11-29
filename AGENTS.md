@@ -1,16 +1,32 @@
-# Agent Guide
+# Agent Guide: wawCode app (waw-code-app)
 
-This is the **Agent App** constructor of the IT Kamianets AI Framework (AI ITKP): the starter
-repository for an app that drives an agent over its HTTP API. Clone it under your app's name and build
-from here. The agent itself runs elsewhere, usually on the user's computer; the app talks to it only
-through the [`ai-api-schema`](https://github.com/IT-Kamianets/ai-api-schema) contract.
+The **wawCode app** is the web client of [wawCode](https://github.com/WebArtWork/waw-code-cli), the
+coding agent for the Web Art Work and IT Kamianets frameworks. The developer runs `waw-code --serve`
+in the folder to work on; the app connects to it, keeps the developer's projects and sessions, and
+shows the chat with tool calls and approvals.
 
-The app is built on the [ngx-default](https://github.com/IT-Kamianets/ngx-default) template and its
-`@wawjs/*` packages, like the framework sites. It is an **app behind a Google sign-in**, not a
-prerendered marketing site: see "Differences from the ngx-default template" below.
+It was started from the IT Kamianets AI Framework **Agent App** starter
+([`ai-constructor-app`](https://github.com/IT-Kamianets/ai-constructor-app)), so its history begins
+with the starter's commits and the rest of this guide is the starter's, with wawCode's values.
+Fixes every agent app needs go into the starter first, then come here.
 
-Status: 0.2.0, built against `ai-api-schema` 0.1. Web only for now; Capacitor (Android, iOS) and
-Electron (desktop) come later.
+- Repository: https://github.com/WebArtWork/waw-code-app
+- Agent: https://github.com/WebArtWork/waw-code-cli (`waw-code --serve`: port 53012, allows
+  `http://localhost:4200`; more origins with `WAW_CODE_CORS_ORIGINS`)
+- Framework docs: https://ai.itkamianets.com/agents/waw-code
+
+Status: 0.1.0, on the starter 0.2.0. Web only; not deployed yet (no domain chosen). Not tried live
+past the sign-in page.
+
+wawCode values: `appId: 'waw-code'` (projects at `agentApps/waw-code/users/{uid}/projects`),
+`defaultAgentUrl: 'http://127.0.0.1:53012'`, name wawCode in `company.json` and `index.html`. The
+mock agent (`npm run mock-agent`) listens on 53012 too.
+
+## Use it
+
+1. In the repository or workspace to work on: `waw-code --serve`. It prints the address and token.
+2. `npm start` here, open http://localhost:4200, sign in with Google, paste the address and token.
+3. Create a project, start a session in it, and give wawCode a task.
 
 ## Quick Reference
 
@@ -63,18 +79,8 @@ Electron (desktop) come later.
 - Keep privileged work out of the app: files, installation and editors run on the agent host only.
 - Pairing and remote access are open security questions of the framework. The `ai-core` HTTP API
   listens on the agent's computer only by default; do not invent a pairing scheme as if it were final.
-- In a browser the agent must allow the app's origin: `agent.serve({ corsOrigins: ['http://localhost:4200'] })`.
-
-## Start an app from this starter
-
-1. Clone under your app's name; set `name` in `package.json`.
-2. Rebrand: `company.json` (name, description, `siteUrl` once deployed), `index.html` (title,
-   description), `src/assets/logo.png` and `favicon.png`.
-3. Set `appId` in `environment.prod.ts` to your app's id (lowercase, dashes). It keeps your app's
-   projects apart from other apps in the shared Firestore. To use your own Firebase project instead,
-   replace the `firebase` config and copy the `agentApps` rule.
-4. Set `defaultAgentUrl` to your agent's usual address.
-5. Add the screens your agent needs; keep the chat, approvals and stop flow.
+- In a browser the agent must allow the app's origin: `waw-code --serve` allows `http://localhost:4200`;
+  a deployed app's origin goes into `WAW_CODE_CORS_ORIGINS`.
 
 ## Package guidance
 
@@ -109,13 +115,15 @@ and phone width.
 
 ## Deploying
 
-Any static host works: serve `dist/app/browser` with every unknown path answered by `index.html`
-(on GitHub Pages copy `index.html` to `404.html`). Add the domain to Firebase Auth authorized domains
-and to the agent's `corsOrigins`.
+Not deployed yet. Any static host works: serve `dist/app/browser` with every unknown path answered by
+`index.html` (on GitHub Pages copy `index.html` to `404.html`). Add the domain to Firebase Auth
+authorized domains, and tell users to start `waw-code --serve` with `WAW_CODE_CORS_ORIGINS=<the app's origin>`
+(or add the domain to the CLI's default origins).
 
 ## Next steps
 
-- Check the app against a live `ai-core` agent with a model, signed in, end to end.
+- Sign in and try it end to end against `waw-code --serve` with Claude.
+- Choose a domain and deploy; add it to the CLI's default origins.
 - Capacitor (Android, iOS) and Electron (desktop, served from an `app://` protocol, not `file://`).
 - Render Markdown in replies; show token usage from `done` events; session titles and deletion once
   the schema has them.

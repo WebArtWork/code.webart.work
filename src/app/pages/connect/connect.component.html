@@ -108,8 +108,13 @@
 			</form>
 
 			<p class="app-hint mt-6">
-				<span translate>In a browser, start the agent with</span>
-				<code class="mono">corsOrigins: ['{{ origin }}']</code>.
+				<span translate>Start wawCode in the folder to work on with</span>
+				<code class="mono">waw-code --serve</code>.
+				@if (origin !== 'http://localhost:4200') {
+					<span translate>To allow this address, add</span>
+					<code class="mono">WAW_CODE_CORS_ORIGINS={{ origin }}</code
+					>.
+				}
 				<span translate>The token stays on this device.</span>
 				@if (agent.connection()) {
 					<button type="button" class="link-btn ml-1" (click)="forget()" translate>

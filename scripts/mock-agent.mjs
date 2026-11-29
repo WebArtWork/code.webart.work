@@ -1,7 +1,7 @@
 // A development-only mock of an ai-core agent: it speaks the ai-api-schema HTTP API with a
 // scripted turn, so the app can be built and reviewed without a model or a real agent.
 //
-//   node scripts/mock-agent.mjs            # http://127.0.0.1:53011, token dev-token
+//   node scripts/mock-agent.mjs            # http://127.0.0.1:53012 (wawCode's port), token dev-token
 //   PORT=4000 TOKEN=secret node scripts/mock-agent.mjs
 //
 // Every turn streams text, a read tool call with its result, then a tool that needs approval.
@@ -11,7 +11,7 @@
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 
-const PORT = Number(process.env.PORT ?? 53011);
+const PORT = Number(process.env.PORT ?? 53012);
 const TOKEN = process.env.TOKEN ?? 'dev-token';
 const ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:4200,http://127.0.0.1:4200').split(
   ',',

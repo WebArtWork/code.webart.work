@@ -1,56 +1,43 @@
-# ai-constructor-app
+# waw-code-app
 
-The **Agent App** starter of the [IT Kamianets AI Framework](https://ai.itkamianets.com) (AI ITKP):
-start here to build an app that drives an AI agent over its HTTP API.
+The **wawCode app**: a web client for [wawCode](https://github.com/WebArtWork/waw-code-cli), the coding
+agent for the Web Art Work and IT Kamianets frameworks. Built from the Agent App starter of the
+[IT Kamianets AI Framework](https://ai.itkamianets.com) (`ai-constructor-app`).
 
-> Status: **0.2.0**. Built on the [ngx-default](https://github.com/IT-Kamianets/ngx-default) template.
-> Google sign-in, projects saved to the account, and a streaming chat with tool calls and approvals,
-> against the [`ai-api-schema`](https://github.com/IT-Kamianets/ai-api-schema) 0.1 contract. Web only
-> for now; phone and desktop builds come later. See [AGENTS.md](AGENTS.md).
+> Status: **0.1.0**. Google sign-in, projects saved to the account, and a streaming chat with tool
+> calls and approvals. Web only, not deployed yet. See [AGENTS.md](AGENTS.md).
 
-## What the app does
+## Use it
 
-- **Sign in** with Google. Projects are saved to the account, so they follow the user to every device.
-- **Connect**: enter the agent address and the token it printed. The app calls `GET /v1/info`, shows
-  the agent, its model and its tools, and refuses an agent whose `schemaVersion` it does not speak.
-  The token stays on this device.
-- **Projects**: group the agent's sessions the way you work. Create, rename and delete projects, start
-  a session in a project, move sessions between projects. Sessions started elsewhere show under
-  "Not in a project".
-- **Session**: send a message and watch the turn stream in: reply text, tool calls, results, errors,
-  and an approval card for tools that change something (**Deny**, **Always for this session**,
-  **Approve**). **Stop** (or Esc) cancels the turn. A message written while a turn runs waits for it.
-- **Profile and settings**: the Google account and sign out, theme, language, and the agent
-  connection.
+1. Install wawCode ([waw-code-cli](https://github.com/WebArtWork/waw-code-cli)), then in the
+   repository or workspace to work on:
 
-## Start
+   ```bash
+   waw-code --serve      # http://127.0.0.1:53012 and a token
+   ```
 
-```bash
-git clone https://github.com/IT-Kamianets/ai-constructor-app my-agent-app
-cd my-agent-app
-rm -rf .git && git init
-npm install
-npm start            # http://localhost:4200
-```
+2. Start the app:
 
-Then follow "Start an app from this starter" in [AGENTS.md](AGENTS.md): rebrand, set your `appId`,
-add your screens.
+   ```bash
+   npm install
+   npm start             # http://localhost:4200
+   ```
 
-## Connect to an agent
+3. Sign in with Google, paste the address and token, create a project and start a session.
 
-An agent built on [`ai-core`](https://github.com/IT-Kamianets/ai-core) serves the API with
-`agent.serve()`. A browser only lets the app call it when the agent allows the app's origin:
+`waw-code --serve` allows `http://localhost:4200`. For an app on another address, start it with
+`WAW_CODE_CORS_ORIGINS=<the app's origin>`. The token stays on your device; projects (names and
+session ids) are saved to your Google account.
 
-```ts
-const server = await agent.serve({ port: 53011, corsOrigins: ['http://localhost:4200'] });
-console.log(server.url, server.token);
-```
+## Pages
 
-Paste `server.url` and `server.token` into the connect screen.
-
-No agent at hand? `npm run mock-agent` starts a scripted mock on `http://127.0.0.1:53011` with the
-token `dev-token`, allowed from `http://localhost:4200`. It streams a turn with a tool call and an
-approval request; a message containing "fail" makes the tool fail. It is a development aid only.
+| Page | What it does |
+|---|---|
+| Sign in | Google sign-in; required for everything else. |
+| Connect | The wawCode address and token; shows the model and tools. |
+| Projects | Your projects with their sessions: create, rename, delete, start a session, move sessions. |
+| Session | The chat: replies, tool calls, approvals (Deny, Always for this session, Approve), Stop. |
+| Profile | Account and sign out, theme, language, the wawCode connection. |
 
 ## Scripts
 
@@ -58,8 +45,8 @@ approval request; a message containing "fail" makes the tool fail. It is a devel
 |---|---|
 | `npm start` | Dev server on http://localhost:4200. |
 | `npm run build` | Production build in `dist/app/browser`. |
-| `npm test` | Unit tests of the agent client, the transcript model and project grouping (Vitest). |
-| `npm run mock-agent` | The scripted development agent. |
+| `npm test` | Unit tests (Vitest). |
+| `npm run mock-agent` | A scripted agent on port 53012 (token `dev-token`) for UI work without a model. |
 
 ## License
 
