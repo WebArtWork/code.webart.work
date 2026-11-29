@@ -1,4 +1,4 @@
-import type { SessionSummary } from 'ai-api-schema';
+import type { SessionSummary } from '@wawjs/ai-api-schema';
 
 /**
  * A project groups sessions of one agent. The agent API has no projects, so the app keeps them in

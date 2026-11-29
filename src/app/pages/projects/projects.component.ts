@@ -4,7 +4,7 @@ import { form, maxLength, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
 import { ButtonDirective, ConfirmService, InputComponent } from '@wawjs/ngx-ui';
-import type { SessionSummary } from 'ai-api-schema';
+import type { SessionSummary } from '@wawjs/ai-api-schema';
 import { describeError } from '../../feature/agent/agent-client';
 import { AgentService } from '../../feature/agent/agent.service';
 import type { Project } from '../../feature/projects/project.interface';

@@ -1,6 +1,6 @@
 import { computed, inject, Service, signal } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
-import type { AgentInfo } from 'ai-api-schema';
+import type { AgentInfo } from '@wawjs/ai-api-schema';
 import { environment } from '../../../environments/environment';
 import { AgentClient, type Connection } from './agent-client';
 

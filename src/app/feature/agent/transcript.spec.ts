@@ -1,4 +1,4 @@
-import type { Event, Session } from 'ai-api-schema';
+import type { Event, Session } from '@wawjs/ai-api-schema';
 import {
 	addUserMessage,
 	applyEvent,

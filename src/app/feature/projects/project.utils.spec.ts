@@ -1,4 +1,4 @@
-import type { SessionSummary } from 'ai-api-schema';
+import type { SessionSummary } from '@wawjs/ai-api-schema';
 import type { Project } from './project.interface';
 import { cleanProjectName, groupSessions } from './project.utils';
 

@@ -1,4 +1,4 @@
-import { type Event, isCompatible, SCHEMA_VERSION, schemas } from 'ai-api-schema';
+import { type Event, isCompatible, SCHEMA_VERSION, schemas } from '@wawjs/ai-api-schema';
 
 /**
  * Cheap checks of what the agent sends, read from the ai-api-schema JSON Schema itself: the event

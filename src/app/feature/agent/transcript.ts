@@ -1,4 +1,4 @@
-import type { Access, ErrorCode, Event, Session } from 'ai-api-schema';
+import type { Access, ErrorCode, Event, Session } from '@wawjs/ai-api-schema';
 
 /**
  * The chat transcript as the screen shows it, built from saved session messages and from streamed

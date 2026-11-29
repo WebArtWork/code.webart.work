@@ -1,4 +1,4 @@
-import type { SessionSummary } from 'ai-api-schema';
+import type { SessionSummary } from '@wawjs/ai-api-schema';
 import type { Project, ProjectGroup } from './project.interface';
 
 /** The longest project name Firestore rules accept. */

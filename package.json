@@ -25,11 +25,11 @@
 		"@angular/forms": "22.3.0",
 		"@angular/platform-browser": "22.3.0",
 		"@angular/router": "22.3.0",
+		"@wawjs/ai-api-schema": "^0.1.0",
 		"@wawjs/ngx-core": "22.0.17",
 		"@wawjs/ngx-default": "22.0.5",
 		"@wawjs/ngx-translate": "22.0.17",
 		"@wawjs/ngx-ui": "22.0.17",
-		"ai-api-schema": "github:IT-Kamianets/ai-api-schema",
 		"firebase": "^13.4.0",
 		"rxjs": "7.8.2",
 		"tslib": "2.9.1"

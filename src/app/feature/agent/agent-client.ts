@@ -8,7 +8,7 @@ import type {
 	SendMessageRequest,
 	Session,
 	SessionList,
-} from 'ai-api-schema';
+} from '@wawjs/ai-api-schema';
 import { readSse } from './sse';
 import { checkEvent, checkResponse, ContractError } from './validate';
 
