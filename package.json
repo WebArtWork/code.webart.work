@@ -16,7 +16,16 @@
 		"start": "ng serve",
 		"build": "ng build --configuration=production",
 		"test": "vitest run",
-		"mock-agent": "node scripts/mock-agent.mjs"
+		"mock-agent": "node scripts/mock-agent.mjs",
+		"electron:install": "cd electron && npm ci",
+		"electron:sync": "npm run build && cap sync @capawesome/capacitor-electron",
+		"electron:dev": "node tools/electron/dev.mjs",
+		"electron:run": "npm run electron:sync && cap run @capawesome/capacitor-electron",
+		"electron:pack": "npm run electron:sync && cd electron && npm run pack",
+		"electron:pack:win": "npm run electron:sync && cd electron && npm run pack:win",
+		"electron:pack:mac": "npm run electron:sync && cd electron && npm run pack:mac",
+		"electron:pack:linux": "npm run electron:sync && cd electron && npm run pack:linux",
+		"electron:release": "npm run electron:sync && cd electron && npm run release"
 	},
 	"dependencies": {
 		"@angular/common": "22.3.0",
@@ -28,6 +37,7 @@
 		"@capacitor/android": "^9.0.0",
 		"@capacitor/core": "^9.0.0",
 		"@capacitor/ios": "^9.0.0",
+		"@capawesome/capacitor-electron": "^0.2.3",
 		"@wawjs/ai-api-schema": "^0.1.0",
 		"@wawjs/ngx-core": "22.0.17",
 		"@wawjs/ngx-default": "22.0.5",

@@ -47,6 +47,22 @@ session ids) are saved to your Google account.
 | `npm run build` | Production build in `dist/app/browser`. |
 | `npm test` | Unit tests (Vitest). |
 | `npm run mock-agent` | A scripted agent on port 53012 (token `dev-token`) for UI work without a model. |
+| `npm run electron:install` | Once: installs the desktop app's dependencies in `electron/`. |
+| `npm run electron:dev` | `ng serve` in the desktop app with live reload. |
+| `npm run electron:run` | The production build in the desktop app. |
+| `npm run electron:pack` | Installer for the current OS in `electron/dist` (also `:win`, `:mac`, `:linux`; mac needs macOS). |
+
+## Desktop app (Electron)
+
+Built with [`@capawesome/capacitor-electron`](https://capawesome.io/docs/sdks/capacitor/electron/) in
+`electron/`. The packaged app runs at `capacitor-electron://localhost`, so start the agent with
+`WAW_CODE_CORS_ORIGINS=capacitor-electron://localhost` (`electron:dev` uses `http://localhost:4200`).
+
+Releases and auto-update: bump `version` in `electron/package.json`, commit, then push a matching
+tag (`git tag v0.1.1`, `git push origin v0.1.1`). `.github/workflows/electron-release.yml` builds
+Windows (NSIS), macOS (dmg + zip) and Linux (AppImage + deb) and uploads them to the GitHub release.
+Installed apps check that release on start and every 4 hours, download the update and install it on
+quit. macOS auto-update only works for signed builds (see the secrets in the workflow).
 
 ## License
 

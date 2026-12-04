@@ -1,0 +1,48 @@
+/** @type {import('electron-builder').Configuration} */
+module.exports = {
+  appId: 'waw.code.agent',
+  productName: 'waw Code',
+  artifactName: 'wawCode-${version}-${os}-${arch}.${ext}',
+  directories: {
+    output: 'dist',
+    buildResources: 'assets',
+  },
+  files: [
+    'build/**/*',
+    'app/**/*',
+    'generated/**/*',
+    // `assets` is also the electron-builder `buildResources` directory, whose
+    // contents are NOT packaged by default. Include it explicitly so the
+    // splash screen (and any other runtime assets) ship in the app.
+    'assets/**/*',
+    'package.json',
+    // Platform runtime + plugins, prepared by `capacitor-electron vendor`.
+    { from: 'vendor/node_modules', to: 'node_modules' },
+  ],
+  // Installers and update metadata (latest*.yml) go to GitHub Releases.
+  // electron-updater reads the same settings from app-update.yml at runtime.
+  // The release tag is `v` + the version in electron/package.json.
+  publish: {
+    provider: 'github',
+    owner: 'WebArtWork',
+    repo: 'waw-code-app',
+    releaseType: 'release',
+  },
+  // Auto-update targets: NSIS on Windows, zip on macOS, AppImage on Linux.
+  win: {
+    target: ['nsis'],
+  },
+  nsis: {
+    oneClick: true,
+    perMachine: false,
+  },
+  mac: {
+    target: ['dmg', 'zip'],
+    category: 'public.app-category.developer-tools',
+  },
+  linux: {
+    target: ['AppImage', 'deb'],
+    category: 'Development',
+    maintainer: 'WebArtWork',
+  },
+};
