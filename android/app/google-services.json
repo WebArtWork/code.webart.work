@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "393420038189",
+    "project_id": "webart-work",
+    "storage_bucket": "webart-work.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:393420038189:android:b075296c23915eace9d8a4",
+        "android_client_info": {
+          "package_name": "waw.code.agent"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "393420038189-f6q1hc1gcfhuisb3le4ca6hmdsl1gkoa.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPWGQajWZtJjZtP5mO87DmUdZc0abZafY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "393420038189-f6q1hc1gcfhuisb3le4ca6hmdsl1gkoa.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "393420038189-2bt55j92ojv7qm8v49uj32tasfsam07m.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "waw.code.agent"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
