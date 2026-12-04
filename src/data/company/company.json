@@ -4,7 +4,7 @@
 	"title": "wawCode",
 	"description": "The wawCode coding agent in your browser: projects, sessions, tool calls and approvals for the Web Art Work and IT Kamianets frameworks.",
 	"image": "/logo.png",
-	"siteUrl": "http://localhost:4200",
+	"siteUrl": "https://code.webart.work",
 	"locale": "uk_UA",
 	"defaultSeo": {
 		"robots": "noindex, nofollow"

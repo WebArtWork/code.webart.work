@@ -94,5 +94,8 @@
 	"No agent saved on this device.": "На цьому пристрої немає збереженого агента.",
 	"Forget token on this device": "Забути токен на цьому пристрої",
 	"The address and token were removed from this device.": "Адресу й токен видалено з цього пристрою.",
-	"The token is kept on this device only and is sent only to the agent.": "Токен зберігається лише на цьому пристрої й надсилається тільки агентові."
+	"The token is kept on this device only and is sent only to the agent.": "Токен зберігається лише на цьому пристрої й надсилається тільки агентові.",
+	"Sign in to the desktop app": "Вхід у застосунок для комп’ютера",
+	"Continue with Google here, then return to the desktop app.": "Продовжте з Google тут, а потім поверніться до застосунку на комп’ютері.",
+	"This link has expired. Start the sign-in again from the desktop app.": "Термін дії посилання минув. Почніть вхід знову із застосунку на комп’ютері."
 }

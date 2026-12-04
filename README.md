@@ -5,7 +5,7 @@ agent for the Web Art Work and IT Kamianets frameworks. Built from the Agent App
 [IT Kamianets AI Framework](https://ai.itkamianets.com) (`ai-constructor-app`).
 
 > Status: **0.1.0**. Google sign-in, projects saved to the account, and a streaming chat with tool
-> calls and approvals. Web only, not deployed yet. See [AGENTS.md](AGENTS.md).
+> calls and approvals. On the web at https://code.webart.work and as a desktop app. See [AGENTS.md](AGENTS.md).
 
 ## Use it
 
@@ -16,7 +16,7 @@ agent for the Web Art Work and IT Kamianets frameworks. Built from the Agent App
    waw-code --serve      # http://127.0.0.1:53012 and a token
    ```
 
-2. Start the app:
+2. Open https://code.webart.work or the desktop app, or run it locally:
 
    ```bash
    npm install
@@ -25,8 +25,8 @@ agent for the Web Art Work and IT Kamianets frameworks. Built from the Agent App
 
 3. Sign in with Google, paste the address and token, create a project and start a session.
 
-`waw-code --serve` allows `http://localhost:4200`. For an app on another address, start it with
-`WAW_CODE_CORS_ORIGINS=<the app's origin>`. The token stays on your device; projects (names and
+`waw-code --serve` allows `http://localhost:4200`. For the site and the desktop app, start it with
+`WAW_CODE_CORS_ORIGINS=https://code.webart.work,capacitor-electron://localhost`. The token stays on your device; projects (names and
 session ids) are saved to your Google account.
 
 ## Pages
@@ -63,6 +63,16 @@ tag (`git tag v0.1.1`, `git push origin v0.1.1`). `.github/workflows/electron-re
 Windows (NSIS), macOS (dmg + zip) and Linux (AppImage + deb) and uploads them to the GitHub release.
 Installed apps check that release on start and every 4 hours, download the update and install it on
 quit. macOS auto-update only works for signed builds (see the secrets in the workflow).
+
+Google sign-in in the desktop app opens the system browser on the app's `/desktop-auth` page, served
+by the desktop app itself on `localhost`, and returns the Google account to it
+(`electron/google-auth.ts`).
+
+## Deploy
+
+Pushes to `master` publish `dist/app/browser` to the `gh-pages` branch for https://code.webart.work
+(`.github/workflows/deploy.yml`, needs the `SSH_PRIVATE_KEY` secret; the domain is in `CNAME`).
+`404.html` is a copy of `index.html`, so deep links such as `/session/:id` work.
 
 ## License
 
