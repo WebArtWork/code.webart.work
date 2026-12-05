@@ -85,6 +85,25 @@ fail. Development only.
 
 ## Desktop app (Electron)
 
+### Install on Ubuntu
+
+```bash
+# Node.js 24 with npm: the app installs agents such as wawCode with it
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+sudo apt install -y nodejs
+
+# The newest wawCode desktop app (.deb); it updates itself from GitHub Releases
+URL=$(curl -s https://api.github.com/repos/WebArtWork/code.webart.work/releases/latest | grep -o 'https://[^"]*linux-amd64.deb')
+wget -O /tmp/wawcode.deb "$URL"
+sudo apt install -y /tmp/wawcode.deb
+
+# Optional: Ollama for local models (install it here; the app then downloads models)
+curl -fsSL https://ollama.com/install.sh | sh
+```
+
+Then open **wawCode** from the applications menu. Windows (`.exe`) and macOS (`.dmg`) installers are on
+the [releases page](https://github.com/WebArtWork/code.webart.work/releases).
+
 Built with [`@capawesome/capacitor-electron`](https://capawesome.io/docs/sdks/capacitor/electron/) in
 `electron/`. The packaged app runs at `capacitor-electron://localhost`. Agents it installs (This computer) already
 allow that origin; a wawCode you start yourself needs `--cors capacitor-electron://localhost`
