@@ -13,7 +13,7 @@ with the starter's commits, and starter releases are merged in (add the starter 
 its `master`). The rest of this guide is the starter's, with wawCode's values and its desktop app.
 Fixes every agent app needs go into the starter first, then come here.
 
-- Repository: https://github.com/WebArtWork/waw-code-app, site https://code.webart.work
+- Repository: https://github.com/WebArtWork/code.webart.work, site https://code.webart.work; desktop releases at https://github.com/WebArtWork/code.webart.work/releases
 - Agent: https://github.com/WebArtWork/waw-code-cli, published as `@wawjs/waw-code`
   (`waw-code --serve`: port 53012, this computer only, allows `http://localhost:4200`; more origins with
   `--cors <origins>` or `WAW_CODE_CORS_ORIGINS`, both comma-separated)

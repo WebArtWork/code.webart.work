@@ -25,7 +25,7 @@ module.exports = {
   publish: {
     provider: 'github',
     owner: 'WebArtWork',
-    repo: 'waw-code-app',
+    repo: 'code.webart.work',
     releaseType: 'release',
   },
   // Auto-update targets: NSIS on Windows, zip on macOS, AppImage on Linux.
