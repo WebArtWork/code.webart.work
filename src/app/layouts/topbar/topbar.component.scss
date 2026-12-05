@@ -23,9 +23,11 @@
 .topbar-link {
 	display: inline-flex;
 	align-items: center;
+	gap: 0.5rem;
 	min-height: 2.75rem;
-	padding: 0 0.75rem;
-	border-radius: var(--radius-btn);
+	padding: 0 1rem;
+	border: 1px solid transparent;
+	border-radius: 999px;
 	font-size: 0.875rem;
 	font-weight: 500;
 	color: var(--c-text);
@@ -37,8 +39,9 @@
 }
 
 .topbar-link--active {
-	color: var(--c-text-strong);
-	background: var(--c-bg-tertiary);
+	color: var(--c-accent-text);
+	background: var(--c-accent-soft);
+	border-color: color-mix(in oklab, var(--c-accent) 22%, transparent);
 }
 
 .topbar-agent {
@@ -49,7 +52,7 @@
 	max-width: 14rem;
 	min-height: 2.75rem;
 	padding: 0 0.75rem;
-	border-radius: var(--radius-btn);
+	border-radius: 999px;
 	font-size: 0.8125rem;
 	color: var(--c-text);
 

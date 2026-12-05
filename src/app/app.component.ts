@@ -20,7 +20,7 @@ import { TrPipe } from './shared/translate/tr.pipe';
 	template: `
 		<a class="skip-link" href="#main">{{ 'Skip to content' | tr }}</a>
 		<wbutton-styles />
-		<div class="flex flex-col" [class]="site() ? 'min-h-dvh' : 'h-dvh'">
+		<div class="flex flex-col" [class]="site() ? 'min-h-dvh' : 'h-dvh app-backdrop'">
 			<app-topbar />
 			<main
 				id="main"

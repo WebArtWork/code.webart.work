@@ -9,6 +9,18 @@
 	--c-secondary: #c53d3d;
 	--c-secondary-hover: #962a2a;
 
+	/* accent (the indigo of the chat: send button, active pills, icons) */
+	--c-accent: #4f46e5;
+	--c-accent-hover: #4338ca;
+	--c-accent-soft: #eceefe;
+	--c-accent-text: #3730a3;
+
+	/* app pages backdrop: two soft glows on the page surface */
+	--bg-app:
+		radial-gradient(52rem 34rem at 0% 0%, rgba(99, 102, 241, 0.12), transparent 62%),
+		radial-gradient(46rem 32rem at 100% 100%, rgba(37, 110, 255, 0.1), transparent 62%),
+		var(--c-bg-primary);
+
 	/* surfaces */
 	--c-bg-primary: #f3f4f7;
 	--c-bg-secondary: #ffffff;
@@ -78,6 +90,17 @@
 /* ========= modes ========= */
 html[data-mode='dark'] {
 	color-scheme: dark;
+
+	/* accent */
+	--c-accent: #5b5bd6;
+	--c-accent-hover: #6e6ee0;
+	--c-accent-soft: rgba(124, 124, 248, 0.18);
+	--c-accent-text: #c7c9ff;
+
+	--bg-app:
+		radial-gradient(52rem 34rem at 0% 0%, rgba(124, 124, 248, 0.16), transparent 62%),
+		radial-gradient(46rem 32rem at 100% 100%, rgba(37, 110, 255, 0.12), transparent 62%),
+		var(--c-bg-primary);
 
 	/* surfaces */
 	--c-bg-primary: #282828;
