@@ -27,6 +27,15 @@
 							>folder_open</span
 						><span class="max-sm:sr-only">{{ 'Projects' | tr }}</span></a
 					>
+					<a
+						class="topbar-link theme-interactive theme-focus"
+						routerLink="/remote"
+						routerLinkActive="topbar-link--active"
+						ariaCurrentWhenActive="page"
+						><span class="material-symbols-outlined text-[20px]" aria-hidden="true"
+							>devices</span
+						><span class="max-sm:sr-only">{{ 'Remote launch' | tr }}</span></a
+					>
 					@if (hostAvailable) {
 						<a
 							class="topbar-link theme-interactive theme-focus"

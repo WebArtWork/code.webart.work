@@ -105,6 +105,7 @@ Web app, or wawCode from a terminal:
   - `agentApps/{appId}/users/{uid}`: `theme` (`light` or `dark`), `language`, `updatedAt`.
   - `agentApps/{appId}/users/{uid}/agents/{agentId}`: `url`, `name`, `updatedAt`; `agentId` is a hash of
     the address (`savedAgentId`), so one address has one entry.
+  - `agentApps/{appId}/users/{uid}/devices/{deviceId}` with `commands`, `sessions` and `sessions/{id}/log`: the remote launch relay (see `docs/relay.md`, rules still to be added).
   - Each Google account reads and writes only its own documents; the rules allow only these fields. A
     new field needs a rule change first. The old `projects` rule stays for apps before 0.3.
 - **Projects and sessions belong to the agent** (`/v1/projects`, `/v1/sessions`). The app never stores
