@@ -6,7 +6,7 @@
 	"private": true,
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/WebArtWork/waw-code-app.git"
+		"url": "git+https://github.com/WebArtWork/code.webart.work.git"
 	},
 	"homepage": "https://ai.itkamianets.com/agents/waw-code",
 	"engines": {
