@@ -6,12 +6,20 @@ agent for the Web Art Work and IT Kamianets frameworks. Built from the Agent App
 ([`ai-constructor-app`](https://github.com/IT-Kamianets/ai-constructor-app)); its history begins with
 the starter's commits, and starter updates are merged in.
 
-> Status: **0.2.0**, on the Agent App starter 0.3: a prerendered landing page, Google sign-in, settings
+> Status: **0.3.0**, on the Agent App starter 0.4: a prerendered landing page, Google sign-in, settings
 > that follow the account, and the chat from [`@wawjs/ai-ngx`](https://github.com/IT-Kamianets/ai-ngx)
 > against the [`ai-api-schema`](https://github.com/IT-Kamianets/ai-api-schema) 0.2 contract. On the web
-> at https://code.webart.work and as a desktop app (Electron). See [AGENTS.md](AGENTS.md).
+> at https://code.webart.work and as a desktop app (Electron) that installs and runs wawCode and local
+> models itself. See [AGENTS.md](AGENTS.md).
 
 ## Use it
+
+**Desktop app**: open **This computer**, install wawCode, set its provider (Claude with an
+`ANTHROPIC_API_KEY`, or Ollama: install it and download a model there, or point to Ollama on another
+computer), then **Use**. Choose the model for new sessions in Profile and settings. Installing needs
+[Node.js 24](https://nodejs.org) with npm on the computer.
+
+**Web app, or wawCode from a terminal**:
 
 1. Install wawCode (Node.js 24 or newer), then start it in the repository or workspace to work on:
 
@@ -51,7 +59,12 @@ wawCode does the work and keeps the data; the app shows it.
   move sessions between projects.
 - **Session**: send a task and watch the turn stream in: reply text, tool calls, results, and an approval
   card for tools that change something (Deny, Always for this session, Approve). Stop cancels the turn.
-- **Profile**: the Google account and sign out, theme, language, and this device's wawCode connection.
+- **Profile and settings**: the Google account and sign out, theme, language, the agent to work with and
+  the model new sessions run on (wawCode lists its provider's models).
+- **This computer** (desktop app): install wawCode or other agents from the
+  [catalog](https://ai.itkamianets.com/agents.json), run them, set their provider (Claude or Ollama, also
+  Ollama on another computer), API keys and autostart; install Ollama and download the models that fit
+  the computer. The agents run on this computer and answer only on it.
 
 ## Scripts
 
@@ -59,7 +72,7 @@ wawCode does the work and keeps the data; the app shows it.
 |---|---|
 | `npm start` | Dev server on http://localhost:4200. |
 | `npm run build` | Production build: prerendered pages, the browser shell, `sitemap.xml` and `robots.txt` in `dist/app/browser`. |
-| `npm test` | Unit tests: settings and saved addresses logic, translations (Vitest). |
+| `npm test` | Unit tests: settings, saved addresses and model choice logic, translations (Vitest). |
 | `npm run dev-agent` | A scripted development agent on `http://127.0.0.1:53012` (token `dev-token`), for UI work without a model. |
 | `npm run electron:install` | Once: installs the desktop app's dependencies in `electron/`. |
 | `npm run electron:dev` | `ng serve` in the desktop app with live reload. |
@@ -73,8 +86,11 @@ fail. Development only.
 ## Desktop app (Electron)
 
 Built with [`@capawesome/capacitor-electron`](https://capawesome.io/docs/sdks/capacitor/electron/) in
-`electron/`. The packaged app runs at `capacitor-electron://localhost`, so start wawCode with
-`--cors capacitor-electron://localhost` (`electron:dev` uses `http://localhost:4200`, allowed by default).
+`electron/`. The packaged app runs at `capacitor-electron://localhost`. Agents it installs (This computer) already
+allow that origin; a wawCode you start yourself needs `--cors capacitor-electron://localhost`
+(`electron:dev` uses `http://localhost:4200`, allowed by default). The host is the `AiHost` plugin of
+[`@wawjs/ai-host`](https://github.com/IT-Kamianets/ai-host), found by `capacitor sync`; agents and their
+settings live in the app's user data folder (`ai-host`).
 
 Releases and auto-update: bump `version` in `electron/package.json`, commit, then push a matching tag
 (`git tag v0.1.1`, `git push origin v0.1.1`). `.github/workflows/electron-release.yml` builds Windows

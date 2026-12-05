@@ -137,9 +137,95 @@
 			</p>
 		}
 
+		@if (choice.options().length) {
+			<div class="mt-4 grid gap-2">
+				<label
+					class="text-sm font-medium text-[var(--c-text-strong)]"
+					for="agent-choice"
+					translate
+					>Agent to work with</label
+				>
+				<select
+					id="agent-choice"
+					class="theme-focus min-h-11 max-w-md rounded-[var(--radius)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-[var(--c-text)]"
+					[disabled]="switching()"
+					(change)="useAgent($event)"
+				>
+					@if (!agent.connected()) {
+						<option value="" selected translate>Choose an agent</option>
+					}
+					@for (option of choice.options(); track option.url) {
+						<option
+							[value]="option.url"
+							[selected]="agent.connected() && option.url === agent.connection()?.url"
+						>
+							{{ option.label }}{{ option.local ? ' · ' + localLabel() : '' }}
+						</option>
+					}
+				</select>
+			</div>
+		}
+		@if (switchError(); as message) {
+			<div class="app-alert mt-3" role="alert">
+				<span class="material-symbols-outlined text-[20px]" aria-hidden="true">error</span>
+				<p>{{ message }}</p>
+			</div>
+		}
+
+		@if (agent.connected()) {
+			<div class="mt-4 grid gap-2">
+				<label
+					class="text-sm font-medium text-[var(--c-text-strong)]"
+					for="model-choice"
+					translate
+					>Model for new sessions</label
+				>
+				<select
+					id="model-choice"
+					class="theme-focus min-h-11 max-w-md rounded-[var(--radius)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-[var(--c-text)]"
+					[disabled]="!choice.models()"
+					(change)="setModel($event)"
+				>
+					<option value="" [selected]="!choice.model()">
+						{{ defaultLabel()
+						}}{{
+							choice.models()?.default ? ' (' + choice.models()?.default + ')' : ''
+						}}
+					</option>
+					@for (model of otherModels(); track model.id) {
+						<option [value]="model.id" [selected]="model.id === choice.model()">
+							{{ model.label || model.id
+							}}{{ model.sizeBytes ? ' · ' + size(model.sizeBytes) : '' }}
+						</option>
+					}
+				</select>
+				@if (choice.modelsError(); as message) {
+					<p class="app-hint">{{ message }}</p>
+				} @else {
+					<p class="app-hint" translate>
+						The agent lists the models its provider has. Sessions keep the model they
+						started with.
+					</p>
+				}
+			</div>
+		}
+
 		<div class="mt-4 flex flex-wrap gap-3">
+			@if (host.available) {
+				<a
+					wbutton
+					type="secondary"
+					icon="computer"
+					[outlined]="true"
+					routerLink="/computer"
+				>
+					<span translate>Agents and models on this computer</span>
+				</a>
+			}
 			<a wbutton type="secondary" icon="cable" [outlined]="true" routerLink="/connect">
-				<span [translate]="agent.info() ? 'Change agent' : 'Connect to an agent'"></span>
+				<span
+					[translate]="agent.info() ? 'Another agent by address' : 'Connect to an agent'"
+				></span>
 			</a>
 			@if (agent.connection()) {
 				<button wbutton type="danger" icon="key_off" [text]="true" (wClick)="forget()">

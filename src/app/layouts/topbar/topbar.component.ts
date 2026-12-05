@@ -15,6 +15,7 @@ import type { Language } from '@wawjs/ngx-translate';
 import type { AppLanguage } from '../../../environments/environment.prod';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { AuthService } from '../../feature/auth/auth.service';
+import { HostService } from '../../feature/host/host.service';
 import { companyProfile } from '../../feature/company/company.data';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
@@ -41,6 +42,8 @@ export class TopbarComponent {
 
 	protected readonly account = this._auth.account;
 	protected readonly agentInfo = inject(AiAgentStore).info;
+	/** The desktop app can install agents and models on this computer. */
+	protected readonly hostAvailable = inject(HostService).available;
 	/** Prerendered pages show neither the sign-in link nor the avatar until Firebase answers. */
 	protected readonly authReady = signal(false);
 	protected readonly homeLabel = this._translateService.translate('wawCode, home page');

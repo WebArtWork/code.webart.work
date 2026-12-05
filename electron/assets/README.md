@@ -1,9 +1,9 @@
 # Build resources
 
-Place your app icons here for packaging with electron-builder:
+App icons for packaging with electron-builder:
 
-- `icon.icns` — macOS (or a 1024x1024 `icon.png`, converted automatically)
-- `icon.ico` — Windows
-- `icon.png` — Linux (512x512 or larger)
+- `icon.png`: the wawCode icon at 1024 x 1024; electron-builder converts it for macOS, Windows and Linux.
+- `icon.icns` (macOS) and `icon.ico` (Windows) are optional; they win over `icon.png`.
+- `splash.html`: the screen shown while the desktop app starts.
 
 See https://www.electron.build/configuration/icons for details.

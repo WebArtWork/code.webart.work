@@ -1,19 +1,28 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { type AgentInfo, describeError } from '@wawjs/ai-client';
 import { AiAgentStore, AiConnectComponent } from '@wawjs/ai-ngx';
 import { TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
 import type { SavedAgent } from '../../feature/saved-agents/saved-agents.interface';
 import { SavedAgentsService } from '../../feature/saved-agents/saved-agents.service';
+import { HostService } from '../../feature/host/host.service';
+import type { HostAgent } from '@wawjs/ai-host';
 
 /**
  * Connect to an agent with <ai-connect>, or pick an address saved to the account. Addresses are saved
  * without tokens: on a device that has no token for an address, the user pastes it once.
  */
 @Component({
-	imports: [AiConnectComponent, ButtonDirective, InputComponent, FormField, TranslateDirective],
+	imports: [
+		RouterLink,
+		AiConnectComponent,
+		ButtonDirective,
+		InputComponent,
+		FormField,
+		TranslateDirective,
+	],
 	templateUrl: './connect.component.html',
 })
 export class ConnectComponent {
@@ -25,6 +34,11 @@ export class ConnectComponent {
 	protected readonly agent = inject(AiAgentStore);
 	/** This app's origin: `waw-code --serve` allows http://localhost:4200, other origins need --cors. */
 	protected readonly origin = typeof location === 'undefined' ? '' : location.origin;
+	protected readonly host = inject(HostService);
+	/** Agents this desktop app runs: connected without a token to paste. */
+	protected readonly localAgents = computed(() =>
+		(this.host.agents() ?? []).filter((item) => item.running),
+	);
 	protected readonly savedAgents = this._saved.agents;
 	protected readonly savedError = this._saved.error;
 	/**
@@ -43,6 +57,26 @@ export class ConnectComponent {
 	protected readonly tokenForm = form(this._tokenModel, (path) => {
 		required(path.token, { message: 'Paste the token the agent printed.' });
 	});
+
+	constructor() {
+		void this.host.start();
+	}
+
+	protected async useLocal(item: HostAgent): Promise<void> {
+		this.busyId.set(item.name);
+		this.itemError.set(null);
+		try {
+			await this.agent.connect({ url: item.url, token: item.token });
+			this._goNext();
+			if (!this._route.snapshot.queryParamMap.get('next')) {
+				void this._router.navigate(['/projects']);
+			}
+		} catch (error) {
+			this.itemError.set({ id: item.name, message: describeError(error) });
+		} finally {
+			this.busyId.set(null);
+		}
+	}
 
 	protected isCurrent(item: SavedAgent): boolean {
 		return this.agent.connected() && this.agent.connection()?.url === item.url;

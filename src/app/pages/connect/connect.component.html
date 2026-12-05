@@ -1,4 +1,62 @@
 <div class="app-page grid max-w-2xl gap-6">
+	@if (host.available) {
+		<section class="app-card p-5 sm:p-6" aria-labelledby="local-title">
+			<h2
+				id="local-title"
+				class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]"
+				translate
+			>
+				On this computer
+			</h2>
+			@if (localAgents().length) {
+				<ul class="mt-4 grid gap-3" role="list">
+					@for (item of localAgents(); track item.name) {
+						<li
+							class="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border border-[var(--c-border)] p-3"
+						>
+							<div class="min-w-0 flex-1">
+								<p class="font-semibold text-[var(--c-text-strong)]">
+									{{ item.title }}
+								</p>
+								<p class="mono truncate text-sm text-[var(--c-text)]">
+									{{ item.url }}
+								</p>
+							</div>
+							<button
+								wbutton
+								icon="chat"
+								[loading]="busyId() === item.name"
+								(wClick)="useLocal(item)"
+							>
+								<span translate>Use</span>
+							</button>
+							@if (itemError(); as problem) {
+								@if (problem.id === item.name) {
+									<p class="w-full text-sm" role="alert">{{ problem.message }}</p>
+								}
+							}
+						</li>
+					}
+				</ul>
+			} @else {
+				<p class="mt-3 text-sm text-[var(--c-text)]" translate>
+					No agent runs on this computer yet.
+				</p>
+			}
+			<div class="mt-4">
+				<a
+					wbutton
+					type="secondary"
+					icon="computer"
+					[outlined]="true"
+					routerLink="/computer"
+				>
+					<span translate>Install agents and models</span>
+				</a>
+			</div>
+		</section>
+	}
+
 	@for (key of connectKey(); track key) {
 		<ai-connect (connected)="onConnected($event)" (continue)="openProjects()">
 			<span translate>Start wawCode in the folder to work on with</span>

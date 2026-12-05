@@ -27,6 +27,15 @@
 						ariaCurrentWhenActive="page"
 						>{{ 'Projects' | tr }}</a
 					>
+					@if (hostAvailable) {
+						<a
+							class="topbar-link theme-interactive theme-focus"
+							routerLink="/computer"
+							routerLinkActive="topbar-link--active"
+							ariaCurrentWhenActive="page"
+							>{{ 'This computer' | tr }}</a
+						>
+					}
 					@if (agentInfo(); as info) {
 						<a
 							class="topbar-agent theme-interactive theme-focus"

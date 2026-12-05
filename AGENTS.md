@@ -3,7 +3,9 @@
 The **wawCode app** is the client of [wawCode](https://github.com/WebArtWork/waw-code-cli), the coding
 agent for the Web Art Work and IT Kamianets frameworks. The developer runs `waw-code --serve` in the
 folder to work on; the app connects to it and shows wawCode's projects and sessions and the chat with
-tool calls and approvals.
+tool calls and approvals. In the desktop app it is also wawCode's host: it installs `@wawjs/waw-code`
+(and other catalog agents) on this computer and runs it, and installs Ollama with local models, with
+[`@wawjs/ai-host`](https://github.com/IT-Kamianets/ai-host). No terminal needed.
 
 It was started from the IT Kamianets AI Framework **Agent App** starter
 ([`ai-constructor-app`](https://github.com/IT-Kamianets/ai-constructor-app)), so its history begins
@@ -28,8 +30,9 @@ pages**. Built on the full [ngx-default](https://github.com/IT-Kamianets/ngx-def
 landing, sign-in and not-found pages are prerendered with their SEO tags; every page behind the sign-in
 renders in the browser only (`RenderMode.Client`, served from `index.csr.html`) and is `noindex`.
 
-Status: 0.2.0, on the Agent App starter 0.3.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.1,
-`@wawjs/ai-client` 0.1). Web (https://code.webart.work) and desktop (Electron, `electron/`); the
+Status: 0.3.0, on the Agent App starter 0.4.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
+`@wawjs/ai-client` 0.1.1, `@wawjs/ai-host` 0.1.3). 0.3.0: the agent and the model of new sessions are
+chosen in settings, and the desktop app hosts agents and local models (`/computer`). Web (https://code.webart.work) and desktop (Electron, `electron/`); the
 Capacitor Android and iOS projects (`android/`, `ios/`) are generated but not released.
 
 wawCode values: `appId: 'waw-code'`, `defaultAgentUrl: 'http://127.0.0.1:53012'`, name wawCode in
@@ -37,6 +40,12 @@ wawCode values: `appId: 'waw-code'`, `defaultAgentUrl: 'http://127.0.0.1:53012'`
 The dev agent (`npm run dev-agent`) listens on 53012 too.
 
 ## Use it
+
+Desktop app: open **This computer**, install wawCode, set its provider (Claude with an API key, or
+Ollama with a downloaded model, also Ollama on another computer), then **Use**. Pick the model in Profile
+and settings.
+
+Web app, or wawCode from a terminal:
 
 1. In the repository or workspace to work on: `waw-code --serve`. It prints the address and token.
 2. `npm start` here, open http://localhost:4200, sign in with Google, paste the address and token.
@@ -62,11 +71,12 @@ The dev agent (`npm run dev-agent`) listens on 53012 too.
 |---|---|---|---|
 | `/` | Landing: what the app does, how it works, Get started. | prerendered, indexed | none |
 | `/auth` | Sign in with Google (Firebase Auth popup; in the desktop app, the system browser). Goes back to `?next=` after sign-in. | prerendered, `noindex` | signed out |
+| `/connect` | In the desktop app, the agents running on this computer first (Use, no token to paste); `<ai-connect>` (address and token, then the agent card) plus the account's saved agent addresses: connect with this device's token or paste one, remove. | browser | signed in |
 | `/desktop-auth` | Opened in the system browser by the desktop app: Google sign-in, then the tokens go back to the app's server on `127.0.0.1`. | browser, `noindex` | none |
-| `/connect` | `<ai-connect>` (address and token, then the agent card) plus the account's saved agent addresses: connect with this device's token or paste one, remove. | browser | signed in |
-| `/projects` | `<ai-projects>`: the agent's projects and sessions (create, rename, delete, new session, move). | browser | signed in, connected |
+| `/projects` | `<ai-projects>`: the agent's projects and sessions (create, rename, delete, new session, move); new sessions run on the model chosen in settings. | browser | signed in, connected |
 | `/session/:id` | `<ai-chat>`: streamed replies, tool calls, approvals, Stop. | browser | signed in, connected |
-| `/profile` | Google account and sign out; theme and language (synced to the account); this device's agent connection and "forget token". | browser | signed in |
+| `/computer` | Desktop app only (`HostService.available`): agents on this computer (install from the catalog or npm, start, stop, update, remove, provider, Ollama address, API keys, autostart, log) and Ollama (install, start, downloaded and recommended models, downloads with progress). The top bar links it in the desktop app. | browser | signed in |
+| `/profile` | Google account and sign out; theme and language (synced to the account); the agent to work with (agents this desktop app runs, or the current connection) and the model for new sessions (from the agent's `GET /v1/models`); "forget token". | browser | signed in |
 | `/404`, `**` | Not found. | prerendered, `noindex` | none |
 
 ## Where things live
@@ -74,6 +84,9 @@ The dev agent (`npm run dev-agent`) listens on 53012 too.
 | Path | Contents |
 |---|---|
 | `src/app/feature/auth/` | Firebase loading (`firebase.ts`), `AuthService` (Google sign-in; nothing during prerender), `signedInGuard`, `signedOutGuard`, `desktop-google-auth.ts` (sign-in for the desktop app). |
+| `src/app/feature/host/` | `HostService`: `@wawjs/ai-host` for the pages (agents, catalog, Ollama, downloads, busy and error signals); `available` is false in a browser. |
+| `src/app/feature/choice/` | `ChoiceService`: the agents to switch to, the agent's models and the chosen model (per agent address, this device); `choice.utils.ts` (tested). |
+| `electron/` | The desktop app on `@capawesome/capacitor-electron`: `main.ts` (window, Google sign-in in the system browser, auto-update), `capacitor.electron.config.ts` (window, CSP with `127.0.0.1`), `electron-builder.config.js` (installers, GitHub Releases). `capacitor sync` finds the `AiHost` plugin in the app's dependencies. |
 | `src/app/feature/settings/` | Theme and language per account: `settings.api.ts` (Firestore), `SettingsService` (applies the account's values, saves changes), `settings.utils.ts` (tested). |
 | `src/app/feature/saved-agents/` | Agent addresses per account: `saved-agents.api.ts` (Firestore), `SavedAgentsService`, `saved-agents.utils.ts` (ids, normalizing, tested). |
 | `src/app/feature/company/` | The company profile from `company.json` and the head tags and JSON-LD it writes (template code). |
@@ -96,6 +109,11 @@ The dev agent (`npm run dev-agent`) listens on 53012 too.
     new field needs a rule change first. The old `projects` rule stays for apps before 0.3.
 - **Projects and sessions belong to the agent** (`/v1/projects`, `/v1/sessions`). The app never stores
   them.
+- **The chosen model** is kept per agent address in this device's `localStorage` (`<appId>.models`); new
+  sessions send it as `model`. The list comes from the agent, never from the app.
+- **Agents on this computer** (desktop app) are installed under the app's user data folder (`ai-host`),
+  listen on `127.0.0.1` only and allow the app's origin (`capacitor-electron://localhost`). Their tokens
+  and API keys stay on this computer; the app gets tokens to connect and never reads keys back.
 - **The agent token never leaves the device.** `AiAgentStore` keeps the one connection (address and
   token) in this device's `localStorage` (key `<appId>.connection`) and sends the token only to the
   agent. Saved addresses in Firestore never carry a token; on another device the user pastes it once.
@@ -135,6 +153,18 @@ applied (`provideStartupTask('settings')`, at most 3 s), so guards never flash t
 3. Keep the desktop sign-in (`desktop-auth` route, the desktop branch in `AuthService`).
 4. `npm install`, `npm run build`, `npm test`, then check the landing, `/auth` and the connect page
    against `npm run dev-agent`.
+
+## Desktop app
+
+- `npm run electron:install` once (Electron and electron-builder in `electron/`), then
+  `npm run electron:dev` (the dev server in Electron with live reload) or `npm run electron:run`.
+- `npm run electron:pack` (or `:win`, `:mac`, `:linux`) builds installers in `electron/dist`;
+  `.github/workflows/electron-release.yml` builds them on a `v*` tag matching `electron/package.json` and
+  publishes a GitHub release that installed apps update from.
+- Rebrand: `capacitor.config.ts` (`appId`, `appName`), `electron/electron-builder.config.js` (`appId`,
+  `productName`, `artifactName`, `publish`), `electron/package.json`, `electron/assets/icon.png` (1024 x
+  1024) and `splash.html`.
+- Installing agents needs npm from Node.js 24 on the computer; the page says so when it is missing.
 
 ## Developing against an agent
 

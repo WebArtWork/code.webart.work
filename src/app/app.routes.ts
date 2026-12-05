@@ -66,6 +66,14 @@ export const routes: Routes = [
 			import('./pages/session/session.component').then((m) => m.SessionComponent),
 	},
 	{
+		// The desktop app as an agent host: agents and local models on this computer.
+		path: 'computer',
+		data: { meta: { title: 'Агенти й моделі на цьому комп’ютері', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () =>
+			import('./pages/computer/computer.component').then((m) => m.ComputerComponent),
+	},
+	{
 		path: 'profile',
 		data: { meta: { title: 'Профіль і налаштування', robots: PRIVATE } },
 		canActivate: [signedInGuard],
