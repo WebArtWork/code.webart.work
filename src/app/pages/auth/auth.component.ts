@@ -1,15 +1,15 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { TranslateDirective } from '@wawjs/ngx-translate';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { AuthService } from '../../feature/auth/auth.service';
 import { companyProfile } from '../../feature/company/company.data';
+import { TrPipe } from '../../shared/translate/tr.pipe';
 
 @Component({
-	imports: [NgOptimizedImage, ButtonDirective, TranslateDirective],
+	imports: [NgOptimizedImage, ButtonDirective, TrPipe],
 	template: `
-		<div class="app-page flex flex-1 items-center justify-center">
+		<div class="app-page flex flex-1 items-center justify-center py-10">
 			<section class="app-card w-full max-w-md p-8 text-center" aria-labelledby="auth-title">
 				<img
 					class="mx-auto h-14 w-auto"
@@ -23,11 +23,13 @@ import { companyProfile } from '../../feature/company/company.data';
 					id="auth-title"
 					class="mt-5 text-2xl font-semibold tracking-[-0.02em] text-[var(--c-text-strong)]"
 				>
-					<span translate>Sign in to</span> {{ company.name }}
+					<span>{{ 'Sign in to' | tr }}</span> {{ company.name }}
 				</h1>
-				<p class="mt-3 text-sm leading-6 text-[var(--c-text)]" translate>
-					Your projects and the sessions in them are saved to your Google account, so they
-					follow you to every device.
+				<p class="mt-3 text-sm leading-6 text-[var(--c-text)]">
+					{{
+						'Your theme, language and agent addresses are saved to your Google account, so they follow you to every device. Projects and sessions stay with the agent.'
+							| tr
+					}}
 				</p>
 
 				@if (auth.error(); as message) {
@@ -35,7 +37,7 @@ import { companyProfile } from '../../feature/company/company.data';
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true"
 							>error</span
 						>
-						<p [translate]="message">{{ message }}</p>
+						<p>{{ message | tr }}</p>
 					</div>
 				}
 
@@ -46,11 +48,14 @@ import { companyProfile } from '../../feature/company/company.data';
 					[loading]="auth.busy()"
 					(wClick)="signIn()"
 				>
-					<span translate>Sign in with Google</span>
+					<span>{{ 'Sign in with Google' | tr }}</span>
 				</button>
 
-				<p class="app-hint mt-6" translate>
-					The agent token is never stored in your account: it stays on this device.
+				<p class="app-hint mt-6">
+					{{
+						'The agent token is never stored in your account: it stays on this device.'
+							| tr
+					}}
 				</p>
 			</section>
 		</div>

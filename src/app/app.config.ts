@@ -1,6 +1,8 @@
 import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withFetch } from '@angular/common/http';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
+import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
+import { AI_NGX_UA, provideAiAgent } from '@wawjs/ai-ngx';
 import { buildAbsoluteUrl, buildSeoTitleSuffix, provideNgxDefaultSeo } from '@wawjs/ngx-default';
 import { provideNgxCore } from '@wawjs/ngx-core';
 import { provideTranslate } from '@wawjs/ngx-translate';
@@ -10,6 +12,7 @@ import uaTranslations from '../i18n/ua.json';
 import { routes } from './app.routes';
 import { AuthService } from './feature/auth/auth.service';
 import { companyProfile } from './feature/company/company.data';
+import { SettingsService } from './feature/settings/settings.service';
 
 export const appConfig: ApplicationConfig = {
 	providers: [
@@ -21,7 +24,7 @@ export const appConfig: ApplicationConfig = {
 				useTitleSuffix: true,
 				defaults: {
 					// A page without its own title; never the app name, or it would read "<name> | <name>".
-					title: 'Chat with your agent',
+					title: 'Чат з вашим агентом',
 					titleSuffix: buildSeoTitleSuffix(companyProfile),
 					description: companyProfile.defaultSeo.description,
 					image: buildAbsoluteUrl(
@@ -36,17 +39,30 @@ export const appConfig: ApplicationConfig = {
 			siteUrl: companyProfile.siteUrl,
 		}),
 		provideNgxUi(),
-		// The session route reads its id as an input.
-		provideRouter(routes, withComponentInputBinding()),
+		// The session page reads its id as an input.
+		provideRouter(
+			routes,
+			withComponentInputBinding(),
+			withInMemoryScrolling({
+				anchorScrolling: 'enabled',
+				scrollPositionRestoration: 'enabled',
+			}),
+		),
+		provideClientHydration(withEventReplay()),
 		provideTranslate({
 			defaultLanguage: environment.defaultLanguage,
 			languages: environment.languages,
-			// English is the source text; Ukrainian is bundled so the first screen is already translated.
-			translations: { ua: uaTranslations, en: {} },
+			// English is the source text; Ukrainian is bundled (with the ai-ngx components' strings), so
+			// the prerendered pages and the first screen are already translated.
+			translations: { ua: { ...AI_NGX_UA, ...uaTranslations }, en: {} },
 		}),
-		// The app runs in the browser only (index.html sets data-startup="always"): the startup screen
-		// stays until Firebase reports who is signed in, so guards never flash the sign-in page.
+		// The agent connection (address and token) is kept in this device's storage only.
+		provideAiAgent({ storageKey: environment.appId, defaultUrl: environment.defaultAgentUrl }),
+		// The startup screen covers pages rendered in the browser (index.html decides) until Firebase
+		// reports who is signed in, so guards never flash the sign-in page. Prerendered pages show at once.
 		provideStartup(),
 		provideStartupTask('auth', () => inject(AuthService).whenReady()),
+		// Theme and language follow the signed-in account (Firestore), in the browser only.
+		provideStartupTask('settings', () => inject(SettingsService).start()),
 	],
 };

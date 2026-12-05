@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="uk" data-startup="always">
+<html lang="uk" data-startup-language="ua">
 	<head>
 		<meta charset="utf-8" />
-		<title>wawCode</title>
+		<title>wawCode: агент програмування для фреймворків Web Art Work та IT Kamianets</title>
 		<base href="/" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<script>
 			try {
 				const storedMode = localStorage.getItem('theme.mode');
@@ -15,14 +15,42 @@
 			} catch {}
 		</script>
 
+		<!-- Seed tags; the prerender writes each page's own (src/data/company/company.json, app.routes.ts). -->
 		<meta
 			name="description"
-			content="The wawCode coding agent in your browser: projects, sessions, tool calls and approvals for the Web Art Work and IT Kamianets frameworks."
+			content="wawCode у вашому браузері: агент програмування, що знає фреймворки Web Art Work та IT Kamianets. Проєкти й сесії агента, потоковий чат, виклики інструментів і ваші підтвердження. Агент працює на вашому комп'ютері, вхід через Google."
 		/>
-		<!-- An app behind a sign-in: nothing here for search engines. -->
-		<meta name="robots" content="noindex, nofollow" />
+		<meta name="author" content="wawCode" />
+		<meta name="robots" content="index, follow, max-image-preview:large" />
 		<!-- Light --c-bg-primary (the page background); the app updates it to the active mode. -->
 		<meta name="theme-color" content="#f3f4f7" />
+
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="wawCode" />
+		<meta property="og:locale" content="uk_UA" />
+		<meta property="og:url" content="https://code.webart.work/" />
+		<meta
+			property="og:title"
+			content="wawCode: агент програмування для фреймворків Web Art Work та IT Kamianets"
+		/>
+		<meta
+			property="og:description"
+			content="wawCode у вашому браузері: агент програмування, що знає фреймворки Web Art Work та IT Kamianets. Проєкти й сесії агента, потоковий чат, виклики інструментів і ваші підтвердження. Агент працює на вашому комп'ютері, вхід через Google."
+		/>
+		<meta property="og:image" content="https://code.webart.work/images/social.png" />
+
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta
+			name="twitter:title"
+			content="wawCode: агент програмування для фреймворків Web Art Work та IT Kamianets"
+		/>
+		<meta
+			name="twitter:description"
+			content="wawCode у вашому браузері: агент програмування, що знає фреймворки Web Art Work та IT Kamianets. Проєкти й сесії агента, потоковий чат, виклики інструментів і ваші підтвердження. Агент працює на вашому комп'ютері, вхід через Google."
+		/>
+		<meta name="twitter:image" content="https://code.webart.work/images/social.png" />
+
+		<link rel="canonical" href="https://code.webart.work/" />
 		<link rel="icon" type="image/png" href="favicon.png" />
 
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -31,40 +59,38 @@
 			href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
 			rel="stylesheet"
 		/>
-		<!-- Startup screen (ngx-ui provideStartup): shown on every start until the sign-in state is known. -->
+		<!-- Startup screen (ngx-ui provideStartup): covers pages rendered in the browser (the app
+		     behind the sign-in) until the signed-in user is known, and prerendered pages only when the
+		     saved language differs from the prerendered one. -->
 		<script>
 			(function () {
 				var root = document.documentElement;
-				root.classList.add('wstartup-pending');
-				// Safety net in case the app bundle never starts.
-				setTimeout(function () {
-					root.classList.remove('wstartup-pending');
-				}, 15000);
+				var show = !root.hasAttribute('data-prerendered');
+				if (!show) {
+					try {
+						// ngx-translate saves the language through the ngx-core store, which prefixes keys
+						// with 'waStore' by default.
+						var language = localStorage.getItem('waStoretranslate.language');
+						var base = root.getAttribute('data-startup-language');
+						show = !!language && !!base && language !== base;
+					} catch (e) {}
+				}
+				if (show) {
+					root.classList.add('wstartup-pending');
+					// Safety net in case the app bundle never starts.
+					setTimeout(function () {
+						root.classList.remove('wstartup-pending');
+					}, 15000);
+				}
 			})();
 		</script>
 	</head>
 	<body>
 		<div id="wstartup" class="wstartup" role="status" aria-live="polite">
 			<div class="wstartup__content">
-				<img class="wstartup__logo" src="logo.png" alt="" width="64" height="64" />
-				<svg class="wstartup__spinner" viewBox="0 0 50 50" aria-hidden="true">
-					<circle
-						class="wstartup__track"
-						cx="25"
-						cy="25"
-						r="20"
-						fill="none"
-						stroke-width="4"
-					></circle>
-					<circle
-						class="wstartup__arc"
-						cx="25"
-						cy="25"
-						r="20"
-						fill="none"
-						stroke-width="4"
-					></circle>
-				</svg>
+				<div class="wstartup__halo">
+					<img class="wstartup__logo" src="logo.png" alt="" width="128" height="128" />
+				</div>
 				<span class="wstartup__label">Loading</span>
 			</div>
 		</div>

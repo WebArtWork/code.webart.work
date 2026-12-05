@@ -63,11 +63,28 @@
 	width: 0.5rem;
 	height: 0.5rem;
 	border-radius: 50%;
-	background: #16a34a;
+	background: var(--c-success-text);
 }
 
 @media (max-width: 30rem) {
 	.topbar-agent {
 		display: none;
+	}
+}
+
+.topbar-signin {
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding: 0 1rem;
+	border-radius: 999px;
+	background: var(--c-primary);
+	color: var(--c-on-primary);
+	font-size: 0.875rem;
+	font-weight: 600;
+	white-space: nowrap;
+
+	&:hover {
+		background: var(--c-primary-hover);
 	}
 }

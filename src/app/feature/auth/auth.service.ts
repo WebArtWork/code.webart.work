@@ -1,4 +1,5 @@
-import { computed, Service, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { computed, inject, PLATFORM_ID, Service, signal } from '@angular/core';
 import type { Auth, User } from 'firebase/auth';
 import { desktopGoogleTokens, isDesktopApp } from './desktop-google-auth';
 import { getFirebaseApp } from './firebase';
@@ -13,7 +14,8 @@ export interface Account {
 
 /**
  * Google sign-in through Firebase Auth. Every screen past the sign-in page needs an account: the
- * user's projects are stored under it in Firestore.
+ * user's settings and saved agent addresses are stored under it in Firestore. During prerender nobody
+ * is signed in and Firebase is never loaded.
  */
 @Service()
 export class AuthService {
@@ -39,7 +41,11 @@ export class AuthService {
 	readonly error = signal('');
 
 	constructor() {
-		void this._start();
+		if (isPlatformBrowser(inject(PLATFORM_ID))) {
+			void this._start();
+		} else {
+			this._resolveReady();
+		}
 	}
 
 	/** Resolves once Firebase has told whether someone is signed in. */

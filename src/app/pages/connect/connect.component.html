@@ -1,127 +1,132 @@
-<div class="app-page max-w-2xl">
-	@if (agent.info(); as info) {
-		<section class="app-card p-6 sm:p-8" aria-labelledby="agent-title">
-			<p
-				class="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--c-text-muted)]"
+<div class="app-page grid max-w-2xl gap-6">
+	@for (key of connectKey(); track key) {
+		<ai-connect (connected)="onConnected($event)" (continue)="openProjects()">
+			<span translate>Start wawCode in the folder to work on with</span>
+			<code class="mono">waw-code --serve</code>.
+			@if (origin && origin !== 'http://localhost:4200') {
+				<span translate>To allow this address, add</span>
+				<code class="mono">--cors {{ origin }}</code
+				>.
+			}
+		</ai-connect>
+	}
+
+	@if (savedError(); as message) {
+		<div class="app-alert" role="alert">
+			<span class="material-symbols-outlined text-[20px]" aria-hidden="true">error</span>
+			<p [translate]="message">{{ message }}</p>
+		</div>
+	}
+
+	@if (savedAgents()?.length) {
+		<section class="app-card p-5 sm:p-6" aria-labelledby="saved-title">
+			<h2
+				id="saved-title"
+				class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]"
 				translate
 			>
-				Connected agent
-			</p>
-			<h1
-				id="agent-title"
-				class="mt-2 text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]"
-			>
-				{{ info.agent.name }}
-			</h1>
-			<p class="mt-2 text-sm text-[var(--c-text)]">
-				<span translate>Version</span> {{ info.agent.version }} ·
-				<span class="mono">{{ info.model }}</span> ·
-				<span class="mono">{{ agent.url() }}</span>
-			</p>
-			@if (info.agent.description) {
-				<p class="mt-4 leading-7 text-[var(--c-text)]">{{ info.agent.description }}</p>
-			}
-
-			<h2 class="mt-8 text-sm font-semibold text-[var(--c-text-strong)]">
-				{{ info.tools.length }}
-				<span [translate]="info.tools.length === 1 ? 'tool' : 'tools'"></span>
+				Saved agents
 			</h2>
-			@if (info.tools.length) {
-				<ul
-					class="mt-3 divide-y divide-[var(--c-border)] rounded-[var(--radius)] border border-[var(--c-border)]"
-					role="list"
-				>
-					@for (tool of info.tools; track tool.name) {
-						<li class="grid gap-1 px-4 py-3">
-							<div class="flex flex-wrap items-center gap-2">
-								<span class="mono font-semibold text-[var(--c-text-strong)]">{{
-									tool.name
-								}}</span>
-								@for (access of tool.access; track access) {
-									<span
-										class="app-badge"
-										[class.app-badge--warning]="access !== 'read'"
-										>{{ access }}</span
-									>
-								}
+			<p class="app-hint mt-1" translate>
+				Saved to your account without tokens. On another device, paste the token once.
+			</p>
+
+			<ul class="mt-4 grid gap-3" role="list">
+				@for (item of savedAgents(); track item.id) {
+					<li class="rounded-[var(--radius)] border border-[var(--c-border)] p-3">
+						<div class="flex flex-wrap items-center gap-3">
+							<div class="min-w-0 flex-1">
+								<p class="truncate font-semibold text-[var(--c-text-strong)]">
+									{{ item.name || item.url }}
+									@if (isCurrent(item)) {
+										<span class="app-badge app-badge--success ml-1" translate
+											>Connected</span
+										>
+									}
+								</p>
+								<p class="mono truncate text-sm text-[var(--c-text)]">
+									{{ item.url }}
+								</p>
 							</div>
-							<p class="text-sm text-[var(--c-text)]">{{ tool.description }}</p>
-						</li>
-					}
-				</ul>
-			}
+							<div class="flex items-center gap-1">
+								@if (!isCurrent(item)) {
+									<button
+										wbutton
+										type="secondary"
+										icon="cable"
+										[outlined]="true"
+										[loading]="busyId() === item.id"
+										[attr.aria-label]="
+											connectLabel() + ' ' + (item.name || item.url)
+										"
+										(wClick)="pick(item)"
+									>
+										<span translate>Connect</span>
+									</button>
+								}
+								<button
+									class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+									type="button"
+									[attr.aria-label]="
+										removeLabel() + ' ' + (item.name || item.url)
+									"
+									(click)="remove(item)"
+								>
+									<span
+										class="material-symbols-outlined text-[20px]"
+										aria-hidden="true"
+										>delete</span
+									>
+								</button>
+							</div>
+						</div>
 
-			<div class="mt-8 flex flex-wrap gap-3">
-				<button wbutton icon="arrow_forward" iconPos="right" (wClick)="openProjects()">
-					<span translate>Open projects</span>
-				</button>
-				<button wbutton type="secondary" [outlined]="true" (wClick)="change()">
-					<span translate>Change agent</span>
-				</button>
-			</div>
-		</section>
-	} @else {
-		<section class="app-card p-6 sm:p-8" aria-labelledby="connect-title">
-			<h1
-				id="connect-title"
-				class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]"
-				translate
-			>
-				Connect to an agent
-			</h1>
-			<p class="mt-2 text-[var(--c-text)]" translate>
-				Use the address and token the agent prints when it starts.
-			</p>
+						@if (tokenFor() === item.id) {
+							<form
+								class="mt-3 grid gap-3"
+								novalidate
+								(submit)="submitToken($event, item)"
+							>
+								<winput
+									label="Token"
+									type="password"
+									name="saved-agent-token"
+									autocomplete="off"
+									[required]="true"
+									[formField]="tokenForm.token"
+								/>
+								<div class="flex flex-wrap gap-2">
+									<button wbutton [loading]="busyId() === item.id">
+										<span translate>Connect</span>
+									</button>
+									<button
+										wbutton
+										type="secondary"
+										[text]="true"
+										[disableSubmit]="true"
+										(wClick)="cancelToken()"
+									>
+										<span translate>Cancel</span>
+									</button>
+								</div>
+							</form>
+						}
 
-			<form class="mt-6 grid gap-4" novalidate (submit)="connect($event)">
-				<winput
-					label="Agent address"
-					type="url"
-					name="agent-url"
-					autocomplete="url"
-					[required]="true"
-					[formField]="connectForm.url"
-				/>
-				<winput
-					label="Token"
-					type="password"
-					name="agent-token"
-					autocomplete="off"
-					[required]="true"
-					[formField]="connectForm.token"
-				/>
-
-				@if (error(); as message) {
-					<div class="app-alert" role="alert">
-						<span class="material-symbols-outlined text-[20px]" aria-hidden="true"
-							>error</span
-						>
-						<p>{{ message }}</p>
-					</div>
+						@if (itemError(); as problem) {
+							@if (problem.id === item.id) {
+								<div class="app-alert mt-3" role="alert">
+									<span
+										class="material-symbols-outlined text-[20px]"
+										aria-hidden="true"
+										>error</span
+									>
+									<p [translate]="problem.message">{{ problem.message }}</p>
+								</div>
+							}
+						}
+					</li>
 				}
-
-				<div>
-					<button wbutton [loading]="busy()">
-						<span translate>Connect</span>
-					</button>
-				</div>
-			</form>
-
-			<p class="app-hint mt-6">
-				<span translate>Start wawCode in the folder to work on with</span>
-				<code class="mono">waw-code --serve</code>.
-				@if (origin !== 'http://localhost:4200') {
-					<span translate>To allow this address, add</span>
-					<code class="mono">WAW_CODE_CORS_ORIGINS={{ origin }}</code
-					>.
-				}
-				<span translate>The token stays on this device.</span>
-				@if (agent.connection()) {
-					<button type="button" class="link-btn ml-1" (click)="forget()" translate>
-						Forget saved token
-					</button>
-				}
-			</p>
+			</ul>
 		</section>
 	}
 </div>

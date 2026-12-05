@@ -1,18 +1,22 @@
 # waw-code-app
 
-The **wawCode app**: a web client for [wawCode](https://github.com/WebArtWork/waw-code-cli), the coding
+The **wawCode app**: the client for [wawCode](https://github.com/WebArtWork/waw-code-cli), the coding
 agent for the Web Art Work and IT Kamianets frameworks. Built from the Agent App starter of the
-[IT Kamianets AI Framework](https://ai.itkamianets.com) (`ai-constructor-app`).
+[IT Kamianets AI Framework](https://ai.itkamianets.com)
+([`ai-constructor-app`](https://github.com/IT-Kamianets/ai-constructor-app)); its history begins with
+the starter's commits, and starter updates are merged in.
 
-> Status: **0.1.0**. Google sign-in, projects saved to the account, and a streaming chat with tool
-> calls and approvals. On the web at https://code.webart.work and as a desktop app. See [AGENTS.md](AGENTS.md).
+> Status: **0.2.0**, on the Agent App starter 0.3: a prerendered landing page, Google sign-in, settings
+> that follow the account, and the chat from [`@wawjs/ai-ngx`](https://github.com/IT-Kamianets/ai-ngx)
+> against the [`ai-api-schema`](https://github.com/IT-Kamianets/ai-api-schema) 0.2 contract. On the web
+> at https://code.webart.work and as a desktop app (Electron). See [AGENTS.md](AGENTS.md).
 
 ## Use it
 
-1. Install wawCode ([waw-code-cli](https://github.com/WebArtWork/waw-code-cli)), then in the
-   repository or workspace to work on:
+1. Install wawCode (Node.js 24 or newer), then start it in the repository or workspace to work on:
 
    ```bash
+   npm install -g @wawjs/waw-code
    waw-code --serve      # http://127.0.0.1:53012 and a token
    ```
 
@@ -23,56 +27,69 @@ agent for the Web Art Work and IT Kamianets frameworks. Built from the Agent App
    npm start             # http://localhost:4200
    ```
 
-3. Sign in with Google, paste the address and token, create a project and start a session.
+3. Sign in with Google, paste the address and token, pick a project and start a session.
 
-`waw-code --serve` allows `http://localhost:4200`. For the site and the desktop app, start it with
-`WAW_CODE_CORS_ORIGINS=https://code.webart.work,capacitor-electron://localhost`. The token stays on your device; projects (names and
-session ids) are saved to your Google account.
+`waw-code --serve` allows `http://localhost:4200`. For the site and the desktop app, allow their origins
+with `--cors` or `WAW_CODE_CORS_ORIGINS` (both take a comma-separated list):
 
-## Pages
+```bash
+waw-code --serve --cors https://code.webart.work,capacitor-electron://localhost
+```
 
-| Page | What it does |
-|---|---|
-| Sign in | Google sign-in; required for everything else. |
-| Connect | The wawCode address and token; shows the model and tools. |
-| Projects | Your projects with their sessions: create, rename, delete, start a session, move sessions. |
-| Session | The chat: replies, tool calls, approvals (Deny, Always for this session, Approve), Stop. |
-| Profile | Account and sign out, theme, language, the wawCode connection. |
+The token stays on your device. Theme, language and your agent addresses (never tokens) are saved to
+your Google account; projects and sessions are kept by wawCode itself.
+
+## What the app does
+
+wawCode does the work and keeps the data; the app shows it.
+
+- **Landing page**: public and prerendered with its SEO tags, sitemap and social image.
+- **Sign in** with Google. Theme, language and your agent addresses follow you to every device.
+- **Connect**: enter the wawCode address and the token it printed, or pick a saved address. The app calls
+  `GET /v1/info` and shows the agent, its model and its tools.
+- **Projects**: wawCode's projects and sessions. Create, rename and delete projects, start sessions,
+  move sessions between projects.
+- **Session**: send a task and watch the turn stream in: reply text, tool calls, results, and an approval
+  card for tools that change something (Deny, Always for this session, Approve). Stop cancels the turn.
+- **Profile**: the Google account and sign out, theme, language, and this device's wawCode connection.
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
 | `npm start` | Dev server on http://localhost:4200. |
-| `npm run build` | Production build in `dist/app/browser`. |
-| `npm test` | Unit tests (Vitest). |
-| `npm run mock-agent` | A scripted agent on port 53012 (token `dev-token`) for UI work without a model. |
+| `npm run build` | Production build: prerendered pages, the browser shell, `sitemap.xml` and `robots.txt` in `dist/app/browser`. |
+| `npm test` | Unit tests: settings and saved addresses logic, translations (Vitest). |
+| `npm run dev-agent` | A scripted development agent on `http://127.0.0.1:53012` (token `dev-token`), for UI work without a model. |
 | `npm run electron:install` | Once: installs the desktop app's dependencies in `electron/`. |
 | `npm run electron:dev` | `ng serve` in the desktop app with live reload. |
 | `npm run electron:run` | The production build in the desktop app. |
 | `npm run electron:pack` | Installer for the current OS in `electron/dist` (also `:win`, `:mac`, `:linux`; mac needs macOS). |
 
+`npm run dev-agent` is a real `ai-core` agent with a scripted model: projects, sessions, streaming and
+approvals work, and nothing needs a key. A message with "note" asks for approval; "fail" makes the tool
+fail. Development only.
+
 ## Desktop app (Electron)
 
 Built with [`@capawesome/capacitor-electron`](https://capawesome.io/docs/sdks/capacitor/electron/) in
-`electron/`. The packaged app runs at `capacitor-electron://localhost`, so start the agent with
-`WAW_CODE_CORS_ORIGINS=capacitor-electron://localhost` (`electron:dev` uses `http://localhost:4200`).
+`electron/`. The packaged app runs at `capacitor-electron://localhost`, so start wawCode with
+`--cors capacitor-electron://localhost` (`electron:dev` uses `http://localhost:4200`, allowed by default).
 
-Releases and auto-update: bump `version` in `electron/package.json`, commit, then push a matching
-tag (`git tag v0.1.1`, `git push origin v0.1.1`). `.github/workflows/electron-release.yml` builds
-Windows (NSIS), macOS (dmg + zip) and Linux (AppImage + deb) and uploads them to the GitHub release.
+Releases and auto-update: bump `version` in `electron/package.json`, commit, then push a matching tag
+(`git tag v0.1.1`, `git push origin v0.1.1`). `.github/workflows/electron-release.yml` builds Windows
+(NSIS), macOS (dmg and zip) and Linux (AppImage and deb) and uploads them to the GitHub release.
 Installed apps check that release on start and every 4 hours, download the update and install it on
 quit. macOS auto-update only works for signed builds (see the secrets in the workflow).
 
-Google sign-in in the desktop app opens the system browser on the app's `/desktop-auth` page, served
-by the desktop app itself on `localhost`, and returns the Google account to it
-(`electron/google-auth.ts`).
+Google sign-in in the desktop app opens the system browser on the app's `/desktop-auth` page, served by
+the desktop app itself on `localhost`, and returns the Google account to it (`electron/google-auth.ts`).
 
 ## Deploy
 
 Pushes to `master` publish `dist/app/browser` to the `gh-pages` branch for https://code.webart.work
-(`.github/workflows/deploy.yml`, needs the `SSH_PRIVATE_KEY` secret; the domain is in `CNAME`).
-`404.html` is a copy of `index.html`, so deep links such as `/session/:id` work.
+(`.github/workflows/deploy.yml`; the domain is in `CNAME` and `siteUrl`). `404.html` is a copy of the
+browser shell (`index.csr.html`), so deep links such as `/session/:id` work.
 
 ## License
 

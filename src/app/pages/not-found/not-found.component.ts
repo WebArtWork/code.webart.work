@@ -1,9 +1,9 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TranslateDirective } from '@wawjs/ngx-translate';
+import { TrPipe } from '../../shared/translate/tr.pipe';
 
 @Component({
-	imports: [RouterLink, TranslateDirective],
+	imports: [RouterLink, TrPipe],
 	templateUrl: './not-found.component.html',
 })
 export class NotFoundComponent {}

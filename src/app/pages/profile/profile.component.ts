@@ -2,8 +2,9 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { LanguageService, TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
 import { AvatarComponent, ButtonDirective, ThemeService } from '@wawjs/ngx-ui';
-import { AgentService } from '../../feature/agent/agent.service';
+import { AiAgentStore } from '@wawjs/ai-ngx';
 import { AuthService } from '../../feature/auth/auth.service';
+import { SettingsService } from '../../feature/settings/settings.service';
 
 @Component({
 	imports: [RouterLink, AvatarComponent, ButtonDirective, TranslateDirective],
@@ -16,7 +17,8 @@ export class ProfileComponent {
 	private readonly _translate = inject(TranslateService);
 
 	protected readonly auth = inject(AuthService);
-	protected readonly agent = inject(AgentService);
+	protected readonly agent = inject(AiAgentStore);
+	protected readonly settingsError = inject(SettingsService).error;
 	protected readonly mode = computed(() => this._theme.mode() ?? 'light');
 	protected readonly language = this._languages.language;
 	protected readonly languages = computed(() => this._languages.languages());

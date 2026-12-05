@@ -50,6 +50,11 @@
 								"glob": "**/*",
 								"input": "src/assets",
 								"output": "/"
+							},
+							{
+								"glob": "*.json",
+								"input": "src/i18n",
+								"output": "/i18n/"
 							}
 						],
 						"styles": [
@@ -57,7 +62,17 @@
 							"src/styles.scss",
 							"node_modules/@wawjs/ngx-ui/startup.css"
 						],
-						"allowedCommonJsDependencies": []
+						"allowedCommonJsDependencies": [],
+						"server": "src/main.server.ts",
+						"outputMode": "server",
+						"security": {
+							"allowedHosts": [
+								"localhost"
+							]
+						},
+						"ssr": {
+							"entry": "src/server.ts"
+						}
 					},
 					"configurations": {
 						"production": {
@@ -70,7 +85,7 @@
 							"budgets": [
 								{
 									"type": "initial",
-									"maximumWarning": "600kB",
+									"maximumWarning": "700kB",
 									"maximumError": "1MB"
 								},
 								{

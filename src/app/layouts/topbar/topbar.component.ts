@@ -1,17 +1,26 @@
-import { NgOptimizedImage } from '@angular/common';
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { isPlatformBrowser, NgOptimizedImage } from '@angular/common';
+import {
+	Component,
+	ElementRef,
+	PLATFORM_ID,
+	computed,
+	inject,
+	signal,
+	viewChild,
+} from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
-import { LanguageService, TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
+import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
 import { AvatarComponent, ThemeService } from '@wawjs/ngx-ui';
 import type { Language } from '@wawjs/ngx-translate';
 import type { AppLanguage } from '../../../environments/environment.prod';
-import { AgentService } from '../../feature/agent/agent.service';
+import { AiAgentStore } from '@wawjs/ai-ngx';
 import { AuthService } from '../../feature/auth/auth.service';
 import { companyProfile } from '../../feature/company/company.data';
+import { TrPipe } from '../../shared/translate/tr.pipe';
 
 @Component({
 	selector: 'app-topbar',
-	imports: [NgOptimizedImage, RouterLink, RouterLinkActive, AvatarComponent, TranslateDirective],
+	imports: [NgOptimizedImage, RouterLink, RouterLinkActive, AvatarComponent, TrPipe],
 	templateUrl: './topbar.component.html',
 	styleUrl: './topbar.component.scss',
 	host: {
@@ -26,9 +35,17 @@ export class TopbarComponent {
 	private readonly _translateService = inject(TranslateService);
 	private readonly _themeService = inject(ThemeService);
 	private readonly _languageService = inject(LanguageService);
+	private readonly _platformId = inject(PLATFORM_ID);
 
-	protected readonly account = inject(AuthService).account;
-	protected readonly agentInfo = inject(AgentService).info;
+	private readonly _auth = inject(AuthService);
+
+	protected readonly account = this._auth.account;
+	protected readonly agentInfo = inject(AiAgentStore).info;
+	/** Prerendered pages show neither the sign-in link nor the avatar until Firebase answers. */
+	protected readonly authReady = signal(false);
+	protected readonly homeLabel = this._translateService.translate('wawCode, home page');
+	protected readonly profileLabel = this._translateService.translate('Profile and settings of');
+	protected readonly agentLabel = this._translateService.translate('Connected agent');
 
 	protected readonly mode = computed(() => this._themeService.mode() ?? 'light');
 	protected readonly languageMenuOpen = signal(false);
@@ -65,6 +82,12 @@ export class TopbarComponent {
 		this.activeLanguage();
 		return `${this._translateService.translate('Switch language to')()} ${this.getNextLanguage().nativeName}`;
 	});
+
+	constructor() {
+		void this._auth
+			.whenReady()
+			.then(() => this.authReady.set(isPlatformBrowser(this._platformId)));
+	}
 
 	protected toggleMode() {
 		const nextMode = this.mode() === 'dark' ? 'light' : 'dark';

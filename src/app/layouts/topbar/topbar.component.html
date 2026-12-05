@@ -6,9 +6,9 @@
 	>
 		<div class="flex min-w-0 items-center gap-4">
 			<a
-				aria-label="wawCode, projects"
-				class="theme-focus inline-flex shrink-0 items-center gap-3 rounded-md"
-				routerLink="/projects"
+				class="theme-focus inline-flex min-h-11 shrink-0 items-center gap-3 rounded-md"
+				routerLink="/"
+				[attr.aria-label]="homeLabel()"
 			>
 				<img class="h-9 w-auto" alt="" ngSrc="logo.png" width="36" height="36" priority />
 				<span
@@ -25,14 +25,15 @@
 						routerLink="/projects"
 						routerLinkActive="topbar-link--active"
 						ariaCurrentWhenActive="page"
-						translate
-						>Projects</a
+						>{{ 'Projects' | tr }}</a
 					>
 					@if (agentInfo(); as info) {
 						<a
 							class="topbar-agent theme-interactive theme-focus"
 							routerLink="/connect"
-							[attr.aria-label]="'Agent ' + info.agent.name + ', ' + info.model"
+							[attr.aria-label]="
+								agentLabel() + ' ' + info.agent.name + ', ' + info.model
+							"
 						>
 							<span class="topbar-agent__dot" aria-hidden="true"></span>
 							<span class="truncate">{{ info.agent.name }}</span>
@@ -48,7 +49,7 @@
 				class="relative flex items-center gap-1 rounded-full border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-1 shadow-[var(--shadow-sm)]"
 			>
 				<button
-					class="theme-interactive theme-focus inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+					class="theme-interactive theme-focus inline-flex h-11 items-center gap-2 rounded-full px-2.5 text-sm font-medium text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
 					[attr.aria-label]="languageCycleLabel()"
 					(click)="nextLanguage()"
 					type="button"
@@ -65,7 +66,7 @@
 
 				<button
 					#languageMenuToggle
-					class="theme-interactive theme-focus inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)]"
+					class="theme-interactive theme-focus inline-flex h-11 w-9 items-center justify-center rounded-full text-[var(--c-text-strong)] hover:bg-[var(--c-bg-tertiary)]"
 					[attr.aria-controls]="languageMenuOpen() ? 'topbar-language-menu' : null"
 					[attr.aria-expanded]="languageMenuOpen()"
 					[attr.aria-label]="languageMenuLabel()"
@@ -84,7 +85,7 @@
 					>
 						@for (language of languages(); track language.code) {
 							<button
-								class="theme-interactive theme-focus flex w-full items-center gap-3 rounded-[calc(var(--radius-btn)-0.25rem)] px-3 py-2 text-left text-sm text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+								class="theme-interactive theme-focus flex min-h-11 w-full items-center gap-3 rounded-[calc(var(--radius-btn)-0.25rem)] px-3 py-2 text-left text-sm text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
 								[attr.aria-current]="
 									language.code === activeLanguage() ? 'true' : null
 								"
@@ -93,7 +94,7 @@
 							>
 								<img
 									class="h-5 w-7 rounded-[4px] border border-black/10 object-cover"
-									[alt]="language.nativeName"
+									alt=""
 									[ngSrc]="language.flagSrc"
 									width="28"
 									height="20"
@@ -129,18 +130,22 @@
 
 			@if (account(); as user) {
 				<a
-					class="theme-focus inline-flex rounded-full"
+					class="theme-focus inline-flex min-h-11 min-w-11 items-center justify-center rounded-full"
 					routerLink="/profile"
 					routerLinkActive
 					#profileLink="routerLinkActive"
 					[attr.aria-current]="profileLink.isActive ? 'page' : null"
-					[attr.aria-label]="'Profile and settings of ' + (user.name || user.email)"
+					[attr.aria-label]="profileLabel() + ' ' + (user.name || user.email)"
 				>
 					<wavatar
 						[image]="user.photoUrl || undefined"
 						[label]="user.name || user.email"
 					/>
 				</a>
+			} @else if (authReady()) {
+				<a class="topbar-signin theme-interactive theme-focus" routerLink="/auth">{{
+					'Sign in' | tr
+				}}</a>
 			}
 		</div>
 	</div>

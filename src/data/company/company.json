@@ -1,12 +1,23 @@
 {
 	"_id": "",
 	"name": "wawCode",
-	"title": "wawCode",
-	"description": "The wawCode coding agent in your browser: projects, sessions, tool calls and approvals for the Web Art Work and IT Kamianets frameworks.",
+	"title": "wawCode: агент програмування для фреймворків Web Art Work та IT Kamianets",
+	"description": "wawCode у вашому браузері: агент програмування, що знає фреймворки Web Art Work та IT Kamianets. Проєкти й сесії агента, потоковий чат, виклики інструментів і ваші підтвердження. Агент працює на вашому комп'ютері, вхід через Google.",
 	"image": "/logo.png",
+	"logo": "/logo.png",
 	"siteUrl": "https://code.webart.work",
 	"locale": "uk_UA",
 	"defaultSeo": {
-		"robots": "noindex, nofollow"
+		"image": "/images/social.png",
+		"twitterCard": "summary_large_image",
+		"robots": "index, follow, max-image-preview:large"
+	},
+	"structuredData": {
+		"type": "WebApplication",
+		"custom": {
+			"applicationCategory": "DeveloperApplication",
+			"operatingSystem": "Web",
+			"isAccessibleForFree": true
+		}
 	}
 }

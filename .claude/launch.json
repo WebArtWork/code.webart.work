@@ -8,10 +8,10 @@
 			"port": 4200
 		},
 		{
-			"name": "mock-agent",
+			"name": "dev-agent",
 			"runtimeExecutable": "node",
-			"runtimeArgs": ["scripts/mock-agent.mjs"],
-			"port": 53011
+			"runtimeArgs": ["scripts/dev-agent.mjs"],
+			"port": 53012
 		}
 	]
 }

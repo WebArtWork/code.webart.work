@@ -1,23 +1,38 @@
-import { DOCUMENT } from '@angular/common';
-import { Component, effect, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { Component, effect, inject, PLATFORM_ID, signal } from '@angular/core';
+import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { CanonicalService } from '@wawjs/ngx-default';
 import { LanguageService } from '@wawjs/ngx-translate';
 import { ButtonStylesComponent, ThemeService } from '@wawjs/ngx-ui';
 import { environment } from '../environments/environment';
+import { CompanySeoService } from './feature/company/company-seo.service';
+import { FooterComponent } from './layouts/footer/footer.component';
 import { TopbarComponent } from './layouts/topbar/topbar.component';
+import { TrPipe } from './shared/translate/tr.pipe';
 
+/**
+ * Two shells: public pages (route data `site: true`: landing, sign-in, not found) scroll like a site
+ * and end with the footer; the app pages fill the screen and scroll only inside their content.
+ */
 @Component({
 	selector: 'app-root',
-	imports: [RouterOutlet, TopbarComponent, ButtonStylesComponent],
+	imports: [RouterOutlet, TopbarComponent, FooterComponent, ButtonStylesComponent, TrPipe],
 	template: `
-		<a class="skip-link" href="#main">Skip to content</a>
+		<a class="skip-link" href="#main">{{ 'Skip to content' | tr }}</a>
 		<wbutton-styles />
-		<div class="flex h-dvh flex-col">
+		<div class="flex flex-col" [class]="site() ? 'min-h-dvh' : 'h-dvh'">
 			<app-topbar />
-			<main id="main" class="flex min-h-0 flex-1 flex-col overflow-y-auto" tabindex="-1">
+			<main
+				id="main"
+				class="flex flex-1 flex-col"
+				[class]="site() ? '' : 'min-h-0 overflow-y-auto'"
+				tabindex="-1"
+			>
 				<router-outlet />
 			</main>
+			@if (site()) {
+				<app-footer />
+			}
 		</div>
 	`,
 })
@@ -25,13 +40,33 @@ export class App {
 	private readonly _document = inject(DOCUMENT);
 	private readonly _languageService = inject(LanguageService);
 	private readonly _themeService = inject(ThemeService);
+	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
+	protected readonly site = signal(true);
 
 	constructor() {
 		inject(CanonicalService).initialize();
+		inject(CompanySeoService).apply();
+
+		if (!this._isBrowser) {
+			// index.html shows the startup screen only on pages that were not prerendered.
+			this._document.documentElement.setAttribute('data-prerendered', '');
+		}
+
+		const router = inject(Router);
+		router.events.subscribe((event) => {
+			if (event instanceof NavigationEnd) {
+				this.site.set(_deepest(router.routerState.snapshot.root).data['site'] === true);
+			}
+		});
 
 		// Browser chrome color follows the active mode, using the page background.
 		effect(() => {
 			this._themeService.mode();
+
+			if (!this._isBrowser) {
+				return;
+			}
 
 			const color = getComputedStyle(this._document.documentElement)
 				.getPropertyValue('--c-bg-primary')
@@ -53,4 +88,8 @@ export class App {
 			}
 		});
 	}
+}
+
+function _deepest(route: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
+	return route.firstChild ? _deepest(route.firstChild) : route;
 }

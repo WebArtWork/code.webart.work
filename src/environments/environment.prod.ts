@@ -1,9 +1,9 @@
 export const environment: {
 	production: boolean;
 	/**
-	 * Names this app inside the shared Firestore: projects live at
-	 * `agentApps/{appId}/users/{uid}/projects/{projectId}`. Give every app built from the starter its
-	 * own id.
+	 * Names this app inside the shared Firestore: settings live at `agentApps/{appId}/users/{uid}`,
+	 * saved agent addresses at `agentApps/{appId}/users/{uid}/agents/{agentId}`. It also names the
+	 * agent connection in this device's storage. Give every app built from the starter its own id.
 	 */
 	appId: string;
 	/** The address the connect screen suggests: `waw-code --serve` on this computer, at its default port. */

@@ -1,0 +1,115 @@
+<section class="mx-auto w-full max-w-[var(--container)] px-4 pb-12 pt-10 sm:px-6 sm:pt-16 lg:pb-20">
+	<div class="grid items-center gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+		<div>
+			<p class="text-sm font-semibold uppercase tracking-[0.18em] text-[var(--c-text-muted)]">
+				{{ 'Web Art Work and IT Kamianets' | tr }}
+			</p>
+			<h1
+				class="mt-3 text-4xl font-semibold leading-tight tracking-[-0.03em] text-[var(--c-text-strong)] sm:text-5xl"
+			>
+				{{ 'The wawCode coding agent in your browser' | tr }}
+			</h1>
+			<p class="mt-5 max-w-2xl text-lg leading-8 text-[var(--c-text)]">
+				{{
+					'wawCode works in your repository and knows the Web Art Work and IT Kamianets frameworks. Start it on your computer; the app shows its projects, sessions, streamed replies, tool calls and your approvals.'
+						| tr
+				}}
+			</p>
+			<div class="mt-8 flex flex-wrap gap-3">
+				<a
+					class="landing-cta landing-cta--primary theme-interactive theme-focus"
+					routerLink="/projects"
+				>
+					<span>{{ 'Get started' | tr }}</span>
+					<span class="material-symbols-outlined text-[20px]" aria-hidden="true"
+						>arrow_forward</span
+					>
+				</a>
+				<a
+					class="landing-cta landing-cta--secondary theme-interactive theme-focus"
+					routerLink="/"
+					fragment="how"
+					>{{ 'How it works' | tr }}</a
+				>
+			</div>
+		</div>
+		<div class="hidden justify-center lg:flex">
+			<img
+				class="h-auto w-56 drop-shadow-xl"
+				alt=""
+				ngSrc="logo.png"
+				width="256"
+				height="256"
+				priority
+			/>
+		</div>
+	</div>
+</section>
+
+<section
+	class="border-y border-[var(--c-border)] bg-[var(--c-bg-secondary)]"
+	aria-labelledby="features-title"
+>
+	<div class="mx-auto w-full max-w-[var(--container)] px-4 py-12 sm:px-6 lg:py-16">
+		<h2
+			id="features-title"
+			class="text-2xl font-semibold tracking-[-0.02em] text-[var(--c-text-strong)] sm:text-3xl"
+		>
+			{{ 'What the app does' | tr }}
+		</h2>
+		<ul class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" role="list">
+			@for (point of points; track point.title) {
+				<li class="app-card p-5">
+					<span
+						class="material-symbols-outlined text-[28px] text-[var(--c-primary)]"
+						aria-hidden="true"
+						>{{ point.icon }}</span
+					>
+					<h3 class="mt-3 font-semibold text-[var(--c-text-strong)]">
+						{{ point.title | tr }}
+					</h3>
+					<p class="mt-2 text-sm leading-6 text-[var(--c-text)]">{{ point.text | tr }}</p>
+				</li>
+			}
+		</ul>
+	</div>
+</section>
+
+<section
+	id="how"
+	class="mx-auto w-full max-w-[var(--container)] scroll-mt-4 px-4 py-12 sm:px-6 lg:py-16"
+	aria-labelledby="how-title"
+>
+	<h2
+		id="how-title"
+		class="text-2xl font-semibold tracking-[-0.02em] text-[var(--c-text-strong)] sm:text-3xl"
+	>
+		{{ 'How it works' | tr }}
+	</h2>
+	<ol class="mt-8 grid gap-4 md:grid-cols-3" role="list">
+		@for (step of steps; track step.title; let index = $index) {
+			<li class="app-card flex gap-4 p-5">
+				<span
+					class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--c-primary)] font-semibold text-[var(--c-on-primary)]"
+					aria-hidden="true"
+					>{{ index + 1 }}</span
+				>
+				<div class="min-w-0">
+					<h3 class="font-semibold text-[var(--c-text-strong)]">{{ step.title | tr }}</h3>
+					<p class="mt-1 text-sm leading-6 text-[var(--c-text)]">{{ step.text | tr }}</p>
+				</div>
+			</li>
+		}
+	</ol>
+	<p class="mt-8">
+		<a
+			class="landing-cta landing-cta--primary theme-interactive theme-focus"
+			routerLink="/projects"
+		>
+			<span>{{ 'Get started' | tr }}</span>
+			<span class="material-symbols-outlined text-[20px]" aria-hidden="true"
+				>arrow_forward</span
+			>
+		</a>
+	</p>
+</section>

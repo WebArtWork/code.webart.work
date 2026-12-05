@@ -190,3 +190,34 @@ body {
 	border: 0;
 	cursor: pointer;
 }
+
+/* Call-to-action links of the public pages. */
+.landing-cta {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 3rem;
+	padding: 0 1.25rem;
+	border-radius: 999px;
+	font-size: 0.9375rem;
+	font-weight: 600;
+}
+
+.landing-cta--primary {
+	background: var(--c-primary);
+	color: var(--c-on-primary);
+
+	&:hover {
+		background: var(--c-primary-hover);
+	}
+}
+
+.landing-cta--secondary {
+	border: 1px solid var(--c-border);
+	background: var(--c-bg-secondary);
+	color: var(--c-text-strong);
+
+	&:hover {
+		background: var(--c-bg-tertiary);
+	}
+}

@@ -1,59 +1,79 @@
 import { Routes } from '@angular/router';
-import { connectedGuard } from './feature/agent/agent.service';
+import { aiConnectedGuard } from '@wawjs/ai-ngx';
+import { buildRouteMeta } from '@wawjs/ngx-default';
 import { signedInGuard, signedOutGuard } from './feature/auth/auth.guards';
+import { companyProfile } from './feature/company/company.data';
+
+// Titles and descriptions are SEO text, written in the default language (Ukrainian).
+const PRIVATE = 'noindex, nofollow';
 
 const notFoundRoute = {
-	data: { meta: { title: 'Page not found' } },
+	data: { site: true, meta: { title: 'Сторінку не знайдено', robots: PRIVATE } },
 	loadComponent: () =>
 		import('./pages/not-found/not-found.component').then((m) => m.NotFoundComponent),
 };
 
 export const routes: Routes = [
-	{ path: '', pathMatch: 'full', redirectTo: 'projects' },
+	{
+		path: '',
+		pathMatch: 'full',
+		data: {
+			site: true,
+			meta: {
+				...buildRouteMeta(companyProfile, '/'),
+				// The full title already names the app, so it gets no " | name" suffix.
+				title: companyProfile.defaultSeo.title,
+				titleSuffix: '',
+			},
+		},
+		loadComponent: () =>
+			import('./pages/landing/landing.component').then((m) => m.LandingComponent),
+	},
 	{
 		path: 'auth',
-		data: { meta: { title: 'Sign in' } },
+		data: { site: true, meta: { title: 'Вхід', robots: PRIVATE } },
 		canActivate: [signedOutGuard],
 		loadComponent: () => import('./pages/auth/auth.component').then((m) => m.AuthComponent),
 	},
 	{
 		// Opened in the system browser by the desktop app to sign in with Google.
 		path: 'desktop-auth',
-		data: { meta: { title: 'Sign in to the desktop app' } },
+		data: { meta: { title: 'Вхід у застосунок для комп’ютера', robots: PRIVATE } },
 		loadComponent: () =>
-			import('./pages/desktop-auth/desktop-auth.component').then((m) => m.DesktopAuthComponent),
+			import('./pages/desktop-auth/desktop-auth.component').then(
+				(m) => m.DesktopAuthComponent,
+			),
 	},
 	{
 		path: 'connect',
-		data: { meta: { title: 'Connect to an agent' } },
+		data: { meta: { title: 'Підключення до агента', robots: PRIVATE } },
 		canActivate: [signedInGuard],
 		loadComponent: () =>
 			import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
 	},
 	{
 		path: 'projects',
-		data: { meta: { title: 'Projects' } },
-		canActivate: [signedInGuard, connectedGuard],
+		data: { meta: { title: 'Проєкти', robots: PRIVATE } },
+		canActivate: [signedInGuard, aiConnectedGuard],
 		loadComponent: () =>
 			import('./pages/projects/projects.component').then((m) => m.ProjectsComponent),
 	},
 	{
 		path: 'session/:id',
-		data: { meta: { title: 'Session' } },
-		canActivate: [signedInGuard, connectedGuard],
+		data: { meta: { title: 'Сесія', robots: PRIVATE } },
+		canActivate: [signedInGuard, aiConnectedGuard],
 		loadComponent: () =>
 			import('./pages/session/session.component').then((m) => m.SessionComponent),
 	},
 	{
 		path: 'profile',
-		data: { meta: { title: 'Profile and settings' } },
+		data: { meta: { title: 'Профіль і налаштування', robots: PRIVATE } },
 		canActivate: [signedInGuard],
 		loadComponent: () =>
 			import('./pages/profile/profile.component').then((m) => m.ProfileComponent),
 	},
-	// The 0.1 starter's addresses: the sessions list moved into projects.
-	{ path: 'sessions', redirectTo: 'projects' },
-	{ path: 'sessions/:id', redirectTo: 'session/:id' },
+	// Prerendered to 404/index.html; the deploy workflow publishes the browser shell as 404.html so
+	// deep links into the app work on GitHub Pages, and unknown paths show this page.
 	{ path: '404', ...notFoundRoute },
 	{ path: '**', ...notFoundRoute },
 ];
