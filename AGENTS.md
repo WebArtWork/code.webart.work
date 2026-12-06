@@ -30,7 +30,7 @@ pages**. Built on the full [ngx-default](https://github.com/IT-Kamianets/ngx-def
 landing, sign-in and not-found pages are prerendered with their SEO tags; every page behind the sign-in
 renders in the browser only (`RenderMode.Client`, served from `index.csr.html`) and is `noindex`.
 
-Status: 0.3.0, on the Agent App starter 0.4.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
+Status: 0.3.1, on the Agent App starter 0.4.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
 `@wawjs/ai-client` 0.1.1, `@wawjs/ai-host` 0.1.3). 0.3.0: the agent and the model of new sessions are
 chosen in settings, and the desktop app hosts agents and local models (`/computer`). Web (https://code.webart.work) and desktop (Electron, `electron/`); the
 Capacitor Android and iOS projects (`android/`, `ios/`) are generated but not released.
