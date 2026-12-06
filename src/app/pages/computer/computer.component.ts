@@ -16,9 +16,10 @@ const PROVIDERS = [
 ];
 
 /**
- * The desktop app as an agent host: install agents from the catalog or npm, run them, set their
- * provider and keys, and install Ollama with the models that fit this computer. All of it runs in the
- * app's main process through @wawjs/ai-host.
+ * The agent host: install agents from the catalog or npm, run them, set their provider and keys. In
+ * the desktop app it is this computer (with Ollama and the models that fit it); on a server host it is
+ * the server, signed in with the host key, where the site's domain and its certificate are set too.
+ * All of it runs in @wawjs/ai-host.
  */
 @Component({
 	imports: [ButtonDirective, InputComponent, FormField, TranslateDirective],
@@ -46,6 +47,17 @@ export class ComputerComponent {
 	protected readonly pulls = computed(() => Object.values(this.host.pulls()));
 	protected readonly canInstall = computed(() => this.host.status()?.npm.found !== false);
 
+	private readonly _keyModel = signal({ key: '' });
+	protected readonly keyForm = form(this._keyModel, (path) => {
+		required(path.key, { message: 'Enter the host key.' });
+	});
+	protected readonly keyError = signal(false);
+
+	private readonly _domainModel = signal({ domain: '', email: '' });
+	protected readonly domainForm = form(this._domainModel, (path) => {
+		required(path.domain, { message: 'Enter a domain, such as agents.example.com.' });
+	});
+
 	private readonly _packageModel = signal({ name: '' });
 	protected readonly packageForm = form(this._packageModel, (path) => {
 		required(path.name, { message: 'Enter an npm package name.' });
@@ -53,6 +65,46 @@ export class ComputerComponent {
 
 	constructor() {
 		void this.host.start();
+	}
+
+	protected async signIn(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		await submit(this.keyForm, async (fields) => {
+			const ok = await this.host.signInToServer(fields().value().key);
+			this.keyError.set(!ok);
+			if (ok) {
+				this.keyForm().reset({ key: '' });
+				await this.host.start();
+			}
+			return undefined;
+		});
+	}
+
+	protected signOut(): void {
+		this.host.signOutOfServer();
+	}
+
+	protected async saveDomain(event: SubmitEvent): Promise<void> {
+		event.preventDefault();
+		await submit(this.domainForm, async (fields) => {
+			const { domain, email } = fields().value();
+			if (await this.host.setDomain(domain.trim(), email.trim())) {
+				this.domainForm().reset({ domain: '', email: '' });
+			}
+			return undefined;
+		});
+	}
+
+	protected removeDomain(): void {
+		const name = this.host.domain()?.name ?? '';
+		this._confirm.confirm({
+			header: this.t('Remove the domain?'),
+			message: `${name}: ${this.t('the site stays on the server IP over HTTP, and the certificate is deleted.')}`,
+			acceptLabel: this.t('Remove'),
+			rejectLabel: this.t('Cancel'),
+			acceptType: 'danger',
+			accept: () => void this.host.removeDomain(),
+		});
 	}
 
 	protected t(text: string): string {
@@ -75,7 +127,7 @@ export class ComputerComponent {
 		event.preventDefault();
 		await submit(this.packageForm, async (fields) => {
 			if (await this.host.install({ package: fields().value().name.trim() })) {
-				this._packageModel.set({ name: '' });
+				this.packageForm().reset({ name: '' });
 			}
 			return undefined;
 		});

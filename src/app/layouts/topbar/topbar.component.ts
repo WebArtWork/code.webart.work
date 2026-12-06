@@ -42,8 +42,8 @@ export class TopbarComponent {
 
 	protected readonly account = this._auth.account;
 	protected readonly agentInfo = inject(AiAgentStore).info;
-	/** The desktop app can install agents and models on this computer. */
-	protected readonly hostAvailable = inject(HostService).available;
+	/** The desktop app, or the server host this site runs on, can install and run agents. */
+	protected readonly host = inject(HostService);
 	/** Prerendered pages show neither the sign-in link nor the avatar until Firebase answers. */
 	protected readonly authReady = signal(false);
 	protected readonly homeLabel = this._translateService.translate('wawCode, home page');

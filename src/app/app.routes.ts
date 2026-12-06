@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { aiConnectedGuard } from '@wawjs/ai-ngx';
 import { buildRouteMeta } from '@wawjs/ngx-default';
-import { signedInGuard, signedOutGuard } from './feature/auth/auth.guards';
+import { hostPageGuard, signedInGuard, signedOutGuard } from './feature/auth/auth.guards';
 import { companyProfile } from './feature/company/company.data';
 
 // Titles and descriptions are SEO text, written in the default language (Ukrainian).
@@ -66,10 +66,10 @@ export const routes: Routes = [
 			import('./pages/session/session.component').then((m) => m.SessionComponent),
 	},
 	{
-		// The desktop app as an agent host: agents and local models on this computer.
+		// The agent host: this computer in the desktop app, or the server this site is served by.
 		path: 'computer',
-		data: { meta: { title: 'Агенти й моделі на цьому комп’ютері', robots: PRIVATE } },
-		canActivate: [signedInGuard],
+		data: { meta: { title: 'Агенти на цьому комп’ютері або сервері', robots: PRIVATE } },
+		canActivate: [hostPageGuard],
 		loadComponent: () =>
 			import('./pages/computer/computer.component').then((m) => m.ComputerComponent),
 	},

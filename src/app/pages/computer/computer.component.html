@@ -1,15 +1,64 @@
 <div class="app-page grid max-w-3xl gap-6">
 	<div>
-		<h1 class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]" translate>
-			This computer
+		<h1
+			class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]"
+			[translate]="host.place()"
+		>
+			{{ host.place() }}
 		</h1>
-		<p class="app-hint mt-1" translate>
-			Install agents and local models here. Agents run on this computer while the app is open
-			and answer only on it.
-		</p>
+		@if (host.server()) {
+			<p class="app-hint mt-1" translate>
+				Install agents on this server and set the site's domain. Agents run on the server
+				and answer through this site.
+			</p>
+		} @else {
+			<p class="app-hint mt-1" translate>
+				Install agents and local models here. Agents run on this computer while the app is
+				open and answer only on it.
+			</p>
+		}
 	</div>
 
-	@if (!host.available) {
+	@if (host.server() && !host.serverSignedIn()) {
+		<section class="app-card p-5 sm:p-6" aria-labelledby="key-title">
+			<h2
+				id="key-title"
+				class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]"
+				translate
+			>
+				Sign in to the server
+			</h2>
+			<form class="mt-4 grid gap-3" novalidate (submit)="signIn($event)">
+				<winput
+					label="Host key"
+					name="host-key"
+					type="password"
+					autocomplete="current-password"
+					[formField]="keyForm.key"
+				/>
+				@if (keyError()) {
+					<p class="text-sm text-[var(--c-danger,#b42318)]" role="alert" translate>
+						The key is wrong.
+					</p>
+				}
+				<div>
+					<button wbutton icon="login" [loading]="keyForm().submitting()">
+						<span translate>Sign in</span>
+					</button>
+				</div>
+				<p class="app-hint">
+					<span translate>Setup printed the key. On the server it shows again with:</span>
+					<span class="mono">sudo ai-host key</span>
+				</p>
+				@if (!host.server()?.domain?.https) {
+					<p class="app-hint" translate>
+						Until the site has a domain with HTTPS, the key and chats travel unencrypted.
+						Use the IP for testing only.
+					</p>
+				}
+			</form>
+		</section>
+	} @else if (!host.available()) {
 		<div class="app-alert" role="status">
 			<span class="material-symbols-outlined text-[20px]" aria-hidden="true"
 				>desktop_windows</span
@@ -260,10 +309,17 @@
 											</div>
 										</div>
 									}
-									<p class="app-hint" translate>
-										Keys are kept on this computer and given only to this agent.
-										The app never shows them again.
-									</p>
+									@if (host.server()) {
+										<p class="app-hint" translate>
+											Keys are kept on the server and given only to this
+											agent. The app never shows them again.
+										</p>
+									} @else {
+										<p class="app-hint" translate>
+											Keys are kept on this computer and given only to this
+											agent. The app never shows them again.
+										</p>
+									}
 
 									<label
 										class="flex min-h-11 items-center gap-2 text-sm text-[var(--c-text-strong)]"
@@ -276,7 +332,11 @@
 												host.setAutostart(agent.name, !agent.autostart)
 											"
 										/>
-										<span translate>Start with the app</span>
+										<span
+											[translate]="
+												host.server() ? 'Start with the server' : 'Start with the app'
+											"
+										></span>
 									</label>
 									<p class="app-hint">
 										<span translate>Project folders:</span>
@@ -407,6 +467,116 @@
 			</form>
 		</section>
 
+
+		@if (host.server()) {
+			<!-- The site's domain -->
+			<section class="app-card p-5 sm:p-6" aria-labelledby="domain-title">
+				<h2
+					id="domain-title"
+					class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]"
+					translate
+				>
+					Domain
+				</h2>
+				@if (host.domain(); as domain) {
+					@if (domain.name) {
+						<p class="mt-3 text-sm text-[var(--c-text-strong)]">
+							<span class="mono">{{ domain.name }}</span>
+							@if (domain.https) {
+								<span class="app-badge app-badge--success ml-1" translate
+									>HTTPS</span
+								>
+							} @else {
+								<span class="app-badge app-badge--danger ml-1" translate
+									>No certificate</span
+								>
+							}
+						</p>
+					} @else {
+						<p class="mt-3 text-sm text-[var(--c-text)]" translate>
+							No domain yet: the site answers on the server's IP over HTTP.
+						</p>
+					}
+					@if (domain.urls.length) {
+						<p class="app-hint mt-1">
+							<span translate>The site works at:</span>
+							@for (url of domain.urls; track url) {
+								<a class="mono ml-1 underline" [href]="url">{{ url }}</a>
+							}
+						</p>
+					}
+					@if (domain.error) {
+						<p
+							class="mt-2 whitespace-pre-line text-sm text-[var(--c-danger,#b42318)]"
+							role="alert"
+						>
+							{{ domain.error }}
+						</p>
+					}
+				}
+
+				<form class="mt-4 grid gap-3" novalidate (submit)="saveDomain($event)">
+					<winput
+						label="Domain"
+						name="domain"
+						placeholder="agents.example.com"
+						autocomplete="off"
+						[formField]="domainForm.domain"
+					/>
+					<winput
+						label="Email for certificate notices (optional)"
+						placeholder="you@example.com"
+						name="domain-email"
+						type="email"
+						autocomplete="email"
+						[formField]="domainForm.email"
+					/>
+					<div class="flex flex-wrap gap-2">
+						<button wbutton icon="public" [loading]="host.busy() === 'domain'">
+							<span
+								[translate]="host.domain()?.name ? 'Change domain' : 'Connect domain'"
+							></span>
+						</button>
+						@if (host.domain()?.name) {
+							<button
+								wbutton
+								type="danger"
+								icon="link_off"
+								[text]="true"
+								[disableSubmit]="true"
+								(wClick)="removeDomain()"
+							>
+								<span translate>Remove domain</span>
+							</button>
+						}
+					</div>
+					<p class="app-hint" translate>
+						First add an A record for the domain with this server's IP at your DNS
+						provider and remove AAAA records that point elsewhere. The server checks that
+						the domain leads here, adds it to nginx, gets a Let's Encrypt certificate and
+						redirects HTTP to HTTPS. It takes up to a minute.
+					</p>
+					<p class="app-hint" translate>
+						Google sign-in works on the domain once it is added to the authorized
+						domains of Firebase Auth.
+					</p>
+				</form>
+			</section>
+
+			<div>
+				<button
+					wbutton
+					type="secondary"
+					icon="logout"
+					[text]="true"
+					(wClick)="signOut()"
+				>
+					<span translate>Sign out of the server</span>
+				</button>
+			</div>
+		}
+
+		@if (host.desktop) {
 		<!-- Ollama -->
 		<section class="app-card p-5 sm:p-6" aria-labelledby="models-title">
 			<h2
@@ -545,5 +715,6 @@
 				<p class="mt-3 text-sm text-[var(--c-text)]" translate>Loading…</p>
 			}
 		</section>
+		}
 	}
 </div>
