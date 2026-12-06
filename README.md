@@ -101,7 +101,10 @@ sudo apt install -y /tmp/wawcode.deb
 curl -fsSL https://ollama.com/install.sh | sh
 ```
 
-Then open **wawCode** from the applications menu. Windows (`.exe`) and macOS (`.dmg`) installers are on
+Then open **wawCode** from the applications menu. The app needs a desktop session; on a server
+without a screen, run the agent itself (`npm i -g @wawjs/waw-code`, then `waw-code --serve`) and
+connect to it from the app. Local models need RAM: about 1 GB for the smallest, 8 GB or more for
+useful coding models. Windows (`.exe`) and macOS (`.dmg`) installers are on
 the [releases page](https://github.com/WebArtWork/code.webart.work/releases).
 
 Built with [`@capawesome/capacitor-electron`](https://capawesome.io/docs/sdks/capacitor/electron/) in

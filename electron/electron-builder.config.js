@@ -45,4 +45,22 @@ module.exports = {
     category: 'Development',
     maintainer: 'WebArtWork',
   },
+  // The deb lists electron-builder default dependencies plus the ones Electron loads at start
+  // (ALSA and GBM): a server or minimal Ubuntu has no sound libraries, and the app would not start.
+  // libasound2t64 is the Ubuntu 24.04 name.
+  deb: {
+    depends: [
+      'libgtk-3-0',
+      'libnotify4',
+      'libnss3',
+      'libxss1',
+      'libxtst6',
+      'xdg-utils',
+      'libatspi2.0-0',
+      'libuuid1',
+      'libsecret-1-0',
+      'libasound2t64 | libasound2',
+      'libgbm1',
+    ],
+  },
 };
