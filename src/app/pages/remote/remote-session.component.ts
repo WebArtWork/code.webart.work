@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { compactInput } from '@wawjs/ai-client';
-import { MAX_PROMPT, transcriptFromLog, turnRunning, type LogEntry } from '../../feature/relay/relay.model';
+import { commandOutcome, isOnline, MAX_PROMPT, transcriptFromLog, turnRunning, type LogEntry } from '../../feature/relay/relay.model';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
@@ -53,6 +53,16 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 				}
 			</div>
 
+			@if (!hostOnline()) {
+				<p class="text-sm" role="status">
+					{{ 'This device is offline. A prompt will run when it is back.' | tr }}
+				</p>
+			}
+
+			@if (notice()) {
+				<p class="text-sm" role="status">{{ notice() | tr }}</p>
+			}
+
 			@if (failure()) {
 				<p class="text-sm text-red-600" role="alert">{{ failure() | tr }}</p>
 			}
@@ -90,6 +100,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 export class RemoteSessionComponent {
 	private readonly _remote = inject(RelayRemoteService);
 	private _stop: (() => void) | null = null;
+	private readonly _commandStops = new Set<() => void>();
 
 	/** Route parameters, bound by withComponentInputBinding. */
 	readonly deviceId = input.required<string>();
@@ -102,11 +113,26 @@ export class RemoteSessionComponent {
 	protected readonly draft = signal('');
 	protected readonly sending = signal(false);
 	protected readonly failure = signal('');
+	/** Where the last command is: waiting for the device to pick it up. Empty once it runs. */
+	protected readonly notice = signal('');
+	/** True while the devices load, so the warning does not flash. */
+	protected readonly hostOnline = computed(() => {
+		const devices = this._remote.devices();
+		const device = devices?.find((item) => item.id === this.deviceId());
+
+		return !devices || (!!device && isOnline(device, this._remote.now()));
+	});
 	protected readonly transcript = computed(() => transcriptFromLog(this.entries()));
 	protected readonly running = computed(() => turnRunning(this.entries()));
 
 	constructor() {
-		inject(DestroyRef).onDestroy(() => this._stop?.());
+		inject(DestroyRef).onDestroy(() => {
+			this._stop?.();
+
+			for (const stop of this._commandStops) {
+				stop();
+			}
+		});
 
 		void Promise.resolve().then(() => this._watch());
 	}
@@ -135,13 +161,59 @@ export class RemoteSessionComponent {
 		this.failure.set('');
 
 		try {
-			await this._remote.store().sendCommand(this.deviceId(), command);
+			const id = await this._remote.store().sendCommand(this.deviceId(), command);
+
 			done?.();
+			await this._follow(id);
 		} catch (error) {
 			console.error(error);
 			this.failure.set('Could not send. Try again.');
 		} finally {
 			this.sending.set(false);
+		}
+	}
+
+	/** Watches one command until the host has answered it, so a refusal or an error shows up here. */
+	private async _follow(id: string) {
+		this.notice.set('Sent. Waiting for the device.');
+
+		let stop: (() => void) | undefined;
+		let finished = false;
+		const release = () => {
+			finished = true;
+
+			if (stop) {
+				stop();
+				this._commandStops.delete(stop);
+			}
+		};
+
+		stop = await this._remote.store().watchCommand(
+			this.deviceId(),
+			id,
+			(command) => {
+				const outcome = commandOutcome(command);
+
+				this.notice.set(outcome.notice);
+
+				if (outcome.failure) {
+					this.failure.set(outcome.failure);
+				}
+
+				if (outcome.finished) {
+					release();
+				}
+			},
+			(error) => {
+				console.error(error);
+				this.notice.set('');
+			},
+		);
+
+		if (finished) {
+			stop();
+		} else {
+			this._commandStops.add(stop);
 		}
 	}
 

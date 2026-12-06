@@ -1,6 +1,7 @@
 import type { Event } from '@wawjs/ai-client';
 import {
 	coalesce,
+	commandOutcome,
 	defaultDeviceName,
 	isId,
 	isOnline,
@@ -108,5 +109,22 @@ describe('relay model', () => {
 		expect(turnRunning(entries)).toBe(true);
 		expect(turnRunning([...entries, { id: 'd', n: 5, kind: 'event', type: 'done', json: JSON.stringify(event({ type: 'done', stopReason: 'end' })) }])).toBe(false);
 		expect(turnRunning([])).toBe(false);
+	});
+
+	it('tells a remote screen where its command is', () => {
+		expect(commandOutcome({ status: 'pending' })).toEqual({
+			notice: 'Sent. Waiting for the device.',
+			failure: '',
+			finished: false,
+		});
+		expect(commandOutcome({ status: 'running' })).toEqual({ notice: '', failure: '', finished: false });
+		expect(commandOutcome({ status: 'done' })).toEqual({ notice: '', failure: '', finished: true });
+		expect(commandOutcome(null)).toEqual({ notice: '', failure: '', finished: true });
+		expect(commandOutcome({ status: 'error', error: 'No agent' })).toEqual({
+			notice: '',
+			failure: 'No agent',
+			finished: true,
+		});
+		expect(commandOutcome({ status: 'error' }).failure).toBe('The device could not run it.');
 	});
 });

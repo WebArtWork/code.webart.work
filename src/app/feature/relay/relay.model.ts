@@ -272,3 +272,30 @@ export function turnRunning(entries: LogEntry[]): boolean {
 
 	return running;
 }
+
+/** What a remote screen shows about a command it sent, from the command as the host last wrote it. */
+export interface CommandOutcome {
+	/** A line while the command waits for the host; empty once the host has it. */
+	notice: string;
+	/** Why the host could not run it; empty unless it failed. */
+	failure: string;
+	/** The host has answered (or the command is gone): stop watching. */
+	finished: boolean;
+}
+
+export function commandOutcome(command: Pick<RelayCommand, 'status' | 'error'> | null): CommandOutcome {
+	if (!command) {
+		return { notice: '', failure: '', finished: true };
+	}
+
+	switch (command.status) {
+		case 'pending':
+			return { notice: 'Sent. Waiting for the device.', failure: '', finished: false };
+		case 'running':
+			return { notice: '', failure: '', finished: false };
+		case 'error':
+			return { notice: '', failure: command.error || 'The device could not run it.', finished: true };
+		default:
+			return { notice: '', failure: '', finished: true };
+	}
+}
