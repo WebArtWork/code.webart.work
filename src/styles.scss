@@ -221,3 +221,131 @@ body {
 		background: var(--c-bg-tertiary);
 	}
 }
+
+/* App pages sit on a soft backdrop instead of a flat surface. */
+.app-backdrop {
+	background: var(--bg-app);
+}
+
+/* The back button of a page: a round white button with a soft shadow. */
+.round-back {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.75rem;
+	height: 2.75rem;
+	flex-shrink: 0;
+	border-radius: 999px;
+	border: 1px solid var(--c-border);
+	background: var(--c-bg-secondary);
+	color: var(--c-text-strong);
+	box-shadow: var(--shadow-sm);
+}
+
+/*
+ * The chat comes from @wawjs/ai-ngx with its own scoped styles, so the app restyles it from outside:
+ * the selectors are one class deeper than the component's to win without !important.
+ */
+ai-chat {
+	/* The chat's primary color is the accent: your bubble, Approve and Send. */
+	--c-primary: var(--c-accent);
+	--c-primary-hover: var(--c-accent-hover);
+
+	.opening {
+		justify-items: center;
+		gap: 0.5rem;
+		padding: 1rem 0 1.5rem;
+		text-align: center;
+
+		&::before {
+			content: '';
+			width: min(22rem, 78%);
+			aspect-ratio: 11 / 8;
+			margin-bottom: 0.5rem;
+			background: url('/images/chat-empty.svg') center / contain no-repeat;
+		}
+	}
+
+	.opening .opening-title {
+		font-size: clamp(1.5rem, 4vw, 1.875rem);
+		font-weight: 700;
+		color: var(--c-text-strong);
+	}
+
+	.opening .ai-hint {
+		font-size: 1rem;
+		color: var(--c-text);
+	}
+
+	.composer {
+		max-width: 56rem;
+	}
+
+	.transcript {
+		max-width: 56rem;
+	}
+
+	/* One round row: sparkle, the field and the send button. */
+	.composer .composer-box {
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.5rem 0.5rem 0.5rem 0.625rem;
+		border-radius: 999px;
+		border-color: color-mix(in oklab, var(--c-accent) 10%, var(--c-border));
+		box-shadow: var(--shadow-md);
+
+		&::before {
+			content: '';
+			width: 2.75rem;
+			height: 2.75rem;
+			border-radius: 50%;
+			background: var(--c-accent-soft) url('/images/chat-sparkle.svg') center / 1.5rem no-repeat;
+		}
+
+		&:focus-within {
+			border-color: var(--c-accent);
+			box-shadow: 0 0 0 3px color-mix(in oklab, var(--c-accent) 25%, transparent);
+		}
+	}
+
+	.composer .composer-input {
+		min-height: 2.75rem;
+		padding: 0.625rem 0;
+	}
+
+	.composer .composer-actions {
+		padding: 0;
+		/* The send and stop buttons are round here only. */
+		--radius-btn: 999px;
+		--sp-2: 0.75rem;
+		--sp-4: 1.5rem;
+	}
+
+	.composer .composer-actions .wbutton--small {
+		font-size: 0.9375rem;
+		font-weight: 600;
+	}
+
+	.composer .composer-status {
+		padding-left: 1rem;
+	}
+}
+
+@media (max-width: 30rem) {
+	ai-chat .composer .composer-box {
+		gap: 0.5rem;
+		padding-left: 0.5rem;
+		border-radius: 1.75rem;
+
+		&::before {
+			width: 2.25rem;
+			height: 2.25rem;
+			background-size: 1.25rem;
+		}
+	}
+
+	ai-chat .composer .composer-actions {
+		--sp-4: 1rem;
+	}
+}

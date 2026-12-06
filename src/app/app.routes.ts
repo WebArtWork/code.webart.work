@@ -74,6 +74,20 @@ export const routes: Routes = [
 			import('./pages/computer/computer.component').then((m) => m.ComputerComponent),
 	},
 	{
+		// Remote launch: share this device's agent, or work with the agent of another device.
+		path: 'remote',
+		data: { meta: { title: 'Віддалений запуск', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () => import('./pages/remote/remote.component').then((m) => m.RemoteComponent),
+	},
+	{
+		path: 'remote/:deviceId/:sessionId',
+		data: { meta: { title: 'Віддалена сесія', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () =>
+			import('./pages/remote/remote-session.component').then((m) => m.RemoteSessionComponent),
+	},
+	{
 		path: 'profile',
 		data: { meta: { title: 'Профіль і налаштування', robots: PRIVATE } },
 		canActivate: [signedInGuard],

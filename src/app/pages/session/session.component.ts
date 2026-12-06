@@ -9,17 +9,24 @@ import { TranslateDirective } from '@wawjs/ngx-translate';
 	imports: [RouterLink, TranslateDirective, AiChatComponent],
 	host: { class: 'flex min-h-0 flex-1 flex-col' },
 	template: `
-		<div class="mx-auto flex w-full max-w-4xl items-center gap-2 px-4 pt-3 sm:px-6">
+		<div class="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 pt-4 sm:px-6">
 			<a
-				class="theme-focus inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-[var(--c-text)]"
+				class="theme-focus theme-interactive round-back"
 				routerLink="/projects"
+				aria-hidden="true"
+				tabindex="-1"
 			>
-				<span class="material-symbols-outlined text-[18px]" aria-hidden="true"
+				<span class="material-symbols-outlined text-[22px]" aria-hidden="true"
 					>arrow_back</span
 				>
-				<span translate>Projects</span>
 			</a>
-			<h1 class="min-w-0 truncate text-sm font-semibold text-[var(--c-text-strong)]">
+			<a
+				class="theme-focus inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-[var(--c-text-strong)]"
+				routerLink="/projects"
+				translate
+				>Projects</a
+			>
+			<h1 class="min-w-0 truncate text-sm font-semibold text-[var(--c-accent-text)]">
 				<span aria-hidden="true">· </span>
 				@if (title(); as text) {
 					{{ text }}

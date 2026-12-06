@@ -1,0 +1,222 @@
+import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
+import { environment } from '../../../environments/environment';
+import { getDb } from '../auth/firebase';
+import {
+	cleanName,
+	expireAt,
+	newId,
+	parseCommand,
+	type LogEntry,
+	type RelayCommand,
+	type RelayDevice,
+	type RelaySessionInfo,
+} from './relay.model';
+import type { RelayStore } from './relay.store';
+
+/** Most sessions and log entries a screen reads at once. */
+const SESSIONS = 50;
+const LOG = 3000;
+/** A batch holds at most 500 writes. */
+const BATCH = 400;
+
+/** Drops the keys whose value is undefined, which Firestore refuses. */
+const defined = <T extends Record<string, unknown>>(data: T): T =>
+	Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)) as T;
+
+const millis = (value: unknown): number =>
+	value && typeof (value as { toMillis?: unknown }).toMillis === 'function'
+		? (value as { toMillis: () => number }).toMillis()
+		: 0;
+
+const text = (value: unknown, fallback = '') => (typeof value === 'string' ? value : fallback);
+
+function toDevice(item: QueryDocumentSnapshot<DocumentData>): RelayDevice {
+	// A write still on its way has no server time yet: use this clock's estimate.
+	const data = item.data({ serverTimestamps: 'estimate' });
+
+	return {
+		id: item.id,
+		name: cleanName(text(data['name'], 'Device')),
+		platform: text(data['platform']),
+		agentName: text(data['agentName']),
+		allowRemoteApprovals: data['allowRemoteApprovals'] === true,
+		lastSeen: millis(data['lastSeen']),
+	};
+}
+
+/** The relay's Firestore store for one account: everything lives under the account's own document. */
+export function firestoreRelayStore(uid: string): RelayStore {
+	const modules = () => Promise.all([import('firebase/firestore'), getDb()]);
+	const devices = async () => {
+		const [{ collection }, db] = await modules();
+
+		return collection(db, 'agentApps', environment.appId, 'users', uid, 'devices');
+	};
+	const under = async (deviceId: string, ...path: string[]) => {
+		const [{ collection }, db] = await modules();
+
+		return collection(db, 'agentApps', environment.appId, 'users', uid, 'devices', deviceId, ...(path as [string]));
+	};
+
+	return {
+		async announce(device) {
+			const [{ doc, serverTimestamp, setDoc }, list] = await Promise.all([import('firebase/firestore'), devices()]);
+
+			await setDoc(doc(list, device.id), {
+				name: cleanName(device.name),
+				platform: device.platform.slice(0, 40),
+				agentName: device.agentName.slice(0, 80),
+				allowRemoteApprovals: device.allowRemoteApprovals,
+				lastSeen: serverTimestamp(),
+			});
+		},
+
+		async removeDevice(deviceId) {
+			const [{ deleteDoc, doc }, list] = await Promise.all([import('firebase/firestore'), devices()]);
+
+			await deleteDoc(doc(list, deviceId));
+		},
+
+		async watchDevices(onChange, onError) {
+			const [{ onSnapshot }, list] = await Promise.all([import('firebase/firestore'), devices()]);
+
+			return onSnapshot(list, (snapshot) => onChange(snapshot.docs.map(toDevice)), onError);
+		},
+
+		async watchCommands(deviceId, onChange, onError) {
+			const [{ onSnapshot, query, where }, list] = await Promise.all([
+				import('firebase/firestore'),
+				under(deviceId, 'commands'),
+			]);
+
+			return onSnapshot(
+				query(list, where('status', 'in', ['pending', 'running'])),
+				(snapshot) => {
+					const commands: RelayCommand[] = [];
+					const invalid: string[] = [];
+
+					for (const item of snapshot.docs) {
+						const command = parseCommand(item.id, item.data());
+
+						if (command) {
+							commands.push(command);
+						} else {
+							invalid.push(item.id);
+						}
+					}
+
+					onChange(commands, invalid);
+				},
+				onError,
+			);
+		},
+
+		async updateCommand(deviceId, id, patch) {
+			const [{ doc, updateDoc }, list] = await Promise.all([import('firebase/firestore'), under(deviceId, 'commands')]);
+
+			await updateDoc(doc(list, id), defined({ ...patch }));
+		},
+
+		async sendCommand(deviceId, command) {
+			const [{ doc, serverTimestamp, setDoc }, list] = await Promise.all([
+				import('firebase/firestore'),
+				under(deviceId, 'commands'),
+			]);
+			const id = newId('c');
+
+			await setDoc(
+				doc(list, id),
+				defined({ ...command, status: 'pending', createdAt: serverTimestamp(), expireAt: expireAt() }),
+			);
+
+			return id;
+		},
+
+		async watchCommand(deviceId, id, onChange, onError) {
+			const [{ doc, onSnapshot }, list] = await Promise.all([import('firebase/firestore'), under(deviceId, 'commands')]);
+
+			return onSnapshot(
+				doc(list, id),
+				(snapshot) => onChange(snapshot.exists() ? parseCommand(snapshot.id, snapshot.data()) : null),
+				onError,
+			);
+		},
+
+		async upsertSession(deviceId, info) {
+			const [{ doc, serverTimestamp, setDoc }, list] = await Promise.all([import('firebase/firestore'), under(deviceId, 'sessions')]);
+
+			await setDoc(
+				doc(list, info.id),
+				defined({ title: info.title?.slice(0, 120), updatedAt: serverTimestamp(), expireAt: expireAt() }),
+				{ merge: true },
+			);
+		},
+
+		async watchSessions(deviceId, onChange, onError) {
+			const [{ limit, onSnapshot, orderBy, query }, list] = await Promise.all([
+				import('firebase/firestore'),
+				under(deviceId, 'sessions'),
+			]);
+
+			return onSnapshot(
+				query(list, orderBy('updatedAt', 'desc'), limit(SESSIONS)),
+				(snapshot) =>
+					onChange(
+						snapshot.docs.map(
+							(item): RelaySessionInfo => ({
+								id: item.id,
+								title: text(item.data()['title']),
+								updatedAt: millis(item.data({ serverTimestamps: 'estimate' })['updatedAt']),
+							}),
+						),
+					),
+				onError,
+			);
+		},
+
+		async appendLog(deviceId, sessionId, entries) {
+			const [{ doc, writeBatch }, list, db] = await Promise.all([
+				import('firebase/firestore'),
+				under(deviceId, 'sessions', sessionId, 'log'),
+				getDb(),
+			]);
+
+			for (let start = 0; start < entries.length; start += BATCH) {
+				const batch = writeBatch(db);
+
+				for (const entry of entries.slice(start, start + BATCH)) {
+					batch.set(doc(list, newId('e')), defined({ ...entry, expireAt: expireAt() }));
+				}
+
+				await batch.commit();
+			}
+		},
+
+		async watchLog(deviceId, sessionId, onChange, onError) {
+			const [{ limit, onSnapshot, orderBy, query }, list] = await Promise.all([
+				import('firebase/firestore'),
+				under(deviceId, 'sessions', sessionId, 'log'),
+			]);
+
+			return onSnapshot(
+				query(list, orderBy('n'), limit(LOG)),
+				(snapshot) =>
+					onChange(
+						snapshot.docs.map((item): LogEntry => {
+							const data = item.data();
+
+							return {
+								id: item.id,
+								n: typeof data['n'] === 'number' ? data['n'] : 0,
+								kind: data['kind'] === 'user' ? 'user' : 'event',
+								...(typeof data['type'] === 'string' ? { type: data['type'] } : {}),
+								...(typeof data['text'] === 'string' ? { text: data['text'] } : {}),
+								...(typeof data['json'] === 'string' ? { json: data['json'] } : {}),
+							};
+						}),
+					),
+				onError,
+			);
+		},
+	};
+}

@@ -1,0 +1,157 @@
+import { isPlatformBrowser } from '@angular/common';
+import { effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
+import { AiAgentStore } from '@wawjs/ai-ngx';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../auth/auth.service';
+import { isDesktopApp } from '../auth/desktop-google-auth';
+import { firestoreRelayStore } from './relay.api';
+import { RelayBridge } from './relay.bridge';
+import { cleanName, defaultDeviceName, newId, type Decision, type PendingApproval } from './relay.model';
+
+export type HostState = 'off' | 'starting' | 'on' | 'error';
+
+/**
+ * This device as a relay host: while sharing is on and an agent is connected, other devices of the
+ * same Google account can send prompts to the agent and watch the answers. The settings stay on this
+ * device. The agent token is used here only and never written to Firestore.
+ */
+@Service()
+export class RelayHostService {
+	private readonly _auth = inject(AuthService);
+	private readonly _agent = inject(AiAgentStore);
+	private readonly _browser = isPlatformBrowser(inject(PLATFORM_ID));
+	private readonly _prefix = `${environment.appId}.relay.`;
+	private _bridge: RelayBridge | null = null;
+	private _run = 0;
+
+	readonly sharing = signal(this._read('share') === '1');
+	readonly allowRemoteApprovals = signal(this._read('approvals') === '1');
+	readonly deviceId = signal(this._deviceId());
+	readonly deviceName = signal(this._read('name') || this._defaultName());
+	readonly state = signal<HostState>('off');
+	readonly message = signal('');
+	/** Approvals a remote turn waits for, to answer at this computer. */
+	readonly pending = signal<PendingApproval[]>([]);
+
+	constructor() {
+		if (!this._browser) {
+			return;
+		}
+
+		effect(() => {
+			const uid = this._auth.account()?.uid;
+			const client = this._agent.client();
+			const info = this._agent.info();
+			const on = this.sharing();
+
+			this.allowRemoteApprovals();
+			this.deviceName();
+
+			untracked(() => void this._apply(on ? uid : undefined, client, info?.agent.name ?? ''));
+		});
+	}
+
+	setSharing(on: boolean) {
+		this.sharing.set(on);
+		this._write('share', on ? '1' : '0');
+	}
+
+	setAllowRemoteApprovals(on: boolean) {
+		this.allowRemoteApprovals.set(on);
+		this._write('approvals', on ? '1' : '0');
+	}
+
+	setDeviceName(name: string) {
+		const clean = cleanName(name) || this._defaultName();
+
+		this.deviceName.set(clean);
+		this._write('name', clean);
+	}
+
+	async resolve(callId: string, decision: Decision): Promise<void> {
+		await this._bridge?.resolve(callId, decision);
+	}
+
+	private async _apply(
+		uid: string | undefined,
+		client: ReturnType<AiAgentStore['client']>,
+		agentName: string,
+	) {
+		const run = ++this._run;
+		const old = this._bridge;
+
+		this._bridge = null;
+		this.pending.set([]);
+		await old?.stop();
+
+		if (run !== this._run) {
+			return;
+		}
+
+		if (!uid || !client) {
+			this.state.set('off');
+			this.message.set(uid && !client ? 'Connect an agent first.' : '');
+			return;
+		}
+
+		const bridge = new RelayBridge({
+			store: firestoreRelayStore(uid),
+			client,
+			device: {
+				id: this.deviceId(),
+				name: this.deviceName(),
+				platform: isDesktopApp() ? 'app' : 'browser',
+				agentName,
+			},
+			allowRemoteApprovals: () => this.allowRemoteApprovals(),
+			onPending: (list) => this.pending.set(list),
+			onState: (state, message) => {
+				if (run === this._run) {
+					this.state.set(state);
+					this.message.set(message ?? '');
+				}
+			},
+		});
+
+		this._bridge = bridge;
+		await bridge.start();
+	}
+
+	private _defaultName() {
+		return defaultDeviceName(navigator.userAgent, isDesktopApp());
+	}
+
+	private _deviceId(): string {
+		if (!this._browser) {
+			return 'server';
+		}
+
+		const saved = this._read('device');
+
+		if (saved) {
+			return saved;
+		}
+
+		const id = newId('d');
+
+		this._write('device', id);
+
+		return id;
+	}
+
+	private _read(key: string): string {
+		try {
+			return this._browser ? (localStorage.getItem(this._prefix + key) ?? '') : '';
+		} catch {
+			return '';
+		}
+	}
+
+	private _write(key: string, value: string) {
+		try {
+			localStorage.setItem(this._prefix + key, value);
+		} catch {
+			// Private mode: the setting lasts until the page closes.
+		}
+	}
+}
