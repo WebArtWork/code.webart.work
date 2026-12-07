@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { ChoiceService } from '../choice/choice.service';
 import { HostService } from '../host/host.service';
-import { planSetup, setupEnv, SETUP_AGENT } from './setup.model';
+import { chooseModel, planSetup, setupEnv, SETUP_AGENT } from './setup.model';
 
 export type SetupStep = 'agent' | 'ollama' | 'model' | 'connect';
 
@@ -104,9 +104,7 @@ export class SetupService {
 			this.step.set('model');
 			await host.reloadOllama();
 
-			const state = host.ollama();
-			const recommended = state?.recommended ?? [];
-			const model = recommended.find((item) => item.downloaded) ?? recommended[0] ?? null;
+			const model = chooseModel(host.ollama());
 
 			if (model && !model.downloaded) {
 				await host.pullModel(model.name);

@@ -1,5 +1,5 @@
 import type { OllamaState, RecommendedModel } from '@wawjs/ai-host';
-import { planSetup, setupEnv, SETUP_AGENT } from './setup.model';
+import { chooseModel, planSetup, setupEnv, SETUP_AGENT } from './setup.model';
 
 const model = (name: string, downloaded = false, sizeBytes = 3_000_000_000): RecommendedModel => ({
 	name,
@@ -67,5 +67,41 @@ describe('first-run setup plan', () => {
 			unset: ['OLLAMA_HOST'],
 		});
 		expect(setupEnv(null).set).toEqual({ WAW_CODE_PROVIDER: 'ollama' });
+	});
+
+	it('uses a model that is already on the computer instead of downloading one', () => {
+		const state = ollama({ models: [{ id: 'qwen3.5:4b', sizeBytes: 3_300_000_000 }] });
+		const plan = planSetup([{ name: SETUP_AGENT }], state);
+
+		expect(plan.model).toEqual({ name: 'qwen3.5:4b', sizeBytes: 3_300_000_000, downloaded: true });
+		expect(plan.downloadModel).toBe(false);
+		expect(plan.downloadBytes).toBe(0);
+		expect(plan.ready).toBe(true);
+	});
+
+	it('takes the biggest chat model that is here and skips embedding models', () => {
+		const state = ollama({
+			models: [
+				{ id: 'nomic-embed-text', sizeBytes: 270_000_000 },
+				{ id: 'small:1b', sizeBytes: 1_000_000_000 },
+				{ id: 'bigger:8b', sizeBytes: 5_000_000_000 },
+			],
+		});
+
+		expect(chooseModel(state)?.name).toBe('bigger:8b');
+		expect(chooseModel(ollama({ models: [{ id: 'nomic-embed-text', sizeBytes: 1 }] }))?.downloaded).toBe(false);
+	});
+
+	it('prefers a recommended model that is here over another local model', () => {
+		const state = ollama({
+			models: [{ id: 'other:70b', sizeBytes: 40_000_000_000 }],
+			recommended: [model('qwen3:8b'), model('qwen3:4b', true)],
+		});
+
+		expect(chooseModel(state)?.name).toBe('qwen3:4b');
+	});
+
+	it('picks nothing while Ollama is unread', () => {
+		expect(chooseModel(null)).toBeNull();
 	});
 });
