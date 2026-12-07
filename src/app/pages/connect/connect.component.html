@@ -1,12 +1,12 @@
 <div class="app-page grid max-w-2xl gap-6">
-	@if (host.available) {
+	@if (host.available()) {
 		<section class="app-card p-5 sm:p-6" aria-labelledby="local-title">
 			<h2
 				id="local-title"
 				class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]"
-				translate
+				[translate]="host.server() ? 'On this server' : 'On this computer'"
 			>
-				On this computer
+				{{ host.server() ? 'On this server' : 'On this computer' }}
 			</h2>
 			@if (localAgents().length) {
 				<ul class="mt-4 grid gap-3" role="list">

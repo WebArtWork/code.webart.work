@@ -30,9 +30,11 @@ pages**. Built on the full [ngx-default](https://github.com/IT-Kamianets/ngx-def
 landing, sign-in and not-found pages are prerendered with their SEO tags; every page behind the sign-in
 renders in the browser only (`RenderMode.Client`, served from `index.csr.html`) and is `noindex`.
 
-Status: 0.4.0, on the Agent App starter 0.4.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
-`@wawjs/ai-client` 0.1.1, `@wawjs/ai-host` 0.1.3). 0.4.0: remote launch (`/remote`): one account, several devices, through Firestore (`docs/relay.md`).
-0.3.0: the agent and the model of new sessions are
+Status: 0.4.0 (desktop 0.4.0), on the Agent App starter 0.5.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
+`@wawjs/ai-client` 0.1.1, `@wawjs/ai-host` 0.2.0). 0.4.0: the web app on a server host (This server: host key sign-in, the
+server's agents, the domain with its HTTPS certificate); remote launch (`/remote`): one account, several devices, through
+Firestore (`docs/relay.md`); the desktop app sets up wawCode with Ollama and a model on this computer at the first
+run. 0.3.0: the agent and the model of new sessions are
 chosen in settings, and the desktop app hosts agents and local models (`/computer`). Web (https://code.webart.work) and desktop (Electron, `electron/`); the
 Capacitor Android and iOS projects (`android/`, `ios/`) are generated but not released.
 
@@ -45,6 +47,11 @@ The dev agent (`npm run dev-agent`) listens on 53012 too.
 Desktop app: open **This computer**, install wawCode, set its provider (Claude with an API key, or
 Ollama with a downloaded model, also Ollama on another computer), then **Use**. Pick the model in Profile
 and settings.
+
+Own server (Ubuntu 24.04): `curl -fsSL https://raw.githubusercontent.com/IT-Kamianets/ai-host/master/server/setup.sh | sudo bash`
+installs nginx, the `ai-host` service and this web app (from `gh-pages`). Open `http://<server IP>/computer`,
+sign in with the host key it prints, install wawCode, give it `ANTHROPIC_API_KEY`, then connect the domain
+in the Domain section (an A record first). Chats then run on the server at `/agents/waw-code`.
 
 Web app, or wawCode from a terminal:
 
@@ -76,7 +83,7 @@ Web app, or wawCode from a terminal:
 | `/desktop-auth` | Opened in the system browser by the desktop app: Google sign-in, then the tokens go back to the app's server on `127.0.0.1`. | browser, `noindex` | none |
 | `/projects` | `<ai-projects>`: the agent's projects and sessions (create, rename, delete, new session, move); new sessions run on the model chosen in settings. | browser | signed in, connected |
 | `/session/:id` | `<ai-chat>`: streamed replies, tool calls, approvals, Stop. | browser | signed in, connected |
-| `/computer` | Desktop app only (`HostService.available`): agents on this computer (install from the catalog or npm, start, stop, update, remove, provider, Ollama address, API keys, autostart, log) and Ollama (install, start, downloaded and recommended models, downloads with progress). The top bar links it in the desktop app. | browser | signed in |
+| `/computer` | The agent host (`HostService.available()`): agents (install from the catalog or npm, start, stop, update, remove, provider, Ollama address, API keys, autostart, log). Desktop app: this computer, plus Ollama (install, start, downloaded and recommended models, downloads with progress). Server host: This server, signed in with the host key, plus the Domain section (connect, change or remove the domain; the server checks it and gets the certificate). The top bar links it when the host is available. | browser | signed in, or on a server host |
 | `/profile` | Google account and sign out; theme and language (synced to the account); the agent to work with (agents this desktop app runs, or the current connection) and the model for new sessions (from the agent's `GET /v1/models`); "forget token". | browser | signed in |
 | `/404`, `**` | Not found. | prerendered, `noindex` | none |
 
@@ -85,7 +92,7 @@ Web app, or wawCode from a terminal:
 | Path | Contents |
 |---|---|
 | `src/app/feature/auth/` | Firebase loading (`firebase.ts`), `AuthService` (Google sign-in; nothing during prerender), `signedInGuard`, `signedOutGuard`, `desktop-google-auth.ts` (sign-in for the desktop app). |
-| `src/app/feature/host/` | `HostService`: `@wawjs/ai-host` for the pages (agents, catalog, Ollama, downloads, busy and error signals); `available` is false in a browser. |
+| `src/app/feature/host/` | `HostService`: `@wawjs/ai-host` for the pages (agents, catalog, Ollama, domain, downloads, busy and error signals): the `AiHost` plugin in the desktop app, `HostServerClient` on a server host (`detectServerHost()` at start, the key in `localStorage` `<appId>.hostKey`); `available()` is false in a plain browser. |
 | `src/app/feature/choice/` | `ChoiceService`: the agents to switch to, the agent's models and the chosen model (per agent address, this device); `choice.utils.ts` (tested). |
 | `electron/` | The desktop app on `@capawesome/capacitor-electron`: `main.ts` (window, Google sign-in in the system browser, auto-update), `capacitor.electron.config.ts` (window, CSP with `127.0.0.1`), `electron-builder.config.js` (installers, GitHub Releases). `capacitor sync` finds the `AiHost` plugin in the app's dependencies. |
 | `src/app/feature/settings/` | Theme and language per account: `settings.api.ts` (Firestore), `SettingsService` (applies the account's values, saves changes), `settings.utils.ts` (tested). |
@@ -123,6 +130,9 @@ Web app, or wawCode from a terminal:
   agent internals. A missing feature goes into the agent or the packages first, then here.
 - Prerendered pages never touch Firebase, storage or the agent: `AuthService`, `SettingsService` and
   `SavedAgentsService` do nothing outside the browser.
+- **On a server host** the site is served by nginx with `ai-host serve`: agents answer at `/agents/<name>` on the
+  same origin (no CORS), and the host key signs in, because Google sign-in needs a domain Firebase knows.
+  Over the plain-HTTP IP the key travels unencrypted: test only, then connect a domain.
 - In a browser the agent must allow the app's origin: `waw-code --serve` allows `http://localhost:4200`;
   the site and the desktop app need `--cors https://code.webart.work,capacitor-electron://localhost` (or
   the same list in `WAW_CODE_CORS_ORIGINS`).

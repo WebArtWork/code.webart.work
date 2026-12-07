@@ -211,7 +211,7 @@
 		}
 
 		<div class="mt-4 flex flex-wrap gap-3">
-			@if (host.available) {
+			@if (host.available()) {
 				<a
 					wbutton
 					type="secondary"
@@ -219,7 +219,11 @@
 					[outlined]="true"
 					routerLink="/computer"
 				>
-					<span translate>Agents and models on this computer</span>
+					<span
+						[translate]="
+							host.server() ? 'Agents on this server' : 'Agents and models on this computer'
+						"
+					></span>
 				</a>
 			}
 			<a wbutton type="secondary" icon="cable" [outlined]="true" routerLink="/connect">
