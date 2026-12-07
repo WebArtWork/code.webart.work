@@ -2,6 +2,7 @@ import type { Event } from '@wawjs/ai-client';
 import {
 	coalesce,
 	commandOutcome,
+	defaultSharing,
 	defaultDeviceName,
 	isId,
 	isOnline,
@@ -126,5 +127,12 @@ describe('relay model', () => {
 			finished: true,
 		});
 		expect(commandOutcome({ status: 'error' }).failure).toBe('The device could not run it.');
+	});
+
+	it('shares by default in the desktop app only, and keeps what the person chose', () => {
+		expect(defaultSharing('', true)).toBe(true);
+		expect(defaultSharing('', false)).toBe(false);
+		expect(defaultSharing('0', true)).toBe(false);
+		expect(defaultSharing('1', false)).toBe(true);
 	});
 });

@@ -299,3 +299,13 @@ export function commandOutcome(command: Pick<RelayCommand, 'status' | 'error'> |
 			return { notice: '', failure: '', finished: true };
 	}
 }
+
+/** Where people get the desktop app, which installs and runs the agent without a terminal. */
+export const DESKTOP_DOWNLOAD_URL = 'https://github.com/WebArtWork/code.webart.work/releases/latest';
+
+/**
+ * Whether this device shares its agent, from what it saved. The desktop app shares by default (its
+ * agent is installed there, and approvals stay at the computer); a browser asks first.
+ */
+export const defaultSharing = (saved: string, isDesktopApp: boolean): boolean =>
+	saved === '1' || (saved === '' && isDesktopApp);
