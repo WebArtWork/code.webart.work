@@ -125,6 +125,11 @@ export class SetupService {
 
 			if (model && !model.downloaded) {
 				await host.pullModel(model.name);
+				// The host returns at once; the download ends when its progress entry goes away.
+				while (host.pulls()[model.name]) {
+					await new Promise((resolve) => setTimeout(resolve, 500));
+				}
+
 				await host.reloadOllama();
 
 				if (!host.ollama()?.models.some((item) => item.id === model.name)) {
