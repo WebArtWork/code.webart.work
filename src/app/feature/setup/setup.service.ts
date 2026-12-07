@@ -45,7 +45,7 @@ export class SetupService {
 	/** Only in the desktop app, for a signed-in person, until wawCode is installed. */
 	readonly visible = computed(
 		() =>
-			this._host.available &&
+			this._host.desktop &&
 			!!this._auth.account() &&
 			this._host.agents() !== null &&
 			this._host.ollama() !== null &&
@@ -55,7 +55,7 @@ export class SetupService {
 	);
 
 	constructor() {
-		if (!this._browser || !this._host.available) {
+		if (!this._browser || !this._host.desktop) {
 			return;
 		}
 
