@@ -5,14 +5,15 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { ChoiceService } from '../choice/choice.service';
 import { HostService } from '../host/host.service';
-import { chooseModel, planSetup, setupEnv, SETUP_AGENT } from './setup.model';
+import { chooseModel, planSetup, setupEnv, SETUP_AGENT, type SetupPlan } from './setup.model';
 
 export type SetupStep = 'agent' | 'ollama' | 'model' | 'connect';
 
 /**
- * First run of the desktop app: installs wawCode, Ollama and the model that fits this computer, makes
- * wawCode use that Ollama (never a server), starts it with the app and connects. The person confirms
- * once, after seeing what will be installed and how much will be downloaded.
+ * First run of the desktop app: installs wawCode and Ollama, uses a model that is already on this
+ * computer or downloads the one that fits it best, makes wawCode use that Ollama (never a server),
+ * starts it with the app and connects. It starts by itself after the first sign-in, once; the card
+ * only shows the progress, and "Try again" is there when a step fails.
  */
 @Service()
 export class SetupService {
@@ -22,6 +23,9 @@ export class SetupService {
 	private readonly _router = inject(Router);
 	private readonly _browser = isPlatformBrowser(inject(PLATFORM_ID));
 	private readonly _key = `${environment.appId}.setup.dismissed`;
+	private readonly _autoKey = `${environment.appId}.setup.started`;
+	/** What the run set out to do, kept so the list does not shrink while steps finish. */
+	private readonly _snapshot = signal<SetupPlan | null>(null);
 
 	readonly running = signal(false);
 	readonly step = signal<SetupStep | null>(null);
@@ -30,9 +34,11 @@ export class SetupService {
 	readonly dismissed = signal(this._read() === '1');
 
 	readonly plan = computed(() => planSetup(this._host.agents() ?? [], this._host.ollama()));
+	/** The plan the card shows: the one the run started with, while it runs. */
+	readonly shown = computed(() => this._snapshot() ?? this.plan());
 	/** The model's download, while it runs. */
 	readonly pull = computed(() => {
-		const name = this.plan().model?.name;
+		const name = this.shown().model?.name;
 
 		return name ? (this._host.pulls()[name] ?? null) : null;
 	});
@@ -45,7 +51,7 @@ export class SetupService {
 			this._host.ollama() !== null &&
 			!this.dismissed() &&
 			!this.finished() &&
-			(this.running() || this.plan().installAgent),
+			(this.running() || !!this.error() || this.plan().installAgent),
 	);
 
 	constructor() {
@@ -61,11 +67,21 @@ export class SetupService {
 				untracked(() => void this._host.start());
 			}
 		});
+
+		// First run: start by itself, once. A failed run stays on screen with "Try again".
+		effect(() => {
+			if (this.visible() && !this.running() && !this.error() && this._read(this._autoKey) !== '1') {
+				untracked(() => {
+					this._write('1', this._autoKey);
+					void this.run();
+				});
+			}
+		});
 	}
 
 	dismiss(): void {
 		this.dismissed.set(true);
-		this._write('1');
+		this._write('1', this._key);
 	}
 
 	async run(): Promise<void> {
@@ -75,6 +91,7 @@ export class SetupService {
 
 		this.running.set(true);
 		this.error.set('');
+		this._snapshot.set(this.plan());
 
 		try {
 			const plan = this.plan();
@@ -141,20 +158,21 @@ export class SetupService {
 		} finally {
 			this.running.set(false);
 			this.step.set(null);
+			this._snapshot.set(null);
 		}
 	}
 
-	private _read(): string {
+	private _read(key = this._key): string {
 		try {
-			return this._browser ? (localStorage.getItem(this._key) ?? '') : '';
+			return this._browser ? (localStorage.getItem(key) ?? '') : '';
 		} catch {
 			return '';
 		}
 	}
 
-	private _write(value: string): void {
+	private _write(value: string, key: string): void {
 		try {
-			localStorage.setItem(this._key, value);
+			localStorage.setItem(key, value);
 		} catch {
 			// Storage can be blocked; the choice holds until the app closes.
 		}
