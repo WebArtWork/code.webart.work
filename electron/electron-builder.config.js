@@ -33,6 +33,8 @@ module.exports = {
     target: ['nsis'],
   },
   nsis: {
+    // A fixed name, so the site can link to releases/latest/download/wawCode-Setup.exe.
+    artifactName: 'wawCode-Setup.exe',
     oneClick: true,
     perMachine: false,
   },
