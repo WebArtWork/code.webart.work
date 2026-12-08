@@ -1,4 +1,4 @@
-import { isPlatformBrowser, NgOptimizedImage } from '@angular/common';
+import { isPlatformBrowser, Location, NgOptimizedImage } from '@angular/common';
 import {
 	Component,
 	ElementRef,
@@ -7,13 +7,15 @@ import {
 	inject,
 	signal,
 	viewChild,
+	afterNextRender,
 } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
 import { AvatarComponent, ThemeService } from '@wawjs/ngx-ui';
 import type { Language } from '@wawjs/ngx-translate';
 import type { AppLanguage } from '../../../environments/environment.prod';
 import { AiAgentStore } from '@wawjs/ai-ngx';
+import { isDesktopApp } from '../../feature/auth/desktop-google-auth';
 import { AuthService } from '../../feature/auth/auth.service';
 import { HostService } from '../../feature/host/host.service';
 import { companyProfile } from '../../feature/company/company.data';
@@ -39,7 +41,14 @@ export class TopbarComponent {
 	private readonly _platformId = inject(PLATFORM_ID);
 
 	private readonly _auth = inject(AuthService);
+	private readonly _location = inject(Location);
+	private readonly _router = inject(Router);
+	private readonly _desktop = signal(false);
+	private readonly _navigations = signal(0);
 
+	/** The desktop app has no browser buttons, so it gets a back button once there is a page to go back to. */
+	protected readonly canGoBack = computed(() => this._desktop() && this._navigations() > 1);
+	protected readonly backLabel = this._translateService.translate('Back');
 	protected readonly account = this._auth.account;
 	protected readonly agentInfo = inject(AiAgentStore).info;
 	/** The desktop app, or the server host this site runs on, can install and run agents. */
@@ -87,9 +96,19 @@ export class TopbarComponent {
 	});
 
 	constructor() {
+		afterNextRender(() => this._desktop.set(isDesktopApp()));
+		this._router.events.subscribe((event) => {
+			if (event instanceof NavigationEnd) {
+				this._navigations.update((count) => count + 1);
+			}
+		});
 		void this._auth
 			.whenReady()
 			.then(() => this.authReady.set(isPlatformBrowser(this._platformId)));
+	}
+
+	protected goBack() {
+		this._location.back();
 	}
 
 	protected toggleMode() {
