@@ -1,6 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, afterNextRender, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { isDesktopApp } from '../../feature/auth/desktop-google-auth';
 import { WINDOWS_DOWNLOAD_URL } from '../../feature/relay/relay.model';
 import { companyProfile } from '../../feature/company/company.data';
 import { TrPipe } from '../../shared/translate/tr.pipe';
@@ -17,8 +18,14 @@ interface Point {
 	templateUrl: './landing.component.html',
 })
 export class LandingComponent {
+	constructor() {
+		afterNextRender(() => this.desktop.set(isDesktopApp()));
+	}
+
 	protected readonly company = companyProfile;
 	protected readonly downloadUrl = WINDOWS_DOWNLOAD_URL;
+	/** Set after the first render, so the prerendered page and the hydrated one match. */
+	protected readonly desktop = signal(false);
 	protected readonly points: Point[] = [
 		{
 			icon: 'computer',
