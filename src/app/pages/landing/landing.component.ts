@@ -1,6 +1,7 @@
 import { NgOptimizedImage } from '@angular/common';
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { DESKTOP_DOWNLOAD_URL } from '../../feature/relay/relay.model';
 import { companyProfile } from '../../feature/company/company.data';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
@@ -17,6 +18,7 @@ interface Point {
 })
 export class LandingComponent {
 	protected readonly company = companyProfile;
+	protected readonly downloadUrl = DESKTOP_DOWNLOAD_URL;
 	protected readonly points: Point[] = [
 		{
 			icon: 'computer',
