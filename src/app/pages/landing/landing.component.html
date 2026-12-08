@@ -34,13 +34,18 @@
 				<a
 					class="landing-cta landing-cta--secondary theme-interactive theme-focus"
 					[href]="downloadUrl"
-					target="_blank"
-					rel="noopener"
+					download
 				>
 					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span>
 					<span>{{ 'Download for Windows' | tr }}</span>
 				</a>
 			</div>
+			<p class="mt-4 max-w-2xl text-sm text-[var(--c-text-muted)]">
+				{{
+					'The app is not code signed: Windows may show Windows protected your PC. Choose More info, then Run anyway.'
+						| tr
+				}}
+			</p>
 		</div>
 		<div class="hidden justify-center lg:flex">
 			<img

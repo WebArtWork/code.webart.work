@@ -303,6 +303,10 @@ export function commandOutcome(command: Pick<RelayCommand, 'status' | 'error'> |
 /** Where people get the desktop app, which installs and runs the agent without a terminal. */
 export const DESKTOP_DOWNLOAD_URL = 'https://github.com/WebArtWork/code.webart.work/releases/latest';
 
+/** The Windows installer of the newest release: its file name is fixed in electron-builder.config.js. */
+export const WINDOWS_DOWNLOAD_URL =
+	'https://github.com/WebArtWork/code.webart.work/releases/latest/download/wawCode-Setup.exe';
+
 /**
  * Whether this device shares its agent, from what it saved. The desktop app shares by default (its
  * agent is installed there, and approvals stay at the computer); a browser asks first.
