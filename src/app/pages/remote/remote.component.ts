@@ -1,7 +1,8 @@
 import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { isDesktopApp } from '../../feature/auth/desktop-google-auth';
 import { RelayHostService } from '../../feature/relay/relay.host.service';
-import { type RelayDevice, type RelaySessionInfo } from '../../feature/relay/relay.model';
+import { DESKTOP_DOWNLOAD_URL, type RelayDevice, type RelaySessionInfo } from '../../feature/relay/relay.model';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
@@ -72,6 +73,31 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 						}
 					}
 				</p>
+
+					@if (host.state() === 'on') {
+						<p class="mt-3 rounded-xl bg-[var(--c-bg-primary)] p-3 text-sm">
+							{{
+								'On your phone or another computer, open code.webart.work, sign in with this account and choose this device under Other devices. No token and no terminal needed.'
+									| tr
+							}}
+						</p>
+					}
+
+					@if (!desktop) {
+						<p class="mt-3 text-sm">
+							{{
+								'Sharing this computer needs the desktop app: it installs and starts the agent for you, no terminal.'
+									| tr
+							}}
+						</p>
+						<a
+							class="theme-interactive theme-focus mt-2 inline-flex min-h-11 items-center rounded-full border border-[var(--c-border)] px-4 text-sm font-medium"
+							[href]="downloadUrl"
+							target="_blank"
+							rel="noopener"
+							>{{ 'Download the desktop app' | tr }}</a
+						>
+					}
 			</section>
 
 			<section class="mt-6">
@@ -143,6 +169,8 @@ export class RemoteComponent {
 	private readonly _destroy = inject(DestroyRef);
 	private _stopSessions: (() => void) | null = null;
 
+	protected readonly desktop = isDesktopApp();
+	protected readonly downloadUrl = DESKTOP_DOWNLOAD_URL;
 	protected readonly host = inject(RelayHostService);
 	protected readonly remote = inject(RelayRemoteService);
 	protected readonly selected = signal<RelayDevice | null>(null);

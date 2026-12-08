@@ -21,42 +21,12 @@ answered at the host by default; `allowRemoteApprovals` (off by default) lets ot
 The trust boundary is the same Google account: anyone signed in as the user can send prompts to a shared
 host. Keep remote approvals off unless that is acceptable.
 
-## Rules to add (repository `webart.work`, `firestore.rules`)
+## Rules (repository `webart.work`, `firestore.rules`)
 
-Not deployed yet. Without them the relay shows "Could not read your devices".
-
-```
-match /agentApps/{appId}/users/{uid}/devices/{deviceId} {
-  function owner() { return request.auth != null && request.auth.uid == uid; }
-  function only(keys) { return request.resource.data.keys().hasOnly(keys); }
-
-  allow read, delete: if owner();
-  allow create, update: if owner() && only(['name', 'platform', 'agentName', 'allowRemoteApprovals', 'lastSeen'])
-    && request.resource.data.name is string && request.resource.data.name.size() <= 80
-    && request.resource.data.allowRemoteApprovals is bool;
-
-  match /commands/{id} {
-    allow read, delete: if owner();
-    allow create: if owner() && request.resource.data.status == 'pending'
-      && only(['type', 'status', 'sessionId', 'text', 'callId', 'decision', 'createdAt', 'expireAt'])
-      && request.resource.data.type in ['message', 'approval', 'cancel', 'createSession']
-      && (!('text' in request.resource.data) || request.resource.data.text.size() <= 8000);
-    allow update: if owner()
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'error', 'resultSessionId']);
-  }
-
-  match /sessions/{sessionId} {
-    allow read, delete: if owner();
-    allow create, update: if owner() && only(['title', 'updatedAt', 'expireAt']);
-
-    match /log/{entryId} {
-      allow read, delete: if owner();
-      allow create: if owner() && only(['n', 'kind', 'type', 'text', 'json', 'expireAt'])
-        && request.resource.data.kind in ['user', 'event'];
-    }
-  }
-}
-```
+Deployed to the `webart-work` project on 2026-12-07 (WebArtWork/webart.work PR 6). The rules there are the
+source of truth; they allow only the fields in the table above, only for the signed-in Google account that
+owns the document (anonymous accounts are refused), and only the four command types. A new field needs a
+rule change first. Without the rules the relay shows "Could not read your devices".
 
 Also set a Firestore TTL policy on the field `expireAt` for the collection groups `commands`, `sessions`
 and `log`, so documents disappear after 7 days.

@@ -6,7 +6,7 @@ agent for the Web Art Work and IT Kamianets frameworks. Built from the Agent App
 ([`ai-constructor-app`](https://github.com/IT-Kamianets/ai-constructor-app)); its history begins with
 the starter's commits, and starter updates are merged in.
 
-> Status: **0.3.0**, on the Agent App starter 0.4: a prerendered landing page, Google sign-in, settings
+> Status: **0.4.0**, on the Agent App starter 0.4: a prerendered landing page, Google sign-in, settings
 > that follow the account, and the chat from [`@wawjs/ai-ngx`](https://github.com/IT-Kamianets/ai-ngx)
 > against the [`ai-api-schema`](https://github.com/IT-Kamianets/ai-api-schema) 0.2 contract. On the web
 > at https://code.webart.work and as a desktop app (Electron) that installs and runs wawCode and local

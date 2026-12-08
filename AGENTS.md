@@ -30,9 +30,11 @@ pages**. Built on the full [ngx-default](https://github.com/IT-Kamianets/ngx-def
 landing, sign-in and not-found pages are prerendered with their SEO tags; every page behind the sign-in
 renders in the browser only (`RenderMode.Client`, served from `index.csr.html`) and is `noindex`.
 
-Status: 0.4.0 (desktop 0.3.1), on the Agent App starter 0.5.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
+Status: 0.4.0 (desktop 0.4.0), on the Agent App starter 0.5.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
 `@wawjs/ai-client` 0.1.1, `@wawjs/ai-host` 0.2.0). 0.4.0: the web app on a server host (This server: host key sign-in, the
-server's agents, the domain with its HTTPS certificate). 0.3.0: the agent and the model of new sessions are
+server's agents, the domain with its HTTPS certificate); remote launch (`/remote`): one account, several devices, through
+Firestore (`docs/relay.md`); the desktop app sets up wawCode with Ollama and a model on this computer at the first
+run. 0.3.0: the agent and the model of new sessions are
 chosen in settings, and the desktop app hosts agents and local models (`/computer`). Web (https://code.webart.work) and desktop (Electron, `electron/`); the
 Capacitor Android and iOS projects (`android/`, `ios/`) are generated but not released.
 
@@ -111,7 +113,7 @@ Web app, or wawCode from a terminal:
   - `agentApps/{appId}/users/{uid}`: `theme` (`light` or `dark`), `language`, `updatedAt`.
   - `agentApps/{appId}/users/{uid}/agents/{agentId}`: `url`, `name`, `updatedAt`; `agentId` is a hash of
     the address (`savedAgentId`), so one address has one entry.
-  - `agentApps/{appId}/users/{uid}/devices/{deviceId}` with `commands`, `sessions` and `sessions/{id}/log`: the remote launch relay (see `docs/relay.md`, rules still to be added).
+  - `agentApps/{appId}/users/{uid}/devices/{deviceId}` with `commands`, `sessions` and `sessions/{id}/log`: the remote launch relay (see `docs/relay.md`; rules in the `webart.work` repository, deployed).
   - Each Google account reads and writes only its own documents; the rules allow only these fields. A
     new field needs a rule change first. The old `projects` rule stays for apps before 0.3.
 - **Projects and sessions belong to the agent** (`/v1/projects`, `/v1/sessions`). The app never stores

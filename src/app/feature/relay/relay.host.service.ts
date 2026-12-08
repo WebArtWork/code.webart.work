@@ -6,7 +6,7 @@ import { AuthService } from '../auth/auth.service';
 import { isDesktopApp } from '../auth/desktop-google-auth';
 import { firestoreRelayStore } from './relay.api';
 import { RelayBridge } from './relay.bridge';
-import { cleanName, defaultDeviceName, newId, type Decision, type PendingApproval } from './relay.model';
+import { cleanName, defaultDeviceName, defaultSharing, newId, type Decision, type PendingApproval } from './relay.model';
 
 export type HostState = 'off' | 'starting' | 'on' | 'error';
 
@@ -24,7 +24,7 @@ export class RelayHostService {
 	private _bridge: RelayBridge | null = null;
 	private _run = 0;
 
-	readonly sharing = signal(this._read('share') === '1');
+	readonly sharing = signal(defaultSharing(this._read('share'), isDesktopApp()));
 	readonly allowRemoteApprovals = signal(this._read('approvals') === '1');
 	readonly deviceId = signal(this._deviceId());
 	readonly deviceName = signal(this._read('name') || this._defaultName());

@@ -6,6 +6,7 @@ import { LanguageService } from '@wawjs/ngx-translate';
 import { ButtonStylesComponent, ThemeService } from '@wawjs/ngx-ui';
 import { environment } from '../environments/environment';
 import { CompanySeoService } from './feature/company/company-seo.service';
+import { SetupComponent } from './feature/setup/setup.component';
 import { RelayApprovalsComponent } from './feature/relay/relay-approvals.component';
 import { RelayHostService } from './feature/relay/relay.host.service';
 import { FooterComponent } from './layouts/footer/footer.component';
@@ -18,11 +19,12 @@ import { TrPipe } from './shared/translate/tr.pipe';
  */
 @Component({
 	selector: 'app-root',
-	imports: [RouterOutlet, TopbarComponent, FooterComponent, ButtonStylesComponent, TrPipe, RelayApprovalsComponent],
+	imports: [RouterOutlet, TopbarComponent, FooterComponent, ButtonStylesComponent, TrPipe, RelayApprovalsComponent, SetupComponent],
 	template: `
 		<a class="skip-link" href="#main">{{ 'Skip to content' | tr }}</a>
 		<wbutton-styles />
 		<app-relay-approvals />
+		<app-setup />
 		<div class="flex flex-col" [class]="site() ? 'min-h-dvh' : 'h-dvh app-backdrop'">
 			<app-topbar />
 			<main
