@@ -257,6 +257,40 @@ export function transcriptFromLog(entries: LogEntry[]): Transcript {
 	return transcript;
 }
 
+const BUSY_ERROR = /already running a turn/i;
+
+/** The agent refuses a prompt while it still answers the last one; that is not a failure to show raw. */
+export function isBusyError(message: string): boolean {
+	return BUSY_ERROR.test(message);
+}
+
+/**
+ * What a remote screen lists: the refusal of a prompt sent during a running turn becomes a plain
+ * line, and the "turn did not finish" mark that follows it is dropped (the first turn goes on).
+ */
+export function visibleItems(items: Transcript['items']): Transcript['items'] {
+	const visible: Transcript['items'] = [];
+	let afterBusy = false;
+
+	for (const item of items) {
+		if (item.kind === 'error' && isBusyError(item.message)) {
+			visible.push({ ...item, message: 'The agent is still answering the previous message. Wait for the reply.' });
+			afterBusy = true;
+			continue;
+		}
+
+		if (item.kind === 'stop' && afterBusy) {
+			afterBusy = false;
+			continue;
+		}
+
+		afterBusy = false;
+		visible.push(item);
+	}
+
+	return visible;
+}
+
 /** True while the last turn in the log has not ended: a `done` event closes it. */
 export function turnRunning(entries: LogEntry[]): boolean {
 	const sorted = [...entries].sort((a, b) => a.n - b.n);

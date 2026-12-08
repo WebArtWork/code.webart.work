@@ -1,7 +1,7 @@
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { compactInput } from '@wawjs/ai-client';
-import { commandOutcome, isOnline, MAX_PROMPT, transcriptFromLog, turnRunning, type LogEntry } from '../../feature/relay/relay.model';
+import { commandOutcome, isOnline, MAX_PROMPT, transcriptFromLog, turnRunning, visibleItems, type LogEntry } from '../../feature/relay/relay.model';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
@@ -13,7 +13,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 			<a class="text-sm underline" routerLink="/remote">{{ 'Remote launch' | tr }}</a>
 
 			<div class="flex flex-col gap-3" aria-live="polite">
-				@for (item of transcript().items; track item.key) {
+				@for (item of items(); track item.key) {
 					@switch (item.kind) {
 						@case ('user') {
 							<p class="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-[var(--c-accent)] px-4 py-2 text-white">
@@ -42,7 +42,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 							</div>
 						}
 						@case ('error') {
-							<p class="text-sm text-red-600" role="alert">{{ item.message }}</p>
+							<p class="text-sm text-red-600" role="alert">{{ item.message | tr }}</p>
 						}
 						@case ('stop') {
 							<p class="text-sm opacity-80">{{ 'The turn did not finish' | tr }}</p>
@@ -78,7 +78,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 				<div class="flex gap-2">
 					<button
 						class="theme-interactive theme-focus min-h-11 rounded-full bg-[var(--c-accent)] px-5 text-sm font-medium text-white disabled:opacity-50"
-						[disabled]="!draft().trim() || sending()"
+						[disabled]="!draft().trim() || sending() || running()"
 						type="submit"
 					>
 						{{ 'Send' | tr }}
@@ -123,6 +123,7 @@ export class RemoteSessionComponent {
 		return !devices || (!!device && isOnline(device, this._remote.now()));
 	});
 	protected readonly transcript = computed(() => transcriptFromLog(this.entries()));
+	protected readonly items = computed(() => visibleItems(this.transcript().items));
 	protected readonly running = computed(() => turnRunning(this.entries()));
 
 	constructor() {
@@ -142,7 +143,7 @@ export class RemoteSessionComponent {
 
 		const text = this.draft().trim();
 
-		if (!text) {
+		if (!text || this.running()) {
 			return;
 		}
 

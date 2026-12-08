@@ -170,6 +170,8 @@
 	"On your phone or another computer, open code.webart.work, sign in with this account and choose this device under Other devices. No token and no terminal needed.": "На телефоні або іншому комп’ютері відкрийте code.webart.work, увійдіть цим самим акаунтом і виберіть цей пристрій у розділі «Інші пристрої». Токен і термінал не потрібні.",
 	"Sharing this computer needs the desktop app: it installs and starts the agent for you, no terminal.": "Щоб поділитися цим комп’ютером, потрібен десктопний застосунок: він сам встановить і запустить агента, без терміналу.",
 	"The app is not code signed: Windows may show Windows protected your PC. Choose More info, then Run anyway.": "Застосунок не підписаний: Windows може показати «Windows protected your PC». Натисніть «Докладніше», потім «Все одно запустити».",
+	"The agent is still answering the previous message. Wait for the reply.": "Агент ще відповідає на попереднє повідомлення. Дочекайтеся відповіді.",
+	"The agent is answering. Write the next message when the reply is done.": "Агент відповідає. Напишіть наступне повідомлення, коли відповідь буде готова.",
 	"Back": "Назад",
 	"Download for Windows": "Завантажити для Windows",
 	"Download the desktop app": "Завантажити десктопний застосунок",
