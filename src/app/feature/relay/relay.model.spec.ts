@@ -12,6 +12,7 @@ import {
 	shrinkEvent,
 	transcriptFromLog,
 	turnRunning,
+	visibleItems,
 	type LogEntry,
 } from './relay.model';
 
@@ -134,5 +135,28 @@ describe('relay model', () => {
 		expect(defaultSharing('', false)).toBe(false);
 		expect(defaultSharing('0', true)).toBe(false);
 		expect(defaultSharing('1', false)).toBe(true);
+	});
+});
+
+describe('visibleItems', () => {
+	it('shows a prompt refused during a running turn as a plain line and drops the failed mark after it', () => {
+		const items = [
+			{ kind: 'user', key: 'u', text: 'one' },
+			{ kind: 'error', key: 'e', code: 'busy', message: 'Session s_1 is already running a turn.' },
+			{ kind: 'stop', key: 's', reason: 'error' },
+		] as never;
+		const shown = visibleItems(items);
+
+		expect(shown.map((item) => item.kind)).toEqual(['user', 'error']);
+		expect(shown[1]).toMatchObject({ message: 'The agent is still answering the previous message. Wait for the reply.' });
+	});
+
+	it('keeps other errors and stop marks as they are', () => {
+		const items = [
+			{ kind: 'error', key: 'e', code: 'x', message: 'Boom' },
+			{ kind: 'stop', key: 's', reason: 'error' },
+		] as never;
+
+		expect(visibleItems(items)).toEqual(items);
 	});
 });
