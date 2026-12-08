@@ -30,8 +30,8 @@ pages**. Built on the full [ngx-default](https://github.com/IT-Kamianets/ngx-def
 landing, sign-in and not-found pages are prerendered with their SEO tags; every page behind the sign-in
 renders in the browser only (`RenderMode.Client`, served from `index.csr.html`) and is `noindex`.
 
-Status: 0.4.0 (desktop 0.4.0), on the Agent App starter 0.5.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
-`@wawjs/ai-client` 0.1.1, `@wawjs/ai-host` 0.2.0). 0.4.0: the web app on a server host (This server: host key sign-in, the
+Status: 0.4.1 (desktop 0.4.1), on the Agent App starter 0.5.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
+`@wawjs/ai-client` 0.1.1, `@wawjs/ai-host` 0.2.0). 0.4.1: the landing page downloads the Windows installer directly (fixed name wawCode-Setup.exe). 0.4.0: the web app on a server host (This server: host key sign-in, the
 server's agents, the domain with its HTTPS certificate); remote launch (`/remote`): one account, several devices, through
 Firestore (`docs/relay.md`); the desktop app sets up wawCode with Ollama and a model on this computer at the first
 run. 0.3.0: the agent and the model of new sessions are
