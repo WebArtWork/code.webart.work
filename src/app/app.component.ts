@@ -10,6 +10,8 @@ import { SetupComponent } from './feature/setup/setup.component';
 import { RelayApprovalsComponent } from './feature/relay/relay-approvals.component';
 import { RelayHostService } from './feature/relay/relay.host.service';
 import { FooterComponent } from './layouts/footer/footer.component';
+import { ShellBarComponent } from './layouts/shell-bar/shell-bar.component';
+import { SidebarComponent } from './layouts/sidebar/sidebar.component';
 import { TopbarComponent } from './layouts/topbar/topbar.component';
 import { TrPipe } from './shared/translate/tr.pipe';
 
@@ -19,25 +21,34 @@ import { TrPipe } from './shared/translate/tr.pipe';
  */
 @Component({
 	selector: 'app-root',
-	imports: [RouterOutlet, TopbarComponent, FooterComponent, ButtonStylesComponent, TrPipe, RelayApprovalsComponent, SetupComponent],
+	imports: [RouterOutlet, TopbarComponent, FooterComponent, SidebarComponent, ShellBarComponent, ButtonStylesComponent, TrPipe, RelayApprovalsComponent, SetupComponent],
 	template: `
 		<a class="skip-link" href="#main">{{ 'Skip to content' | tr }}</a>
 		<wbutton-styles />
 		<app-relay-approvals />
 		<app-setup />
-		<div class="flex flex-col" [class]="site() ? 'min-h-dvh' : 'h-dvh app-backdrop'">
-			<app-topbar />
-			<main
-				id="main"
-				class="flex flex-1 flex-col"
-				[class]="site() ? '' : 'min-h-0 overflow-y-auto'"
-				tabindex="-1"
-			>
-				<router-outlet />
-			</main>
-			@if (site()) {
-				<app-footer />
+		<div class="flex" [class]="site() ? 'min-h-dvh flex-col' : 'h-dvh app-backdrop'">
+			@if (!site()) {
+				<app-sidebar />
 			}
+			<div class="flex flex-1 flex-col" [class]="site() ? '' : 'min-h-0 min-w-0'">
+				@if (site()) {
+					<app-topbar />
+				} @else {
+					<app-shell-bar />
+				}
+				<main
+					id="main"
+					class="flex flex-1 flex-col"
+					[class]="site() ? '' : 'min-h-0 overflow-y-auto'"
+					tabindex="-1"
+				>
+					<router-outlet />
+				</main>
+				@if (site()) {
+					<app-footer />
+				}
+			</div>
 		</div>
 	`,
 })

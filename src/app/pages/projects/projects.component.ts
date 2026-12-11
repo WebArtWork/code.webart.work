@@ -10,7 +10,7 @@ import { ChoiceService } from '../../feature/choice/choice.service';
 @Component({
 	imports: [AiProjectsComponent],
 	template: `
-		<div class="app-page max-w-4xl">
+		<div class="app-page max-w-3xl">
 			@if (client(); as agentClient) {
 				<ai-projects
 					[client]="agentClient"

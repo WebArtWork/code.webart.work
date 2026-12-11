@@ -1,48 +1,165 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import type { Session } from '@wawjs/ai-client';
 import { AiAgentStore, AiChatComponent } from '@wawjs/ai-ngx';
-import { TranslateDirective } from '@wawjs/ngx-translate';
+import { LanguageService } from '@wawjs/ngx-translate';
+import { activityOf, whenLabel } from '../../feature/shell/shell.model';
+import { ShellService } from '../../feature/shell/shell.service';
+import { TrPipe } from '../../shared/translate/tr.pipe';
 
-/** One session of the connected agent: the chat from <ai-chat>. */
+/**
+ * One session of the connected agent: the chat in the middle, and on the side what matters about
+ * it: the agent and its model, the session, what the agent did, and what it may do.
+ */
 @Component({
-	imports: [RouterLink, TranslateDirective, AiChatComponent],
-	host: { class: 'flex min-h-0 flex-1 flex-col' },
+	imports: [AiChatComponent, TrPipe],
+	host: { class: 'flex min-h-0 flex-1' },
 	template: `
-		<div class="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 pt-4 sm:px-6">
-			<a
-				class="theme-focus theme-interactive round-back"
-				routerLink="/projects"
-				aria-hidden="true"
-				tabindex="-1"
-			>
-				<span class="material-symbols-outlined text-[22px]" aria-hidden="true"
-					>arrow_back</span
+		<section class="flex min-w-0 flex-1 flex-col">
+			<header class="flex shrink-0 items-center gap-2 border-b border-[var(--c-border)] px-4 py-2">
+				<h1 class="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--c-text-strong)]">
+					@if (title(); as text) {
+						{{ text }}
+					} @else {
+						{{ 'Untitled session' | tr }}
+					}
+				</h1>
+				<button
+					class="theme-interactive theme-focus inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
+					[attr.aria-label]="(shell.panel() ? 'Hide details' : 'Show details') | tr"
+					[attr.aria-expanded]="shell.panel()"
+					(click)="shell.togglePanel()"
+					type="button"
 				>
-			</a>
-			<a
-				class="theme-focus inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-[var(--c-text-strong)]"
-				routerLink="/projects"
-				translate
-				>Projects</a
+					<span class="material-symbols-outlined text-[22px]" aria-hidden="true">right_panel_{{ shell.panel() ? 'close' : 'open' }}</span>
+				</button>
+			</header>
+			@if (client(); as agentClient) {
+				<ai-chat
+					class="mx-auto min-h-0 w-full max-w-3xl flex-1"
+					[client]="agentClient"
+					[sessionId]="id()"
+					[agentName]="agentName()"
+					(loaded)="onLoaded($event)"
+					(turnEnded)="reload()"
+				/>
+			}
+		</section>
+
+		@if (shell.panel()) {
+			<aside
+				class="fixed inset-y-0 right-0 z-30 flex w-80 max-w-[90vw] flex-col gap-4 overflow-y-auto border-l border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-4 shadow-[var(--shadow-md)] xl:static xl:z-auto xl:shadow-none"
+				[attr.aria-label]="'Details' | tr"
 			>
-			<h1 class="min-w-0 truncate text-sm font-semibold text-[var(--c-accent-text)]">
-				<span aria-hidden="true">· </span>
-				@if (title(); as text) {
-					{{ text }}
-				} @else {
-					<span translate>Untitled session</span>
-				}
-			</h1>
-		</div>
-		@if (client(); as agentClient) {
-			<ai-chat
-				class="min-h-0 flex-1"
-				[client]="agentClient"
-				[sessionId]="id()"
-				[agentName]="agentName()"
-				(loaded)="onLoaded($event)"
-			/>
+				<div class="flex items-center justify-between xl:hidden">
+					<h2 class="text-sm font-semibold text-[var(--c-text-strong)]">{{ 'Details' | tr }}</h2>
+					<button
+						class="theme-interactive theme-focus inline-flex h-9 w-9 items-center justify-center rounded-xl hover:bg-[var(--c-bg-tertiary)]"
+						[attr.aria-label]="'Hide details' | tr"
+						(click)="shell.togglePanel()"
+						type="button"
+					>
+						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+					</button>
+				</div>
+
+				<section class="panel-block">
+					<h2 class="panel-title">{{ 'Agent' | tr }}</h2>
+					@if (info(); as agent) {
+						<p class="font-medium text-[var(--c-text-strong)]">{{ agent.agent.name }} <span class="app-hint">{{ agent.agent.version }}</span></p>
+						<dl class="panel-list">
+							<dt>{{ 'Model' | tr }}</dt>
+							<dd class="mono">{{ session()?.model || agent.model }}</dd>
+							<dt>{{ 'Address' | tr }}</dt>
+							<dd class="mono break-all">{{ address() }}</dd>
+						</dl>
+					}
+				</section>
+
+				<section class="panel-block">
+					<h2 class="panel-title">{{ 'Session' | tr }}</h2>
+					@if (session(); as current) {
+						<dl class="panel-list">
+							<dt>{{ 'Project' | tr }}</dt>
+							<dd>{{ projectName() || ('No project' | tr) }}</dd>
+							<dt>{{ 'Messages' | tr }}</dt>
+							<dd>{{ current.messages.length }}</dd>
+							<dt>{{ 'Started' | tr }}</dt>
+							<dd>{{ when(current.createdAt) }}</dd>
+							<dt>{{ 'Updated' | tr }}</dt>
+							<dd>{{ when(current.updatedAt) }}</dd>
+						</dl>
+					} @else {
+						<p class="app-hint">{{ 'Loading…' | tr }}</p>
+					}
+				</section>
+
+				<section class="panel-block">
+					<h2 class="panel-title">{{ 'What the agent did' | tr }}</h2>
+					@for (item of activity(); track item.callId) {
+						<div class="panel-activity">
+							<span
+								class="material-symbols-outlined mt-0.5 text-[18px]"
+								[class.text-red-600]="item.state === 'error'"
+								[class.text-[var(--c-success-text)]]="item.state === 'done'"
+								aria-hidden="true"
+								>{{ item.state === 'error' ? 'error' : item.state === 'done' ? 'check_circle' : 'pending' }}</span
+							>
+							<div class="min-w-0">
+								<p class="mono truncate text-[var(--c-text-strong)]">{{ item.tool }}</p>
+								@if (item.summary) {
+									<p class="app-hint truncate">{{ item.summary }}</p>
+								}
+							</div>
+						</div>
+					} @empty {
+						<p class="app-hint">{{ 'Nothing yet. Tool calls appear here.' | tr }}</p>
+					}
+				</section>
+
+				<section class="panel-block">
+					<h2 class="panel-title">{{ 'What it may do' | tr }}</h2>
+					<ul class="flex flex-wrap gap-1.5">
+						@for (kind of access(); track kind.name) {
+							<li class="app-badge" [class.app-badge--warning]="kind.asks">{{ kind.label | tr }}</li>
+						}
+					</ul>
+					<p class="app-hint">{{ 'Highlighted kinds wait for your Approve.' | tr }}</p>
+				</section>
+			</aside>
+		}
+	`,
+	styles: `
+		.panel-block {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+			font-size: 0.875rem;
+		}
+		.panel-title {
+			font-size: 0.75rem;
+			font-weight: 600;
+			letter-spacing: 0.06em;
+			text-transform: uppercase;
+			color: var(--c-text-muted);
+		}
+		.panel-list {
+			display: grid;
+			grid-template-columns: auto 1fr;
+			gap: 0.25rem 0.75rem;
+		}
+		.panel-list dt {
+			color: var(--c-text-muted);
+		}
+		.panel-list dd {
+			min-width: 0;
+			text-align: right;
+			color: var(--c-text-strong);
+		}
+		.panel-activity {
+			display: flex;
+			gap: 0.5rem;
+			padding: 0.375rem 0;
+			border-bottom: 1px solid var(--c-border);
 		}
 	`,
 })
@@ -51,12 +168,80 @@ export class SessionComponent {
 	readonly id = input.required<string>();
 
 	private readonly _agent = inject(AiAgentStore);
+	private readonly _languages = inject(LanguageService);
 
+	protected readonly shell = inject(ShellService);
 	protected readonly client = this._agent.client;
+	protected readonly info = this._agent.info;
 	protected readonly agentName = computed(() => this._agent.info()?.agent.name || 'Agent');
-	protected readonly title = signal<string | null>(null);
+	protected readonly session = signal<Session | null>(null);
+	protected readonly title = computed(() => this.session()?.title ?? null);
+	protected readonly activity = computed(() => activityOf(this.session()));
+	protected readonly projectName = computed(() => {
+		const projectId = this.session()?.projectId;
+
+		return projectId ? this.shell.projects().find((project) => project.id === projectId)?.name : '';
+	});
+	/** Only the host of the saved address: the token never shows. */
+	protected readonly address = computed(() => {
+		const url = this._agent.connection()?.url ?? '';
+
+		try {
+			return new URL(url).host;
+		} catch {
+			return url;
+		}
+	});
+	/** The kinds of access the agent's tools have, and which of them wait for an approval. */
+	protected readonly access = computed(() => {
+		const labels: Record<string, string> = {
+			read: 'Reading files',
+			write: 'Writing files',
+			delete: 'Deleting files',
+			execute: 'Running commands',
+			network: 'Network',
+		};
+		const kinds = new Set<string>();
+
+		for (const tool of this._agent.info()?.tools ?? []) {
+			for (const kind of tool.access) {
+				kinds.add(kind);
+			}
+		}
+
+		return [...kinds].map((name) => ({ name, label: labels[name] ?? name, asks: name !== 'read' && name !== 'network' }));
+	});
+
+	constructor() {
+		// A new session in the sidebar: forget the last one at once, then load this one.
+		effect(() => {
+			this.id();
+			untracked(() => this.session.set(null));
+		});
+	}
 
 	protected onLoaded(session: Session): void {
-		this.title.set(session.title ?? null);
+		this.session.set(session);
+	}
+
+	/** After a turn: the agent wrote more messages and maybe a title; the panel and the sidebar follow. */
+	protected async reload(): Promise<void> {
+		const client = this.client();
+
+		if (!client) {
+			return;
+		}
+
+		try {
+			this.session.set(await client.getSession(this.id()));
+		} catch {
+			// The panel keeps what it had.
+		}
+
+		void this.shell.refresh();
+	}
+
+	protected when(iso: string): string {
+		return whenLabel(iso, new Date(), this._languages.language());
 	}
 }
