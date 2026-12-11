@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { ChoiceService } from '../choice/choice.service';
 import { HostService } from '../host/host.service';
+import { StartService } from '../start/start.service';
 import { chooseModel, planSetup, setupEnv, SETUP_AGENT, type SetupPlan } from './setup.model';
 
 export type SetupStep = 'agent' | 'ollama' | 'model' | 'connect';
@@ -21,6 +22,7 @@ export class SetupService {
 	private readonly _host = inject(HostService);
 	private readonly _choice = inject(ChoiceService);
 	private readonly _router = inject(Router);
+	private readonly _start = inject(StartService);
 	private readonly _browser = isPlatformBrowser(inject(PLATFORM_ID));
 	private readonly _key = `${environment.appId}.setup.dismissed`;
 	private readonly _autoKey = `${environment.appId}.setup.started`;
@@ -157,7 +159,7 @@ export class SetupService {
 			await host.setAutostart(SETUP_AGENT, true);
 			await this._choice.useAgent({ url: agent.url, token: agent.token, label: agent.title, local: true });
 			this.finished.set(true);
-			await this._router.navigate(['/projects']);
+			await this._router.navigateByUrl((await this._start.chatPath()) ?? '/projects');
 		} catch (error) {
 			this.error.set(error instanceof Error ? error.message : String(error));
 		} finally {
