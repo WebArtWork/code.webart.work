@@ -3,7 +3,11 @@ import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ChoiceService } from '../choice/choice.service';
 import { HostService } from '../host/host.service';
 import { SETUP_AGENT } from '../setup/setup.model';
-import { chatToOpen } from './start.model';
+import { chatToOpen, retry } from './start.model';
+
+const START_TRIES = 4;
+const CONNECT_TRIES = 20;
+const START_DELAY_MS = 1500;
 
 /** Gets the desktop app from start to a chat: this computer's agent, connected, with a session open. */
 @Service()
@@ -31,22 +35,43 @@ export class StartService {
 
 		await this._host.start();
 
-		let agent = this._host.agents()?.find((item) => item.name === SETUP_AGENT);
-
-		if (agent && !agent.running && (await this._host.startAgent(SETUP_AGENT))) {
-			agent = this._host.agents()?.find((item) => item.name === SETUP_AGENT);
-		}
-
-		if (!agent?.running) {
+		// Not installed yet (first run): the setup card does that.
+		if (!this._host.agents()?.some((item) => item.name === SETUP_AGENT)) {
 			return false;
 		}
 
-		try {
-			await this._choice.useAgent({ url: agent.url, token: agent.token, label: agent.title, local: true });
-			return true;
-		} catch {
+		// The app may be starting the agent in the background already, so ask again instead of giving up.
+		const agent = await retry(
+			async () => {
+				let found = this._host.agents()?.find((item) => item.name === SETUP_AGENT);
+
+				if (found && !found.running) {
+					await this._host.startAgent(SETUP_AGENT);
+					found = this._host.agents()?.find((item) => item.name === SETUP_AGENT);
+				}
+
+				return found?.running ? found : null;
+			},
+			START_TRIES,
+			START_DELAY_MS,
+		);
+
+		if (!agent) {
 			return false;
 		}
+
+		// Running is not answering yet: the agent needs a moment before it takes the token.
+		return Boolean(
+			await retry(
+				async () => {
+					await this._choice.useAgent({ url: agent.url, token: agent.token, label: agent.title, local: true });
+
+					return true;
+				},
+				CONNECT_TRIES,
+				START_DELAY_MS,
+			),
+		);
 	}
 
 	/** The path of the chat to open now, or null when the agent does not answer. */

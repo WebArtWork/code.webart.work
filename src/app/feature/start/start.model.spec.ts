@@ -1,5 +1,5 @@
 import type { SessionSummary } from '@wawjs/ai-client';
-import { chatToOpen } from './start.model';
+import { chatToOpen, retry } from './start.model';
 
 const session = (id: string, updatedAt: string, messageCount: number): SessionSummary => ({
 	id,
@@ -21,5 +21,33 @@ describe('chatToOpen', () => {
 
 	it('creates a new session when the newest one has messages', () => {
 		expect(chatToOpen([session('a', '2026-01-01T00:00:00Z', 0), session('b', '2026-01-02T00:00:00Z', 3)])).toEqual({ create: true });
+	});
+});
+
+describe('retry', () => {
+	const noSleep = () => Promise.resolve();
+
+	it('returns the first value it gets', async () => {
+		let calls = 0;
+
+		expect(await retry(async () => (++calls === 3 ? 'ok' : null), 5, 1, noSleep)).toBe('ok');
+		expect(calls).toBe(3);
+	});
+
+	it('gives up with null after the last try, and treats a throw as a miss', async () => {
+		let calls = 0;
+
+		expect(
+			await retry(
+				async () => {
+					calls++;
+					throw new Error('busy');
+				},
+				4,
+				1,
+				noSleep,
+			),
+		).toBeNull();
+		expect(calls).toBe(4);
 	});
 });
