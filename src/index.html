@@ -82,7 +82,7 @@
 					// Safety net in case the app bundle never starts.
 					setTimeout(function () {
 						root.classList.remove('wstartup-pending');
-					}, 15000);
+					}, desktop ? 95000 : 15000);
 				}
 			})();
 		</script>

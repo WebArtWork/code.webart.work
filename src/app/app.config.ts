@@ -11,8 +11,12 @@ import { environment } from '../environments/environment';
 import uaTranslations from '../i18n/ua.json';
 import { routes } from './app.routes';
 import { AuthService } from './feature/auth/auth.service';
+import { isDesktopApp } from './feature/auth/desktop-google-auth';
 import { companyProfile } from './feature/company/company.data';
 import { SettingsService } from './feature/settings/settings.service';
+
+/** How long the desktop startup screen may wait for the chat (the agent has to start first). */
+const DESKTOP_STARTUP_MS = 90_000;
 
 export const appConfig: ApplicationConfig = {
 	providers: [
@@ -60,7 +64,9 @@ export const appConfig: ApplicationConfig = {
 		provideAiAgent({ storageKey: environment.appId, defaultUrl: environment.defaultAgentUrl }),
 		// The startup screen covers pages rendered in the browser (index.html decides) until Firebase
 		// reports who is signed in, so guards never flash the sign-in page. Prerendered pages show at once.
-		provideStartup(),
+		// The desktop app starts this computer's agent and opens the chat behind the same screen, which can
+		// take longer than the default 10 s: it must not give way to the prerendered home page meanwhile.
+		provideStartup({ timeout: isDesktopApp() ? DESKTOP_STARTUP_MS : 10_000 }),
 		provideStartupTask('auth', () => inject(AuthService).whenReady()),
 		// Theme and language follow the signed-in account (Firestore), in the browser only.
 		provideStartupTask('settings', () => inject(SettingsService).start()),
