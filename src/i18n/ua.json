@@ -260,5 +260,19 @@
 	"Writing files": "Запис файлів",
 	"Deleting files": "Видалення файлів",
 	"Running commands": "Запуск команд",
-	"Network": "Мережа"
+	"Network": "Мережа",
+	"Preview": "Перегляд",
+	"Set preview link": "Додати посилання на перегляд",
+	"Edit preview link": "Змінити посилання на перегляд",
+	"Preview address": "Адреса для перегляду",
+	"Rename": "Перейменувати",
+	"Pin": "Закріпити",
+	"Unpin": "Відкріпити",
+	"Pinned": "Закріплені",
+	"Archive": "Архівувати",
+	"Unarchive": "Розархівувати",
+	"Show archived": "Показати архів",
+	"Hide archived": "Сховати архів",
+	"More actions": "Ще дії",
+	"Delete session?": "Видалити сесію?"
 }

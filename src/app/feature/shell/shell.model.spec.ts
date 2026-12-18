@@ -1,5 +1,5 @@
 import type { Project, Session, SessionSummary } from '@wawjs/ai-client';
-import { activityOf, groupSessions, summarizeInput, whenLabel } from './shell.model';
+import { activityOf, applySessionPrefs, groupSessions, PINNED_KEY, summarizeInput, whenLabel } from './shell.model';
 
 const session = (id: string, updatedAt: string, rest: Partial<SessionSummary> = {}): SessionSummary => ({
 	id,
@@ -94,5 +94,22 @@ describe('whenLabel', () => {
 		expect(whenLabel('2026-12-08T09:05:00', now, 'en')).toMatch(/09:05|9:05/);
 		expect(whenLabel('2026-12-01T09:05:00', now, 'en')).toMatch(/Dec/);
 		expect(whenLabel('nonsense', now, 'en')).toBe('');
+	});
+});
+
+describe('applySessionPrefs', () => {
+	const make = (id: string): SessionSummary => ({ id, updatedAt: '2026-01-01T00:00:00Z', messageCount: 0 }) as SessionSummary;
+	const groups = [{ key: '', name: '', sessions: [make('a'), make('b'), make('c')] }];
+
+	it('puts pinned sessions first and hides archived ones', () => {
+		const result = applySessionPrefs(groups, new Set(['c']), new Set(['b']));
+
+		expect(result.map((group) => group.sessions.map((s) => s.id))).toEqual([['c'], ['a']]);
+		expect(result[0].key).toBe(PINNED_KEY);
+	});
+
+	it('shows archived sessions on request and drops empty groups', () => {
+		expect(applySessionPrefs(groups, new Set(), new Set(['b']), true)[0].sessions).toHaveLength(3);
+		expect(applySessionPrefs(groups, new Set(), new Set(['a', 'b', 'c']))).toEqual([]);
 	});
 });

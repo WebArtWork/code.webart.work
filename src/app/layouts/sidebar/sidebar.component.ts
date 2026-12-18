@@ -5,16 +5,31 @@ import { AiAgentStore } from '@wawjs/ai-ngx';
 import { describeError } from '@wawjs/ai-client';
 import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
 import { AvatarComponent, ThemeService } from '@wawjs/ngx-ui';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../feature/auth/auth.service';
 import { ChoiceService } from '../../feature/choice/choice.service';
 import { companyProfile } from '../../feature/company/company.data';
 import { HostService } from '../../feature/host/host.service';
-import { groupSessions, whenLabel } from '../../feature/shell/shell.model';
+import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
+import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /** How often the session list is read again while the app is open. */
 const REFRESH_MS = 20_000;
+/** Where this device keeps the preview address. */
+const PREVIEW_KEY = `${environment.appId}.previewUrl`;
+
+/** The address when it is http or https, otherwise an empty string (a link must never run script). */
+function safeUrl(value: string | null): string {
+	try {
+		const url = new URL((value ?? '').trim());
+
+		return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+	} catch {
+		return '';
+	}
+}
 
 /**
  * The left column of the app: new session, the places of the app, the agent's sessions by project,
@@ -80,6 +95,38 @@ const REFRESH_MS = 20_000;
 					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">devices</span>
 					{{ 'Remote launch' | tr }}
 				</a>
+				<!-- A link to the project being tested on a phone or another computer; kept on this device only. -->
+				@if (editingPreview()) {
+					<form class="flex items-center gap-1 px-1 py-1" (submit)="savePreview($event)">
+						<input
+							#previewInput
+							class="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-sm outline-none"
+							type="url"
+							inputmode="url"
+							placeholder="http://192.168.0.102:4200"
+							[value]="previewUrl()"
+							[attr.aria-label]="'Preview address' | tr"
+						/>
+						<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="'Save' | tr" type="submit">
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">check</span>
+						</button>
+					</form>
+				} @else if (previewUrl()) {
+					<div class="flex items-center gap-1">
+						<a class="side-link theme-interactive theme-focus min-w-0 flex-1" [href]="previewUrl()" target="_blank" rel="noopener">
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">smartphone</span>
+							<span class="truncate">{{ 'Preview' | tr }}</span>
+						</a>
+						<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="'Edit preview link' | tr" (click)="editingPreview.set(true)" type="button">
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+						</button>
+					</div>
+				} @else {
+					<button class="side-link theme-interactive theme-focus" (click)="editingPreview.set(true)" type="button">
+						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">smartphone</span>
+						{{ 'Set preview link' | tr }}
+					</button>
+				}
 				@if (host.available()) {
 					<a class="side-link theme-interactive theme-focus" routerLink="/computer" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">computer</span>
@@ -108,19 +155,87 @@ const REFRESH_MS = 20_000;
 				<div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
 					@for (group of groups(); track group.key) {
 						<p class="px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-[var(--c-text-muted)]">
-							{{ group.name || ('Sessions' | tr) }}
+							{{ group.key === pinnedKey ? ('Pinned' | tr) : group.name || ('Sessions' | tr) }}
 						</p>
-						@for (item of group.sessions; track item.id) {
-							<a
-								class="side-session theme-interactive theme-focus"
-								[routerLink]="['/session', item.id]"
-								routerLinkActive="side-session--active"
-								ariaCurrentWhenActive="page"
-							>
-								<span class="min-w-0 flex-1 truncate">{{ item.title || ('Untitled session' | tr) }}</span>
-								<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ when(item.updatedAt) }}</span>
-							</a>
-						}
+							@for (item of group.sessions; track item.id) {
+								<div class="relative flex items-center gap-1">
+									@if (renaming() === item.id) {
+										<form class="flex min-w-0 flex-1 items-center gap-1" (submit)="saveRename($event, item.id)">
+											<input
+												id="rename-{{ item.id }}"
+												class="min-h-10 min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-sm outline-none"
+												type="text"
+												[value]="item.title || ''"
+												[attr.aria-label]="'Rename' | tr"
+												(keydown.escape)="renaming.set('')"
+											/>
+											<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="'Rename' | tr" type="submit">
+												<span class="material-symbols-outlined text-[20px]" aria-hidden="true">check</span>
+											</button>
+										</form>
+									} @else {
+										<a
+											class="side-session theme-interactive theme-focus min-w-0 flex-1"
+											[routerLink]="['/session', item.id]"
+											routerLinkActive="side-session--active"
+											ariaCurrentWhenActive="page"
+										>
+											@if (prefs.pinned().has(item.id)) {
+												<span class="material-symbols-outlined text-[16px] text-[var(--c-text-muted)]" aria-hidden="true">push_pin</span>
+											}
+											<span class="min-w-0 flex-1 truncate">{{ item.title || ('Untitled session' | tr) }}</span>
+											<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ when(item.updatedAt) }}</span>
+										</a>
+										<button
+											class="side-icon theme-interactive theme-focus"
+											[attr.aria-label]="'More actions' | tr"
+											[attr.aria-expanded]="menuFor() === item.id"
+											aria-haspopup="menu"
+											(click)="openMenu(item.id)"
+											type="button"
+										>
+											<span class="material-symbols-outlined text-[20px]" aria-hidden="true">more_horiz</span>
+										</button>
+										@if (menuFor() === item.id) {
+											<button class="fixed inset-0 z-20 cursor-default" [attr.aria-label]="'Cancel' | tr" (click)="closeMenu()" type="button"></button>
+											<div
+												class="absolute right-0 top-10 z-30 w-52 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-1 shadow-lg"
+												role="menu"
+												(keydown.escape)="closeMenu()"
+											>
+												@if (confirmDelete() === item.id) {
+													<p class="px-3 py-2 text-sm text-[var(--c-text-strong)]">{{ 'Delete session?' | tr }}</p>
+													<button class="side-link theme-interactive theme-focus w-full text-red-600" role="menuitem" [disabled]="deleting()" (click)="deleteSession(item.id)" type="button">
+														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+														{{ 'Delete' | tr }}
+													</button>
+													<button class="side-link theme-interactive theme-focus w-full" role="menuitem" (click)="closeMenu()" type="button">
+														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+														{{ 'Cancel' | tr }}
+													</button>
+												} @else {
+													<button class="side-link theme-interactive theme-focus w-full" role="menuitem" (click)="startRename(item.id)" type="button">
+														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
+														{{ 'Rename' | tr }}
+													</button>
+													<button class="side-link theme-interactive theme-focus w-full" role="menuitem" (click)="togglePinned(item.id)" type="button">
+														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">push_pin</span>
+														{{ (prefs.pinned().has(item.id) ? 'Unpin' : 'Pin') | tr }}
+													</button>
+													<button class="side-link theme-interactive theme-focus w-full" role="menuitem" (click)="toggleArchived(item.id)" type="button">
+														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ prefs.archived().has(item.id) ? 'unarchive' : 'archive' }}</span>
+														{{ (prefs.archived().has(item.id) ? 'Unarchive' : 'Archive') | tr }}
+													</button>
+													<button class="side-link theme-interactive theme-focus w-full text-red-600" role="menuitem" (click)="confirmDelete.set(item.id)" type="button">
+														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
+														{{ 'Delete' | tr }}
+													</button>
+												}
+											</div>
+										}
+									}
+								</div>
+							}
 					} @empty {
 						@if (client() && shell.loaded()) {
 							<p class="px-2 py-3 text-sm text-[var(--c-text-muted)]">
@@ -185,6 +300,8 @@ export class SidebarComponent {
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
 	protected readonly shell = inject(ShellService);
+	protected readonly prefs = inject(SessionPrefsService);
+	protected readonly pinnedKey = PINNED_KEY;
 	protected readonly host = inject(HostService);
 	protected readonly company = companyProfile;
 	protected readonly client = this._store.client;
@@ -193,8 +310,23 @@ export class SidebarComponent {
 	protected readonly search = signal('');
 	protected readonly creating = signal(false);
 	protected readonly error = signal('');
+	/** The address of the project under test (for example http://192.168.0.102:4200); this device only, never synced or committed. */
+	protected readonly previewUrl = signal(this._isBrowser ? safeUrl(localStorage.getItem(PREVIEW_KEY)) : '');
+	protected readonly editingPreview = signal(false);
+	/** The session whose delete button was pressed once; a second press deletes it. */
+	protected readonly confirmDelete = signal('');
+	protected readonly deleting = signal(false);
+	protected readonly showArchived = signal(false);
+	protected readonly menuFor = signal('');
+	protected readonly renaming = signal('');
+	protected readonly archivedCount = computed(() => this.shell.sessions().filter((item) => this.prefs.archived().has(item.id)).length);
 	protected readonly groups = computed(() =>
-		groupSessions(this.shell.sessions(), this.shell.projects(), this.search()),
+		applySessionPrefs(
+			groupSessions(this.shell.sessions(), this.shell.projects(), this.search()),
+			this.prefs.pinned(),
+			this.prefs.archived(),
+			this.showArchived(),
+		),
 	);
 	protected readonly languageCode = computed(() => this._languages.language().toUpperCase());
 	protected readonly languageLabel = computed(() => {
@@ -254,6 +386,97 @@ export class SidebarComponent {
 		} finally {
 			this.creating.set(false);
 		}
+	}
+
+	protected openMenu(id: string) {
+		this.confirmDelete.set('');
+		this.menuFor.set(this.menuFor() === id ? '' : id);
+	}
+
+	protected closeMenu() {
+		this.menuFor.set('');
+		this.confirmDelete.set('');
+	}
+
+	protected togglePinned(id: string) {
+		this.prefs.togglePinned(id);
+		this.closeMenu();
+	}
+
+	protected toggleArchived(id: string) {
+		this.prefs.toggleArchived(id);
+		this.closeMenu();
+	}
+
+	protected startRename(id: string) {
+		this.closeMenu();
+		this.renaming.set(id);
+		setTimeout(() => document.getElementById('rename-' + id)?.focus());
+	}
+
+	protected async saveRename(event: Event, id: string) {
+		event.preventDefault();
+
+		const client = this.client();
+		const title = ((event.target as HTMLFormElement).querySelector('input')?.value ?? '').trim();
+
+		if (!client || !title) {
+			this.renaming.set('');
+			return;
+		}
+
+		try {
+			await client.updateSession(id, { title });
+			await this.shell.refresh();
+		} catch (error) {
+			this.error.set(describeError(error));
+		} finally {
+			this.renaming.set('');
+		}
+	}
+
+	protected async deleteSession(id: string) {
+		const client = this.client();
+
+		if (!client || this.deleting()) {
+			return;
+		}
+
+		this.deleting.set(true);
+		this.error.set('');
+
+		try {
+			await client.deleteSession(id);
+			this.prefs.forget(id);
+
+			// Leave the page of a session that no longer exists.
+			if (this._router.url.startsWith(`/session/${id}`)) {
+				await this._router.navigate(['/projects']);
+			}
+
+			await this.shell.refresh();
+		} catch (error) {
+			this.error.set(describeError(error));
+		} finally {
+			this.closeMenu();
+			this.deleting.set(false);
+		}
+	}
+
+	protected savePreview(event: Event) {
+		event.preventDefault();
+
+		const input = (event.target as HTMLFormElement).querySelector('input');
+		const url = safeUrl(input?.value ?? '');
+
+		if (url) {
+			localStorage.setItem(PREVIEW_KEY, url);
+		} else {
+			localStorage.removeItem(PREVIEW_KEY);
+		}
+
+		this.previewUrl.set(url);
+		this.editingPreview.set(false);
 	}
 
 	protected toggleMode() {

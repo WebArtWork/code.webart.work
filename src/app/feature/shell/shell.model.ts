@@ -103,3 +103,25 @@ export function whenLabel(iso: string, now: Date, locale: string): string {
 		? date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 		: date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 }
+
+/** The key of the group of pinned sessions (never a project id). */
+export const PINNED_KEY = '__pinned__';
+
+/** Pinned sessions first in one group, archived ones hidden unless `showArchived`; empty groups drop out. */
+export function applySessionPrefs(
+	groups: readonly SessionGroup[],
+	pinned: ReadonlySet<string>,
+	archived: ReadonlySet<string>,
+	showArchived = false,
+): SessionGroup[] {
+	const visible = groups.map((group) => ({
+		...group,
+		sessions: group.sessions.filter((session) => showArchived || !archived.has(session.id)),
+	}));
+	const pins = visible.flatMap((group) => group.sessions).filter((session) => pinned.has(session.id));
+	const rest = visible
+		.map((group) => ({ ...group, sessions: group.sessions.filter((session) => !pinned.has(session.id)) }))
+		.filter((group) => group.sessions.length);
+
+	return pins.length ? [{ key: PINNED_KEY, name: '', sessions: pins }, ...rest] : rest;
+}
