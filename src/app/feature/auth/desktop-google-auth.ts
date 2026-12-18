@@ -20,7 +20,10 @@ let _cancelPending: (() => void) | undefined;
 
 /** True inside the Electron desktop app. */
 export function isDesktopApp(): boolean {
-	return typeof navigator !== 'undefined' && /\bElectron\//.test(navigator.userAgent);
+	return (
+		(typeof navigator !== 'undefined' && /\bElectron\//.test(navigator.userAgent)) ||
+		(typeof location !== 'undefined' && location.protocol === 'capacitor-electron:')
+	);
 }
 
 /**

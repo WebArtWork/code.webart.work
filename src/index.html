@@ -65,7 +65,9 @@
 		<script>
 			(function () {
 				var root = document.documentElement;
-				var show = !root.hasAttribute('data-prerendered');
+				// The desktop app has no landing page: it covers the prerendered home page too, until the chat opens.
+				var desktop = /\bElectron\//.test(navigator.userAgent) || location.protocol === 'capacitor-electron:';
+				var show = desktop || !root.hasAttribute('data-prerendered');
 				if (!show) {
 					try {
 						// ngx-translate saves the language through the ngx-core store, which prefixes keys

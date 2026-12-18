@@ -35,18 +35,23 @@ export const desktopHomeGuard: CanActivateFn = async () => {
 	const router = inject(Router);
 	const start = inject(StartService);
 
-	await auth.whenReady();
+	try {
+		await auth.whenReady();
 
-	if (!auth.signedIn()) {
-		return router.createUrlTree(['/auth'], { queryParams: { next: '/' } });
-	}
-
-	if (await start.connect()) {
-		const path = await start.chatPath();
-
-		if (path) {
-			return router.parseUrl(path);
+		if (!auth.signedIn()) {
+			return router.createUrlTree(['/auth'], { queryParams: { next: '/' } });
 		}
+
+		if (await start.connect()) {
+			const path = await start.chatPath();
+
+			if (path) {
+				return router.parseUrl(path);
+			}
+		}
+	} catch (error) {
+		// Whatever went wrong while starting the agent, the desktop app never falls back to the landing page.
+		console.error(error);
 	}
 
 	// No agent yet (first run: the setup card installs one) or it does not answer: the connect page.

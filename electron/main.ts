@@ -1,5 +1,5 @@
 import { createCapacitorElectronApp } from '@capawesome/capacitor-electron';
-import { app } from 'electron';
+import { app, dialog } from 'electron';
 import { autoUpdater } from 'electron-updater';
 
 import config from './capacitor.electron.config';
@@ -21,9 +21,31 @@ createCapacitorElectronApp({
 const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 if (app.isPackaged) {
+	// A new version downloads by itself and installs when the app quits; the person may restart into it right away.
+	autoUpdater.autoDownload = true;
+	autoUpdater.autoInstallOnAppQuit = true;
+
+	autoUpdater.on('update-downloaded', info => {
+		void dialog
+			.showMessageBox({
+				type: 'info',
+				buttons: ['Перезапустити зараз', 'Пізніше'],
+				defaultId: 0,
+				cancelId: 1,
+				title: 'Оновлення wawCode',
+				message: `Нова версія ${info.version} завантажена.`,
+				detail: 'Перезапустіть застосунок, щоб оновитися. Або вона встановиться, коли ви його закриєте.',
+			})
+			.then(({ response }) => {
+				if (response === 0) {
+					autoUpdater.quitAndInstall();
+				}
+			});
+	});
+
 	void app.whenReady().then(() => {
 		const check = () =>
-			autoUpdater.checkForUpdatesAndNotify().catch((error: unknown) => {
+			autoUpdater.checkForUpdates().catch((error: unknown) => {
 				console.error('[auto-update] Update check failed:', error);
 			});
 
