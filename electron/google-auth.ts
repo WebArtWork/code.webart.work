@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
+import { deliverLanAddress, DESKTOP_LAN_URL } from './lan';
 
 /**
  * Google sign-in for the desktop app.
@@ -64,6 +65,8 @@ export function installDesktopGoogleAuth(window: BrowserWindow, appName: string)
 				console.error('[google-auth] Could not start sign-in:', error);
 				_deliver(window, { error: 'start-failed' });
 			});
+		} else if (url === DESKTOP_LAN_URL) {
+			deliverLanAddress(window);
 		} else if (/^(https?:|mailto:)/.test(url)) {
 			void shell.openExternal(url);
 		}

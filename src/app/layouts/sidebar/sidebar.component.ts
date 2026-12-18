@@ -5,7 +5,6 @@ import { AiAgentStore } from '@wawjs/ai-ngx';
 import { describeError } from '@wawjs/ai-client';
 import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
 import { AvatarComponent, ThemeService } from '@wawjs/ngx-ui';
-import { environment } from '../../../environments/environment';
 import { AuthService } from '../../feature/auth/auth.service';
 import { ChoiceService } from '../../feature/choice/choice.service';
 import { companyProfile } from '../../feature/company/company.data';
@@ -17,20 +16,6 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /** How often the session list is read again while the app is open. */
 const REFRESH_MS = 20_000;
-/** Where this device keeps the preview address. */
-const PREVIEW_KEY = `${environment.appId}.previewUrl`;
-
-/** The address when it is http or https, otherwise an empty string (a link must never run script). */
-function safeUrl(value: string | null): string {
-	try {
-		const url = new URL((value ?? '').trim());
-
-		return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
-	} catch {
-		return '';
-	}
-}
-
 /**
  * The left column of the app: new session, the places of the app, the agent's sessions by project,
  * and below them the agent, the theme, the language and the account. A drawer on a narrow screen.
@@ -95,38 +80,6 @@ function safeUrl(value: string | null): string {
 					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">devices</span>
 					{{ 'Remote launch' | tr }}
 				</a>
-				<!-- A link to the project being tested on a phone or another computer; kept on this device only. -->
-				@if (editingPreview()) {
-					<form class="flex items-center gap-1 px-1 py-1" (submit)="savePreview($event)">
-						<input
-							#previewInput
-							class="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-sm outline-none"
-							type="url"
-							inputmode="url"
-							placeholder="http://192.168.0.102:4200"
-							[value]="previewUrl()"
-							[attr.aria-label]="'Preview address' | tr"
-						/>
-						<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="'Save' | tr" type="submit">
-							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">check</span>
-						</button>
-					</form>
-				} @else if (previewUrl()) {
-					<div class="flex items-center gap-1">
-						<a class="side-link theme-interactive theme-focus min-w-0 flex-1" [href]="previewUrl()" target="_blank" rel="noopener">
-							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">smartphone</span>
-							<span class="truncate">{{ 'Preview' | tr }}</span>
-						</a>
-						<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="'Edit preview link' | tr" (click)="editingPreview.set(true)" type="button">
-							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
-						</button>
-					</div>
-				} @else {
-					<button class="side-link theme-interactive theme-focus" (click)="editingPreview.set(true)" type="button">
-						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">smartphone</span>
-						{{ 'Set preview link' | tr }}
-					</button>
-				}
 				@if (host.available()) {
 					<a class="side-link theme-interactive theme-focus" routerLink="/computer" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">computer</span>
@@ -310,9 +263,6 @@ export class SidebarComponent {
 	protected readonly search = signal('');
 	protected readonly creating = signal(false);
 	protected readonly error = signal('');
-	/** The address of the project under test (for example http://192.168.0.102:4200); this device only, never synced or committed. */
-	protected readonly previewUrl = signal(this._isBrowser ? safeUrl(localStorage.getItem(PREVIEW_KEY)) : '');
-	protected readonly editingPreview = signal(false);
 	/** The session whose delete button was pressed once; a second press deletes it. */
 	protected readonly confirmDelete = signal('');
 	protected readonly deleting = signal(false);
@@ -461,22 +411,6 @@ export class SidebarComponent {
 			this.closeMenu();
 			this.deleting.set(false);
 		}
-	}
-
-	protected savePreview(event: Event) {
-		event.preventDefault();
-
-		const input = (event.target as HTMLFormElement).querySelector('input');
-		const url = safeUrl(input?.value ?? '');
-
-		if (url) {
-			localStorage.setItem(PREVIEW_KEY, url);
-		} else {
-			localStorage.removeItem(PREVIEW_KEY);
-		}
-
-		this.previewUrl.set(url);
-		this.editingPreview.set(false);
 	}
 
 	protected toggleMode() {

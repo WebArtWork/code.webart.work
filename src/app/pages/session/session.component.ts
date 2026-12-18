@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import type { Session } from '@wawjs/ai-client';
 import { AiAgentStore, AiChatComponent } from '@wawjs/ai-ngx';
 import { LanguageService } from '@wawjs/ngx-translate';
+import { PreviewService } from '../../feature/preview/preview.service';
 import { activityOf, whenLabel } from '../../feature/shell/shell.model';
 import { ShellService } from '../../feature/shell/shell.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
@@ -125,6 +126,31 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 					</ul>
 					<p class="app-hint">{{ 'Highlighted kinds wait for your Approve.' | tr }}</p>
 				</section>
+
+				<section class="panel-block">
+					<h2 class="panel-title">{{ 'Preview' | tr }}</h2>
+					<form class="flex items-center gap-1" (submit)="savePort($event)">
+						<input
+							class="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-sm outline-none"
+							type="text"
+							inputmode="numeric"
+							placeholder="4200"
+							[value]="preview.port() ?? ''"
+							[attr.aria-label]="'Port of the project' | tr"
+						/>
+						<button class="app-badge" type="submit">{{ 'Save' | tr }}</button>
+					</form>
+					@if (portError()) {
+						<p class="app-hint" role="alert">{{ 'Not a port: use a number from 1 to 65535.' | tr }}</p>
+					}
+					@if (preview.url(); as link) {
+						<div class="flex items-center gap-2">
+							<a class="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--c-primary)]" [href]="link" target="_blank" rel="noopener">{{ link }}</a>
+							<button class="app-badge" type="button" (click)="copyLink(link)">{{ copied() ? ('Copied' | tr) : ('Copy' | tr) }}</button>
+						</div>
+					}
+					<p class="app-hint">{{ 'Type the port of the running project: the address on your Wi-Fi is made for you, so it opens on a phone too.' | tr }}</p>
+				</section>
 			</aside>
 		}
 	`,
@@ -169,6 +195,10 @@ export class SessionComponent {
 
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _languages = inject(LanguageService);
+
+	protected readonly preview = inject(PreviewService);
+	protected readonly portError = signal(false);
+	protected readonly copied = signal(false);
 
 	protected readonly shell = inject(ShellService);
 	protected readonly client = this._agent.client;
@@ -243,5 +273,24 @@ export class SessionComponent {
 
 	protected when(iso: string): string {
 		return whenLabel(iso, new Date(), this._languages.language());
+	}
+
+	protected savePort(event: Event) {
+		event.preventDefault();
+
+		const input = (event.target as HTMLFormElement).querySelector('input');
+
+		this.portError.set(!this.preview.setPort(input?.value ?? ''));
+		void this.preview.refreshHost();
+	}
+
+	protected async copyLink(link: string) {
+		try {
+			await navigator.clipboard.writeText(link);
+			this.copied.set(true);
+			setTimeout(() => this.copied.set(false), 1500);
+		} catch {
+			// The clipboard can be blocked: the link stays on screen to copy by hand.
+		}
 	}
 }
