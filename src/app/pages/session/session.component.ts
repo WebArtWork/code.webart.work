@@ -1,7 +1,9 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import type { Session } from '@wawjs/ai-client';
 import { AiAgentStore, AiChatComponent } from '@wawjs/ai-ngx';
 import { LanguageService } from '@wawjs/ngx-translate';
+import { AttachComponent } from '../../feature/attach/attach.component';
+import { AttachService } from '../../feature/attach/attach.service';
 import { PreviewService } from '../../feature/preview/preview.service';
 import { activityOf, whenLabel } from '../../feature/shell/shell.model';
 import { ShellService } from '../../feature/shell/shell.service';
@@ -12,7 +14,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
  * it: the agent and its model, the session, what the agent did, and what it may do.
  */
 @Component({
-	imports: [AiChatComponent, TrPipe],
+	imports: [AiChatComponent, AttachComponent, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<section class="flex min-w-0 flex-1 flex-col">
@@ -34,7 +36,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 					<span class="material-symbols-outlined text-[22px]" aria-hidden="true">right_panel_{{ shell.panel() ? 'close' : 'open' }}</span>
 				</button>
 			</header>
-			@if (client(); as agentClient) {
+			@if (chatClient(); as agentClient) {
 				<ai-chat
 					class="mx-auto min-h-0 w-full max-w-3xl flex-1"
 					[client]="agentClient"
@@ -43,6 +45,9 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 					(loaded)="onLoaded($event)"
 					(turnEnded)="reload()"
 				/>
+				@if (attach.available()) {
+					<app-attach [chat]="host" />
+				}
 			}
 		</section>
 
@@ -193,6 +198,7 @@ export class SessionComponent {
 	/** From the route: /session/:id. */
 	readonly id = input.required<string>();
 
+	protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _languages = inject(LanguageService);
 
@@ -202,6 +208,13 @@ export class SessionComponent {
 
 	protected readonly shell = inject(ShellService);
 	protected readonly client = this._agent.client;
+	protected readonly attach = inject(AttachService);
+	/** The same client, that sends attachments along. */
+	protected readonly chatClient = computed(() => {
+		const client = this.client();
+
+		return client ? this.attach.wrap(client) : null;
+	});
 	protected readonly info = this._agent.info;
 	protected readonly agentName = computed(() => this._agent.info()?.agent.name || 'Agent');
 	protected readonly session = signal<Session | null>(null);
