@@ -270,6 +270,7 @@
 	"Attach": "Додати",
 	"Add files or photos": "Додати файли або фото",
 	"Add folder": "Додати папку",
+	"That program gave no file. A photo: copy it there (right click, Copy image) and press Ctrl + V here. A file: download it there first, then drag it.": "Та програма не передала файл. Фото: скопіюйте його там (правою кнопкою, «Копіювати зображення») і натисніть тут Ctrl + V. Файл: спершу завантажте його там, а тоді перетягніть.",
 	"Drop here to attach": "Відпустіть, щоб додати",
 	"This agent is too old for attachments. Update it first.": "Цей агент застарий для вкладень. Спершу оновіть його.",
 	"Could not attach this. Try again.": "Не вдалося додати. Спробуйте ще раз.",

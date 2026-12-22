@@ -6,6 +6,14 @@ import { extension, withMarks, withoutMark } from './attach.model';
 import { iconOf, showSent } from './attach.sent';
 import { AttachService } from './attach.service';
 
+const NO_FILE = 'That program gave no file. A photo: copy it there (right click, Copy image) and press Ctrl + V here. A file: download it there first, then drag it.';
+
+/**
+ * Telegram drags a photo as a bitmap in memory, and Chromium passes no bitmaps to a page: the drag arrives empty. The
+ * same happens with a file that is not downloaded yet. Nothing can be attached then, so the person learns what to do.
+ */
+const withoutFile = (data: DataTransfer) => !data.types.length;
+
 /**
  * Attachments of the message field: the plus button (files, photos, a folder), Ctrl + U, files dropped on the window
  * and pasted screenshots, each shown as a card above the text. The chat is a component of @wawjs/ai-ngx without a
@@ -24,7 +32,7 @@ import { AttachService } from './attach.service';
 		'(document:drop)': 'onDrop($event)',
 	},
 	template: `
-		<div #cards class="attach-cards" [hidden]="!attach.items().length && !error()">
+		<div #cards class="attach-cards" [hidden]="!attach.items().length && !problem()">
 			@for (item of attach.items(); track item.path) {
 				<div class="attach-card" [class.attach-card--image]="item.preview" [title]="item.path">
 					@if (item.preview; as preview) {
@@ -43,8 +51,14 @@ import { AttachService } from './attach.service';
 					</button>
 				</div>
 			}
-			@if (error()) {
-				<p class="app-hint" role="alert">{{ 'Could not attach this. Try again.' | tr }}</p>
+			@if (problem(); as text) {
+				<p class="attach-problem" role="alert">
+					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">info</span>
+					<span class="flex-1">{{ text | tr }}</span>
+					<button class="theme-focus rounded-full" [attr.aria-label]="'Close' | tr" (click)="problem.set('')" type="button">
+						<span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+					</button>
+				</p>
 			}
 		</div>
 
@@ -97,7 +111,8 @@ export class AttachComponent {
 
 	protected readonly attach = inject(AttachService);
 	protected readonly open = signal(false);
-	protected readonly error = signal(false);
+	/** Why something was not attached. */
+	protected readonly problem = signal('');
 	protected readonly dragging = signal(false);
 	/** The field has text. */
 	protected readonly typed = signal(false);
@@ -186,7 +201,7 @@ export class AttachComponent {
 	}
 
 	protected onDrag(event: DragEvent): void {
-		if (!event.dataTransfer?.types.includes('Files')) {
+		if (!event.dataTransfer || !(event.dataTransfer.types.includes('Files') || withoutFile(event.dataTransfer))) {
 			return;
 		}
 
@@ -204,6 +219,13 @@ export class AttachComponent {
 
 	protected onDrop(event: DragEvent): void {
 		this.dragging.set(false);
+
+		if (event.dataTransfer && withoutFile(event.dataTransfer)) {
+			event.preventDefault();
+			this.problem.set(NO_FILE);
+
+			return;
+		}
 
 		if (!event.dataTransfer?.types.includes('Files')) {
 			return;
@@ -237,13 +259,13 @@ export class AttachComponent {
 
 	private async _adding(added: Promise<void>): Promise<void> {
 		this.open.set(false);
-		this.error.set(false);
+		this.problem.set('');
 
 		try {
 			await added;
 			this._field()?.focus();
 		} catch {
-			this.error.set(true);
+			this.problem.set('Could not attach this. Try again.');
 		}
 	}
 

@@ -444,6 +444,18 @@ ai-chat .composer .composer-box:has(.attach-cards:not([hidden])) {
 	box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.2));
 }
 
+.attach-problem {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.625rem;
+	width: 100%;
+	padding: 0.625rem 0.75rem;
+	border-radius: 0.75rem;
+	background: var(--c-accent-soft);
+	color: var(--c-text-strong);
+	font-size: 0.875rem;
+}
+
 /* A sent message: photos and files, and the text under them. */
 ai-chat .msg-user:has(> .attach-sent) {
 	flex-direction: column;
