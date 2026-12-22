@@ -1,5 +1,5 @@
 import type { Session } from '@wawjs/ai-client';
-import { addAttachments, type Attachment, extension, isLocalAgent, marked, withMarks, withoutMark, withoutPaths, withPaths } from './attach.model';
+import { addAttachments, type Attachment, extension, isLocalAgent, marked, sentOf, withMarks, withoutMark, withoutMarks, withoutPaths, withPaths } from './attach.model';
 
 const item = (name: string, path = `C:/a/${name}`, kind: Attachment['kind'] = 'file'): Attachment => ({ kind, path, name });
 
@@ -34,6 +34,20 @@ describe('attachments', () => {
 		const session = { messages: [message('user', sent), message('assistant', sent)] } as unknown as Session;
 
 		expect(withoutPaths(session).messages).toEqual([message('user', 'Look\n📎 shop'), message('assistant', sent)]);
+	});
+
+	it('finds the attachments of saved messages', () => {
+		const user = (text: string) => ({ role: 'user', content: [{ type: 'text', text }] });
+		const items = [item('a.png', 'C:/a/a.png', 'image'), item('a.png (2)', 'C:/b/a.png', 'image')];
+		const text = withMarks('Look', items).trim();
+		const session = { messages: [user('Hi'), user(withPaths(text, items)), { role: 'assistant', content: [] }] } as unknown as Session;
+
+		expect(sentOf(session)).toEqual([
+			{ text: 'Hi', items: [] },
+			{ text, items },
+		]);
+		expect(withoutMarks(text)).toBe('Look');
+		expect(withoutMarks('📎 a.png')).toBe('');
 	});
 
 	it('knows an agent on this computer', () => {

@@ -2,7 +2,7 @@ import { computed, inject, Service, signal } from '@angular/core';
 import type { AgentClient } from '@wawjs/ai-client';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { isDesktopApp } from '../auth/desktop-google-auth';
-import { addAttachments, type Attachment, isLocalAgent, marked, withoutPaths, withPaths } from './attach.model';
+import { addAttachments, type Attachment, isLocalAgent, marked, type Sent, sentOf, withoutPaths, withPaths } from './attach.model';
 
 /** The desktop app answers this request (electron/attach.ts) with the `desktop-attach` window event. */
 const DESKTOP_ATTACH_URL = 'https://desktop-attach.invalid/pick';
@@ -18,16 +18,15 @@ export class AttachService {
 	readonly items = signal<Attachment[]>([]);
 	/** Of messages that left the field but not the app yet: the chat keeps one waiting while the agent works. */
 	private _waiting: Attachment[] = [];
+	/** The messages of the open session. */
+	private _sent: Sent[] = [];
+	private readonly _previews = new Map<string, Promise<string | undefined>>();
 	readonly available = computed(() => isDesktopApp() && isLocalAgent(this._agent.connection()?.url ?? ''));
 	readonly supported = computed(() => !!this._agent.info()?.tools.some((tool) => tool.name === NEEDED_TOOL));
 
 	/** Opens the system dialog, or takes the clipboard. */
 	async pick(kind: 'folder' | 'file' | 'paste'): Promise<void> {
-		const id = crypto.randomUUID();
-		const answer = this._answer(id);
-
-		window.open(`${DESKTOP_ATTACH_URL}?${new URLSearchParams({ id, kind })}`);
-		this._add(await answer);
+		this._add(await this._request({ kind }));
 	}
 
 	/** Call while files are being dropped: the desktop app sees the drop too and answers by itself. */
@@ -37,6 +36,17 @@ export class AttachService {
 
 	remove(name: string): void {
 		this.items.update((items) => items.filter((item) => item.name !== name));
+	}
+
+	/** What was attached to the n-th message with this text; pictures of a saved session are read again. */
+	sent(text: string, n: number): Attachment[] | Promise<Attachment[]> {
+		const items = this._sent.filter((message) => message.text === text)[n]?.items ?? [];
+
+		if (items.every((item) => item.kind !== 'image' || item.preview)) {
+			return items;
+		}
+
+		return Promise.all(items.map(async (item) => (item.kind === 'image' ? { ...item, preview: item.preview ?? (await this._preview(item.path)) } : item)));
 	}
 
 	/** The attachments go out with the message that is being sent. */
@@ -62,11 +72,43 @@ export class AttachService {
 
 			this._waiting = this._waiting.filter((item) => !items.includes(item));
 
+			this._sent.push({ text: text.trim(), items });
+
 			return client.sendMessage(id, withPaths(text, items), signal);
 		};
-		const get = async (id: string, signal?: AbortSignal) => withoutPaths(await client.getSession(id, signal));
+		const get = async (id: string, signal?: AbortSignal) => {
+			const session = await client.getSession(id, signal);
+
+			this._sent = sentOf(session);
+
+			return withoutPaths(session);
+		};
 
 		return Object.create(client, { sendMessage: { value: send }, getSession: { value: get } }) as AgentClient;
+	}
+
+	/** Undefined when the picture was moved or deleted since. */
+	private _preview(path: string): Promise<string | undefined> {
+		let preview = this._previews.get(path);
+
+		if (!preview) {
+			preview = this._request({ kind: 'preview', path }).then(
+				(items) => items[0]?.preview,
+				() => undefined,
+			);
+			this._previews.set(path, preview);
+		}
+
+		return preview;
+	}
+
+	private _request(query: Record<string, string>): Promise<Attachment[]> {
+		const id = crypto.randomUUID();
+		const answer = this._answer(id);
+
+		window.open(`${DESKTOP_ATTACH_URL}?${new URLSearchParams({ id, ...query })}`);
+
+		return answer;
 	}
 
 	private _add(added: Attachment[]): void {

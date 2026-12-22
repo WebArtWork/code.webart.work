@@ -2,13 +2,14 @@ import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, i
 import { RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { TrPipe } from '../../shared/translate/tr.pipe';
-import { type Attachment, extension, withMarks, withoutMark } from './attach.model';
+import { extension, withMarks, withoutMark } from './attach.model';
+import { iconOf, showSent } from './attach.sent';
 import { AttachService } from './attach.service';
 
 /**
  * Attachments of the message field: the plus button (files, photos, a folder), Ctrl + U, files dropped on the window
  * and pasted screenshots, each shown as a card above the text. The chat is a component of @wawjs/ai-ngx without a
- * place for them, so the button and the cards move into its message form.
+ * place for them, so the button and the cards move into its message form, and sent messages get theirs on the page.
  */
 @Component({
 	selector: 'app-attach',
@@ -101,6 +102,7 @@ export class AttachComponent {
 	/** The field has text. */
 	protected readonly typed = signal(false);
 	protected readonly type = extension;
+	protected readonly icon = iconOf;
 
 	private readonly _injector = inject(Injector);
 	private readonly _cards = viewChild.required<ElementRef<HTMLElement>>('cards');
@@ -129,16 +131,20 @@ export class AttachComponent {
 			chat.addEventListener('submit', onSubmit, true);
 			chat.addEventListener('keydown', onEnter, true);
 			chat.addEventListener('input', onInput);
+
+			// Before each paint, so the plain lines never show.
+			const sent = () => showSent(chat, (text, n) => this.attach.sent(text, n));
+			const observer = new MutationObserver(sent);
+
+			observer.observe(chat.querySelector('ai-chat') ?? chat, { childList: true, subtree: true });
+			sent();
 			destroyed.onDestroy(() => {
+				observer.disconnect();
 				chat.removeEventListener('submit', onSubmit, true);
 				chat.removeEventListener('keydown', onEnter, true);
 				chat.removeEventListener('input', onInput);
 			});
 		});
-	}
-
-	protected icon(item: Attachment): string {
-		return item.kind === 'folder' ? 'folder' : item.kind === 'image' ? 'image' : 'description';
 	}
 
 	protected async pick(kind: 'folder' | 'file' | 'paste'): Promise<void> {

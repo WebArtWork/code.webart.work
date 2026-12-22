@@ -55,6 +55,15 @@ export function withoutMark(text: string, name: string): string {
 		.join('\n');
 }
 
+/** Only the person's words. */
+export function withoutMarks(text: string): string {
+	return text
+		.split('\n')
+		.filter((line) => !line.trim().startsWith(MARK))
+		.join('\n')
+		.trim();
+}
+
 /** The attachments whose line is in the text. */
 export function marked(text: string, items: readonly Attachment[]): Attachment[] {
 	const lines = new Set(text.split('\n').map((line) => line.trim()));
@@ -70,6 +79,29 @@ export function extension(name: string): string {
 /** What the agent gets: the message, then the paths. */
 export function withPaths(text: string, items: readonly Attachment[]): string {
 	return items.length ? `${text}\n\n<attached>\n${items.map((item) => `- ${item.kind}: ${item.path}\n`).join('')}</attached>` : text;
+}
+
+/** A message as the chat shows it, and what was attached to it. */
+export interface Sent {
+	text: string;
+	items: Attachment[];
+}
+
+/** What was attached to the messages of a saved session, from their blocks of paths and their lines. */
+export function sentOf(session: Session): Sent[] {
+	return session.messages
+		.filter((message) => message.role === 'user')
+		.flatMap((message) => message.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])))
+		.map((full) => {
+			const text = full.replace(BLOCK, '').trim();
+			const names = text.split('\n').filter((line) => line.trim().startsWith(MARK)).map((line) => line.trim().slice(MARK.length));
+			const lines = [...(BLOCK.exec(full)?.[0] ?? '').matchAll(/^- (folder|file|image): (.+)$/gm)];
+
+			return {
+				text,
+				items: lines.map(([, kind, path], i) => ({ kind: kind as Attachment['kind'], path, name: names[i - lines.length + names.length] ?? path.split('/').pop() ?? path })),
+			};
+		});
 }
 
 /** A saved session as the person wrote it: without the block of paths. */

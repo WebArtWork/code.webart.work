@@ -15,7 +15,7 @@ interface Item {
 	kind: 'folder' | 'file' | 'image';
 	path: string;
 	name: string;
-	/** A small picture as a data URL, for the chip. */
+	/** A small picture as a data URL, for the card. */
 	preview?: string;
 }
 
@@ -52,7 +52,7 @@ export function answerAttach(window: BrowserWindow, url: string): void {
 	const query = new URL(url).searchParams;
 	const id = query.get('id') ?? '';
 
-	void _items(window, query.get('kind') ?? '')
+	void _items(window, query.get('kind') ?? '', query.get('path') ?? '')
 		.then(items => _deliver(window, { id, items }))
 		.catch((error: unknown) => {
 			console.error('[attach] Could not attach:', error);
@@ -60,11 +60,16 @@ export function answerAttach(window: BrowserWindow, url: string): void {
 		});
 }
 
-async function _items(window: BrowserWindow, kind: string): Promise<Item[]> {
+async function _items(window: BrowserWindow, kind: string, file: string): Promise<Item[]> {
 	if (kind === 'paste') {
 		const pasted = await _pasted();
 
 		return pasted ? [await _item(pasted)] : [];
+	}
+
+	// The small picture of an attachment of a saved session; nothing but pictures.
+	if (kind === 'preview') {
+		return IMAGE.test(file) ? [await _item(file)] : [];
 	}
 
 	if (kind !== 'folder' && kind !== 'file') {
@@ -122,8 +127,16 @@ async function _item(file: string): Promise<Item> {
 		// Forward slashes work everywhere and a model does not trip over them.
 		path: process.platform === 'win32' ? file.replace(/\\/g, '/') : file,
 		name: path.basename(file) || file,
-		...(thumbnail && !thumbnail.isEmpty() ? { preview: thumbnail.resize({ height: 160 }).toDataURL() } : {}),
+		...(thumbnail && !thumbnail.isEmpty() ? { preview: _small(thumbnail) } : {}),
 	};
+}
+
+/** Sharp at 240 px on a dense screen, and never larger than the picture is. */
+function _small(image: Electron.NativeImage): string {
+	const { width, height } = image.getSize();
+	const scale = Math.min(1, 480 / height, 960 / width);
+
+	return (scale < 1 ? image.resize({ width: Math.max(1, Math.round(width * scale)), quality: 'best' }) : image).toDataURL();
 }
 
 function _deliver(window: BrowserWindow, detail: { id: string; items: Item[]; error?: boolean }): void {

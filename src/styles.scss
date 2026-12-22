@@ -439,6 +439,42 @@ ai-chat .composer .composer-box:has(.attach-cards:not([hidden])) {
 	box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.2));
 }
 
+/* A sent message: photos and files, and the text under them. */
+ai-chat .msg-user:has(> .attach-sent) {
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 0.5rem;
+}
+
+.attach-sent {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	max-width: min(40rem, 95%);
+}
+
+.attach-photo {
+	overflow: hidden;
+	border: 1px solid var(--c-border);
+	border-radius: 0.875rem;
+	background: var(--c-bg-secondary);
+
+	img {
+		display: block;
+		max-width: 100%;
+		max-height: 15rem;
+		object-fit: contain;
+	}
+}
+
+.attach-card--sent {
+	height: 3.5rem;
+	max-width: 20rem;
+	padding-right: 0.875rem;
+	background: var(--c-bg-secondary);
+}
+
 /* With only an attachment the chat's own send button is off: ours stands in its place. */
 .attach-send[hidden] {
 	display: none;
