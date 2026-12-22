@@ -40,7 +40,7 @@ import { TrPipe } from './shared/translate/tr.pipe';
 				<main
 					id="main"
 					class="flex flex-1 flex-col"
-					[class]="site() ? '' : 'min-h-0 overflow-y-auto'"
+					[class]="site() ? '' : 'relative min-h-0 overflow-y-auto'"
 					tabindex="-1"
 				>
 					<router-outlet />

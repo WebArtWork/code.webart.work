@@ -247,6 +247,11 @@ body {
  * the selectors are one class deeper than the component's to win without !important.
  */
 ai-chat {
+	/* Holds the hidden labels of its messages: without it they stretch the page, and the whole window scrolls. */
+	.scroller {
+		position: relative;
+	}
+
 	/* The chat's primary color is the accent: your bubble, Approve and Send. */
 	--c-primary: var(--c-accent);
 	--c-primary-hover: var(--c-accent-hover);
