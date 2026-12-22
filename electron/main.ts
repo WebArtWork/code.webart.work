@@ -2,8 +2,12 @@ import { createCapacitorElectronApp } from '@capawesome/capacitor-electron';
 import { app, dialog } from 'electron';
 import { autoUpdater } from 'electron-updater';
 
+import { answerDrops, installDrop } from './attach';
 import config from './capacitor.electron.config';
 import { installDesktopGoogleAuth } from './google-auth';
+
+// Before the platform's own `whenReady`, which opens the window.
+void app.whenReady().then(installDrop);
 
 createCapacitorElectronApp({
 	...config,
@@ -11,6 +15,7 @@ createCapacitorElectronApp({
 		...config.hooks,
 		onWindowCreated: async window => {
 			installDesktopGoogleAuth(window, app.getName());
+			answerDrops(window);
 			await config.hooks?.onWindowCreated?.(window);
 		},
 	},

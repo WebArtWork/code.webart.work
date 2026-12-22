@@ -14,8 +14,11 @@ const MARK = '📎 ';
 /** The same block as wawCode's src/attachments.ts, always at the end of the message. */
 const BLOCK = /\s*<attached>\n(?:- (?:folder|file|image): [^\n]+\n)+<\/attached>\s*$/;
 
-/** The new attachments without the ones already there, with names that tell them apart. */
-export function addAttachments(current: readonly Attachment[], added: readonly Attachment[]): Attachment[] {
+/**
+ * The new attachments without the ones already there, with names that tell them apart, also from `waiting`: those of a
+ * message that is not out yet.
+ */
+export function addAttachments(current: readonly Attachment[], added: readonly Attachment[], waiting: readonly Attachment[] = []): Attachment[] {
 	const all = [...current];
 
 	for (const item of added) {
@@ -25,7 +28,7 @@ export function addAttachments(current: readonly Attachment[], added: readonly A
 
 		let name = item.name;
 
-		for (let n = 2; all.some((known) => known.name === name); n++) {
+		for (let n = 2; [...all, ...waiting].some((known) => known.name === name && known.path !== item.path); n++) {
 			name = `${item.name} (${n})`;
 		}
 
@@ -36,8 +39,8 @@ export function addAttachments(current: readonly Attachment[], added: readonly A
 }
 
 /**
- * The message with one line per attachment, such as "📎 brief.docx". The line is the attachment as the person sees
- * it in the conversation, and it lets a message go out that has nothing else in it.
+ * The message as it goes out, with one line per attachment, such as "📎 brief.docx". The line is the attachment as the
+ * person sees it in the conversation, and it lets a message go out that has nothing else in it.
  */
 export function withMarks(text: string, added: readonly Attachment[]): string {
 	const lines = added.map((item) => MARK + item.name);
@@ -52,11 +55,16 @@ export function withoutMark(text: string, name: string): string {
 		.join('\n');
 }
 
-/** The attachments whose line is in the text: a line the person deleted takes its attachment away. */
+/** The attachments whose line is in the text. */
 export function marked(text: string, items: readonly Attachment[]): Attachment[] {
 	const lines = new Set(text.split('\n').map((line) => line.trim()));
 
 	return items.filter((item) => lines.has(MARK + item.name));
+}
+
+/** The kind of a file for its card: "PDF", or '' for a name without an extension. */
+export function extension(name: string): string {
+	return /[^.]\.([a-z0-9]{1,5})(?: \(\d+\))?$/i.exec(name)?.[1]?.toUpperCase() ?? '';
 }
 
 /** What the agent gets: the message, then the paths. */

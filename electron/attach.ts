@@ -1,12 +1,13 @@
-import { app, type BrowserWindow, clipboard, dialog, nativeImage } from 'electron';
+import { app, type BrowserWindow, clipboard, dialog, ipcMain, nativeImage, session } from 'electron';
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /**
  * Attachments of a chat message: the web app calls `window.open(DESKTOP_ATTACH_URL + '?id=...&kind=...')`, the
- * person picks folders, files or pictures in the system dialog (or pastes a screenshot), and the paths go back
- * as a `desktop-attach` window event `{ id, items, error? }`. Files are not copied; a pasted picture has no file
- * yet, so it is saved in the app's data folder.
+ * person picks folders or files in the system dialog (or pastes a screenshot), and the paths go back as a
+ * `desktop-attach` window event `{ id, items, error? }`. What is dropped on the window comes from
+ * electron/attach-preload.ts and goes back with the id `drop`. Files are not copied; a pasted picture has no file yet,
+ * so it is saved in the app's data folder.
  */
 export const DESKTOP_ATTACH_URL = 'https://desktop-attach.invalid/pick';
 
@@ -18,7 +19,34 @@ interface Item {
 	preview?: string;
 }
 
+interface Dropped {
+	path?: string;
+	name?: string;
+	bytes?: Uint8Array;
+}
+
 const IMAGE = /\.(png|jpe?g|webp|gif|bmp)$/i;
+
+/** Call once, before the window opens: its preload script reports what is dropped on it. */
+export function installDrop(): void {
+	session.defaultSession.registerPreloadScript({ type: 'frame', filePath: path.join(__dirname, 'attach-preload.js') });
+}
+
+/** Call for the window: answers its drops. */
+export function answerDrops(window: BrowserWindow): void {
+	ipcMain.on('desktop-attach-drop', (event, dropped: Dropped[] | null) => {
+		if (window.isDestroyed() || event.senderFrame !== window.webContents.mainFrame) {
+			return;
+		}
+
+		void (dropped ? Promise.all(dropped.map(async one => _item(one.path ?? (await _save(one.name ?? '', one.bytes ?? new Uint8Array()))))) : Promise.reject(new Error('A dropped file could not be read.')))
+			.then(items => _deliver(window, { id: 'drop', items }))
+			.catch((error: unknown) => {
+				console.error('[attach] Could not attach what was dropped:', error);
+				_deliver(window, { id: 'drop', items: [], error: true });
+			});
+	});
+}
 
 export function answerAttach(window: BrowserWindow, url: string): void {
 	const query = new URL(url).searchParams;
@@ -39,13 +67,12 @@ async function _items(window: BrowserWindow, kind: string): Promise<Item[]> {
 		return pasted ? [await _item(pasted)] : [];
 	}
 
-	if (kind !== 'folder' && kind !== 'file' && kind !== 'image') {
+	if (kind !== 'folder' && kind !== 'file') {
 		return [];
 	}
 
 	const { filePaths } = await dialog.showOpenDialog(window, {
 		properties: [kind === 'folder' ? 'openDirectory' : 'openFile', 'multiSelections'],
-		...(kind === 'image' ? { filters: [{ name: 'PNG, JPG, WEBP, GIF, BMP', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }] } : {}),
 	});
 
 	return Promise.all(filePaths.map(_item));
@@ -67,15 +94,21 @@ async function _pasted(): Promise<string | undefined> {
 		return undefined;
 	}
 
+	return _save('screenshot.png', image.toPNG());
+}
+
+/** Keeps something that has no file of its own, under a name with the time so nothing is overwritten. */
+async function _save(name: string, bytes: Uint8Array): Promise<string> {
 	const folder = path.join(app.getPath('userData'), 'attachments');
+	const { name: base, ext } = path.parse(path.basename(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || 'file');
 	const time = new Date();
 	const two = (value: number) => String(value).padStart(2, '0');
 	const stamp = [time.getFullYear(), two(time.getMonth() + 1), two(time.getDate())].join('-');
 	const clock = [two(time.getHours()), two(time.getMinutes()), two(time.getSeconds())].join('-');
-	const target = path.join(folder, `screenshot ${stamp} ${clock}-${String(time.getMilliseconds()).padStart(3, '0')}.png`);
+	const target = path.join(folder, `${base.slice(0, 80)} ${stamp} ${clock}-${String(time.getMilliseconds()).padStart(3, '0')}${ext}`);
 
 	await mkdir(folder, { recursive: true });
-	await writeFile(target, image.toPNG());
+	await writeFile(target, bytes);
 
 	return target;
 }
@@ -89,7 +122,7 @@ async function _item(file: string): Promise<Item> {
 		// Forward slashes work everywhere and a model does not trip over them.
 		path: process.platform === 'win32' ? file.replace(/\\/g, '/') : file,
 		name: path.basename(file) || file,
-		...(thumbnail && !thumbnail.isEmpty() ? { preview: thumbnail.resize({ height: 80 }).toDataURL() } : {}),
+		...(thumbnail && !thumbnail.isEmpty() ? { preview: thumbnail.resize({ height: 160 }).toDataURL() } : {}),
 	};
 }
 

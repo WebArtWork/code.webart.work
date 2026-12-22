@@ -1,5 +1,5 @@
 import type { Session } from '@wawjs/ai-client';
-import { addAttachments, type Attachment, isLocalAgent, marked, withMarks, withoutMark, withoutPaths, withPaths } from './attach.model';
+import { addAttachments, type Attachment, extension, isLocalAgent, marked, withMarks, withoutMark, withoutPaths, withPaths } from './attach.model';
 
 const item = (name: string, path = `C:/a/${name}`, kind: Attachment['kind'] = 'file'): Attachment => ({ kind, path, name });
 
@@ -8,9 +8,14 @@ describe('attachments', () => {
 		const list = addAttachments([item('a.txt')], [item('a.txt'), item('a.txt', 'C:/b/a.txt'), item('a.txt', 'C:/c/a.txt')]);
 
 		expect(list.map((entry) => entry.name)).toEqual(['a.txt', 'a.txt (2)', 'a.txt (3)']);
+		expect(addAttachments([], [item('a.txt', 'C:/b/a.txt')], [item('a.txt')])[0].name).toBe('a.txt (2)');
 	});
 
-	it('shows each attachment as a line of the message', () => {
+	it('names the type of a file', () => {
+		expect(['brief.pdf', 'a.b.docx (2)', 'LICENSE', '.env'].map(extension)).toEqual(['PDF', 'DOCX', '', '']);
+	});
+
+	it('shows each attachment as a line of the message that goes out', () => {
 		expect(withMarks('', [item('shot.png')])).toBe('📎 shot.png\n');
 		const text = withMarks('Look', [item('a.txt'), item('b.txt')]);
 

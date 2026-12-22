@@ -1,38 +1,49 @@
-import { afterNextRender, Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
+import { afterNextRender, Component, DestroyRef, ElementRef, inject, Injector, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ButtonDirective } from '@wawjs/ngx-ui';
 import { TrPipe } from '../../shared/translate/tr.pipe';
-import { type Attachment, withMarks, withoutMark } from './attach.model';
+import { type Attachment, extension, withMarks, withoutMark } from './attach.model';
 import { AttachService } from './attach.service';
 
 /**
- * The plus button of the message field: attach a folder, a file or a photo, or paste a screenshot. The chat is a
- * component of @wawjs/ai-ngx without a place for it, so the button and the chips move into its message form.
+ * Attachments of the message field: the plus button (files, photos, a folder), Ctrl + U, files dropped on the window
+ * and pasted screenshots, each shown as a card above the text. The chat is a component of @wawjs/ai-ngx without a
+ * place for them, so the button and the cards move into its message form.
  */
 @Component({
 	selector: 'app-attach',
-	imports: [RouterLink, TrPipe],
+	imports: [ButtonDirective, RouterLink, TrPipe],
 	host: {
 		'(document:paste)': 'onPaste($event)',
 		'(document:click)': 'onOutside($event)',
-		'(document:keydown.escape)': 'close()',
+		'(document:keydown)': 'onKey($event)',
+		'(document:dragenter)': 'onDrag($event)',
+		'(document:dragover)': 'onDrag($event)',
+		'(document:dragleave)': 'onDragLeave($event)',
+		'(document:drop)': 'onDrop($event)',
 	},
 	template: `
-		<div #chips class="attach-chips" [hidden]="!attach.items().length && !error()">
+		<div #cards class="attach-cards" [hidden]="!attach.items().length && !error()">
 			@for (item of attach.items(); track item.path) {
-				<span class="attach-chip" [title]="item.path">
+				<div class="attach-card" [class.attach-card--image]="item.preview" [title]="item.path">
 					@if (item.preview; as preview) {
-						<img [src]="preview" alt="" />
+						<img [src]="preview" [alt]="item.name" />
 					} @else {
-						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ icon(item) }}</span>
+						<span class="material-symbols-outlined text-[24px]" aria-hidden="true">{{ icon(item) }}</span>
+						<span class="min-w-0">
+							<span class="block truncate">{{ item.name }}</span>
+							@if (item.kind !== 'folder' && type(item.name); as type) {
+								<span class="app-hint block">{{ type }}</span>
+							}
+						</span>
 					}
-					<span class="truncate">{{ item.name }}</span>
-					<button class="theme-focus attach-remove" [attr.aria-label]="('Remove' | tr) + ' ' + item.name" (click)="remove(item)" type="button">
+					<button class="theme-focus attach-remove" [attr.aria-label]="('Remove' | tr) + ' ' + item.name" (click)="attach.remove(item.name)" type="button">
 						<span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
 					</button>
-				</span>
+				</div>
 			}
 			@if (error()) {
-				<span class="app-hint" role="alert">{{ 'Could not attach this. Try again.' | tr }}</span>
+				<p class="app-hint" role="alert">{{ 'Could not attach this. Try again.' | tr }}</p>
 			}
 		</div>
 
@@ -50,13 +61,15 @@ import { AttachService } from './attach.service';
 			@if (open()) {
 				<div class="attach-menu" role="menu">
 					@if (attach.supported()) {
-						@for (choice of choices; track choice.kind) {
-							<button class="attach-item theme-interactive theme-focus" role="menuitem" (click)="pick(choice.kind)" type="button">
-								<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ choice.icon }}</span>
-								{{ choice.title | tr }}
-							</button>
-						}
-						<p class="app-hint px-3 py-1">{{ 'Ctrl + V adds a screenshot.' | tr }}</p>
+						<button class="attach-item theme-interactive theme-focus" role="menuitem" (click)="pick('file')" type="button">
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">attach_file</span>
+							<span class="flex-1 text-left">{{ 'Add files or photos' | tr }}</span>
+							<kbd class="app-hint">Ctrl+U</kbd>
+						</button>
+						<button class="attach-item theme-interactive theme-focus" role="menuitem" (click)="pick('folder')" type="button">
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder</span>
+							<span class="flex-1 text-left">{{ 'Add folder' | tr }}</span>
+						</button>
 					} @else {
 						<p class="app-hint px-3 py-1">{{ 'This agent is too old for attachments. Update it first.' | tr }}</p>
 						<a class="attach-item theme-interactive theme-focus" role="menuitem" routerLink="/computer">{{ 'This computer' | tr }}</a>
@@ -64,6 +77,17 @@ import { AttachService } from './attach.service';
 				</div>
 			}
 		</div>
+
+		<!-- The chat's own button stays off without text; this one takes its place while there is only an attachment. -->
+		<span #send class="attach-send" [hidden]="!attach.items().length || typed()">
+			<button wbutton size="small" icon="arrow_upward" [disableSubmit]="true" (wClick)="submit()">{{ 'Send' | tr }}</button>
+		</span>
+
+		@if (dragging()) {
+			<div class="attach-drop" aria-hidden="true">
+				<p><span class="material-symbols-outlined text-[24px]">attach_file</span>{{ 'Drop here to attach' | tr }}</p>
+			</div>
+		}
 	`,
 })
 export class AttachComponent {
@@ -73,22 +97,43 @@ export class AttachComponent {
 	protected readonly attach = inject(AttachService);
 	protected readonly open = signal(false);
 	protected readonly error = signal(false);
-	protected readonly choices = [
-		{ kind: 'folder', icon: 'create_new_folder', title: 'Folder' },
-		{ kind: 'file', icon: 'description', title: 'File or document' },
-		{ kind: 'image', icon: 'image', title: 'Photo' },
-	] as const;
+	protected readonly dragging = signal(false);
+	/** The field has text. */
+	protected readonly typed = signal(false);
+	protected readonly type = extension;
 
-	private readonly _chips = viewChild.required<ElementRef<HTMLElement>>('chips');
+	private readonly _injector = inject(Injector);
+	private readonly _cards = viewChild.required<ElementRef<HTMLElement>>('cards');
 	private readonly _plus = viewChild.required<ElementRef<HTMLElement>>('plus');
-	private readonly _field = computed(() => this.chat().querySelector<HTMLTextAreaElement>('.composer-input'));
+	private readonly _send = viewChild.required<ElementRef<HTMLElement>>('send');
 
 	constructor() {
-		afterNextRender(() => {
-			const box = this.chat().querySelector('.composer-box');
+		const destroyed = inject(DestroyRef);
 
-			box?.before(this._chips().nativeElement);
-			box?.prepend(this._plus().nativeElement);
+		afterNextRender(() => {
+			const chat = this.chat();
+			const box = chat.querySelector('.composer-box');
+
+			box?.prepend(this._cards().nativeElement, this._plus().nativeElement);
+			box?.querySelector('.composer-actions')?.append(this._send().nativeElement);
+
+			// Captured, so the attachments are in the text before the chat's own handlers send it.
+			const onSubmit = (event: Event) => this._prepare(event);
+			const onEnter = (event: KeyboardEvent) => {
+				if (event.target === this._field() && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+					this._prepare(event);
+				}
+			};
+			const onInput = () => this.typed.set(!!this._field()?.value.trim());
+
+			chat.addEventListener('submit', onSubmit, true);
+			chat.addEventListener('keydown', onEnter, true);
+			chat.addEventListener('input', onInput);
+			destroyed.onDestroy(() => {
+				chat.removeEventListener('submit', onSubmit, true);
+				chat.removeEventListener('keydown', onEnter, true);
+				chat.removeEventListener('input', onInput);
+			});
 		});
 	}
 
@@ -96,24 +141,12 @@ export class AttachComponent {
 		return item.kind === 'folder' ? 'folder' : item.kind === 'image' ? 'image' : 'description';
 	}
 
-	protected async pick(kind: Attachment['kind'] | 'paste'): Promise<void> {
-		this.open.set(false);
-		this.error.set(false);
-
-		try {
-			const added = await this.attach.pick(kind);
-
-			if (added.length) {
-				this._write((text) => withMarks(text, added));
-			}
-		} catch {
-			this.error.set(true);
-		}
+	protected async pick(kind: 'folder' | 'file' | 'paste'): Promise<void> {
+		await this._adding(this.attach.pick(kind));
 	}
 
-	protected remove(item: Attachment): void {
-		this.attach.remove(item.name);
-		this._write((text) => withoutMark(text, item.name));
+	protected submit(): void {
+		this._field()?.form?.requestSubmit();
 	}
 
 	/** A picture or a copied file. Copied text stays text, also from programs that add a picture of it. */
@@ -128,10 +161,52 @@ export class AttachComponent {
 
 		event.preventDefault();
 
-		if (this.attach.supported()) {
+		if (this._ready()) {
 			void this.pick('paste');
-		} else {
-			this.open.set(true);
+		}
+	}
+
+	protected onKey(event: KeyboardEvent): void {
+		if (event.key === 'Escape') {
+			this.close();
+		} else if (event.code === 'KeyU' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey) {
+			// The code of the key: with a Ukrainian layout its letter is another one.
+			event.preventDefault();
+
+			if (this._ready()) {
+				void this.pick('file');
+			}
+		}
+	}
+
+	protected onDrag(event: DragEvent): void {
+		if (!event.dataTransfer?.types.includes('Files')) {
+			return;
+		}
+
+		event.preventDefault();
+		event.dataTransfer.dropEffect = 'copy';
+		this.dragging.set(true);
+	}
+
+	protected onDragLeave(event: DragEvent): void {
+		// Without a related element the pointer left the window.
+		if (!event.relatedTarget) {
+			this.dragging.set(false);
+		}
+	}
+
+	protected onDrop(event: DragEvent): void {
+		this.dragging.set(false);
+
+		if (!event.dataTransfer?.types.includes('Files')) {
+			return;
+		}
+
+		event.preventDefault();
+
+		if (event.dataTransfer.files.length && this._ready()) {
+			void this._adding(this.attach.dropped());
 		}
 	}
 
@@ -145,6 +220,66 @@ export class AttachComponent {
 		this.open.set(false);
 	}
 
+	/** An agent that is too old gets the menu, which says so. */
+	private _ready(): boolean {
+		const ready = this.attach.supported();
+
+		this.open.set(!ready);
+
+		return ready;
+	}
+
+	private async _adding(added: Promise<void>): Promise<void> {
+		this.open.set(false);
+		this.error.set(false);
+
+		try {
+			await added;
+			this._field()?.focus();
+		} catch {
+			this.error.set(true);
+		}
+	}
+
+	/** Puts the attachments into the text that is about to be sent, and back into cards when the chat did not send it. */
+	private _prepare(event: Event): void {
+		const items = this.attach.take();
+		const empty = !this._field()?.value.trim();
+
+		if (!items.length) {
+			return;
+		}
+
+		this._write((text) => withMarks(text, items));
+		// The chat empties its field when it took the message, and the page shows that only after the next render.
+		const check = () => {
+			if (this._field()?.value) {
+				this._write((text) => items.reduce((left, item) => withoutMark(left, item.name), text).trimEnd());
+				this.attach.giveBack(items);
+			}
+
+			this.typed.set(!!this._field()?.value.trim());
+		};
+
+		const rendered = (then: () => void) => afterNextRender(() => setTimeout(then), { injector: this._injector });
+
+		if (empty) {
+			// From empty to the attachments and back within one render the page would not notice, and keep the text.
+			event.preventDefault();
+			event.stopPropagation();
+			rendered(() => {
+				this.submit();
+				rendered(check);
+			});
+		} else {
+			rendered(check);
+		}
+	}
+
+	private _field(): HTMLTextAreaElement | null {
+		return this.chat().querySelector<HTMLTextAreaElement>('.composer-input');
+	}
+
 	/** Changes the message as if it was typed, so the chat's own form follows. */
 	private _write(change: (text: string) => string): void {
 		const field = this._field();
@@ -155,7 +290,5 @@ export class AttachComponent {
 
 		field.value = change(field.value);
 		field.dispatchEvent(new Event('input', { bubbles: true }));
-		field.focus();
-		field.setSelectionRange(field.value.length, field.value.length);
 	}
 }
