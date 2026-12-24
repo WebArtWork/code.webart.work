@@ -1,7 +1,9 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
+import { map } from 'rxjs';
 import { GithubMemoryService } from '../../feature/github/github-memory.service';
 import { openPullRequests, type PullRequest } from '../../feature/github/github.api';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
@@ -21,7 +23,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 				<p class="app-alert mb-4" role="alert">{{ account.error() | tr }}</p>
 			}
 
-			@if (!id) {
+			@if (!id()) {
 				<h1 class="sr-only">{{ 'New project' | tr }}</h1>
 				<form class="app-card grid gap-3 p-6" novalidate (submit)="create($event)">
 					<winput label="Project name" name="project-name" autocomplete="off" [required]="true" [formField]="projectForm.name" />
@@ -100,7 +102,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 								}
 							</div>
 						} @empty {
-							<p class="text-sm text-[var(--c-text)]">{{ (pulls() ? 'No open pull requests.' : 'Press refresh to look for open pull requests.') | tr }}</p>
+							<p class="text-sm text-[var(--c-text)]">{{ (pulls() ? 'No open pull requests.' : checking() ? 'Loading…' : 'Press refresh to look for open pull requests.') | tr }}</p>
 						}
 						@if (unchecked().length) {
 							<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Could not check' | tr }}: {{ unchecked().join(', ') }}</p>
@@ -140,17 +142,23 @@ export class ProjectComponent {
 	protected readonly account = inject(AccountProjectsService);
 	protected readonly prefs = inject(SessionPrefsService);
 	protected readonly projectPin = projectPin;
-	/** Empty at /create. */
-	protected readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
-	protected readonly project = computed(() => this.account.projects()?.find((item) => item.id === this.id));
+	private readonly _route = inject(ActivatedRoute);
+	/** Empty at /create. A signal, as the router keeps this page when another project is opened. */
+	protected readonly id = toSignal(this._route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
+		initialValue: this._route.snapshot.paramMap.get('id') ?? '',
+	});
+	protected readonly project = computed(() => this.account.projects()?.find((item) => item.id === this.id()));
 	/** The project's sessions that the connected device knows. */
 	protected readonly sessions = computed(() => {
 		const ids = new Set(this.project()?.sessionIds);
 
 		return this._shell.sessions().filter((item) => ids.has(item.id));
 	});
-	protected readonly repositories = computed(() => this._memory.repositories(this.id));
-	/** null until refresh is pressed. */
+	protected readonly repositories = computed(() => this._memory.repositories(this.id()));
+	private readonly _repositoryList = computed(() => this.repositories().join(' '));
+	/** Only the answer to the latest check is shown. */
+	private _check = 0;
+	/** null until GitHub has answered. */
 	protected readonly pulls = signal<PullRequest[] | null>(null);
 	protected readonly unchecked = signal<string[]>([]);
 	protected readonly checking = signal(false);
@@ -168,22 +176,41 @@ export class ProjectComponent {
 
 	constructor() {
 		effect(() => {
-			const gone = this.id && !this.project() && this.account.projects() && !this.account.error();
+			const gone = this.id() && !this.project() && this.account.projects() && !this.account.error();
 
 			if (gone) {
 				untracked(() => void this._router.navigate(['/projects'], { replaceUrl: true }));
 			}
 		});
+
+		// Opening a project, or changing its repositories, looks for its open pull requests.
+		effect(() => {
+			this.id();
+			const repositories = this._repositoryList();
+
+			untracked(() => {
+				this._check++;
+				this.pulls.set(null);
+				this.unchecked.set([]);
+				this.checking.set(false);
+				this.noDevice.set('');
+
+				if (repositories) {
+					void this.checkPulls();
+				}
+			});
+		});
 	}
 
 	protected async checkPulls(): Promise<void> {
-		this.checking.set(true);
-		try {
-			const { pulls, failed } = await openPullRequests(this.repositories());
+		const check = ++this._check;
 
+		this.checking.set(true);
+		const { pulls, failed } = await openPullRequests(this.repositories());
+
+		if (check === this._check) {
 			this.pulls.set(pulls);
 			this.unchecked.set(failed);
-		} finally {
 			this.checking.set(false);
 		}
 	}
@@ -197,9 +224,7 @@ export class ProjectComponent {
 	}
 
 	protected removeRepository(repository: string): void {
-		this._memory.removeRepository(this.id, repository);
-		this.pulls.set(null);
-		this.unchecked.set([]);
+		this._memory.removeRepository(this.id(), repository);
 	}
 
 	protected async create(event: Event): Promise<void> {
