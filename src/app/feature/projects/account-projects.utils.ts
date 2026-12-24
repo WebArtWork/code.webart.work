@@ -16,3 +16,20 @@ export function toAccountProject(id: string, data: unknown): AccountProject | nu
 
 	return typeof name === 'string' && name ? { id, name } : null;
 }
+
+/** How many projects the sidebar shows before it leaves some out. */
+export const SIDEBAR_PROJECTS = 5;
+
+/** The key of a pinned project in this device's pins, next to the pinned sessions. */
+export const projectPin = (id: string) => `project:${id}`;
+
+/**
+ * The sidebar's projects, in the order given (the latest work first). Up to 5 all show. With more, the
+ * pinned ones show, filled up to 5 with the latest others; more than 5 pinned all show.
+ */
+export function sidebarProjects(projects: readonly AccountProject[], pins: ReadonlySet<string>): AccountProject[] {
+	const pinned = projects.filter((project) => pins.has(projectPin(project.id)));
+	let free = Math.max(SIDEBAR_PROJECTS - pinned.length, 0);
+
+	return projects.filter((project) => pins.has(projectPin(project.id)) || free-- > 0);
+}

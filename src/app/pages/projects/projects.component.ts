@@ -4,6 +4,8 @@ import { AiAgentStore, AiProjectsComponent } from '@wawjs/ai-ngx';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { ChoiceService } from '../../feature/choice/choice.service';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
+import { projectPin } from '../../feature/projects/account-projects.utils';
+import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { StartService } from '../../feature/start/start.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
@@ -28,11 +30,20 @@ const REFRESH_DELAY_MS = 800;
 			@if (account.projects(); as list) {
 				<ul class="grid gap-2" role="list">
 					@for (project of list; track project.id) {
-						<li>
-							<a class="app-card theme-interactive theme-focus flex min-h-11 items-center gap-3 px-4 py-3" [routerLink]="['/profile', project.id]">
+						<li class="app-card flex items-center gap-1 pr-2">
+							<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 items-center gap-3 px-4 py-3" [routerLink]="['/profile', project.id]">
 								<span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder</span>
 								<span class="min-w-0 flex-1 truncate font-medium text-[var(--c-text-strong)]">{{ project.name }}</span>
 							</a>
+							<button
+								class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full"
+								[class.text-[var(--c-accent)]]="prefs.pinned().has(projectPin(project.id))"
+								[attr.aria-label]="(prefs.pinned().has(projectPin(project.id)) ? 'Unpin' : 'Pin') | tr"
+								(click)="prefs.togglePinned(projectPin(project.id))"
+								type="button"
+							>
+								<span class="material-symbols-outlined text-[20px]" aria-hidden="true">push_pin</span>
+							</button>
 						</li>
 					}
 				</ul>
@@ -64,6 +75,8 @@ export class ProjectsComponent {
 	private _refresh?: ReturnType<typeof setTimeout>;
 
 	protected readonly account = inject(AccountProjectsService);
+	protected readonly prefs = inject(SessionPrefsService);
+	protected readonly projectPin = projectPin;
 	protected readonly client = this._agent.client;
 	/** The model chosen in settings; new sessions run on it. */
 	protected readonly model = inject(ChoiceService).model;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanProjectName, toAccountProject } from './account-projects.utils';
+import { cleanProjectName, projectPin, sidebarProjects, toAccountProject } from './account-projects.utils';
 
 describe('account projects', () => {
 	it('trims a name and cuts it to 80 characters', () => {
@@ -12,5 +12,14 @@ describe('account projects', () => {
 		expect(toAccountProject('1', { name: 'Shop', sessionIds: [] })).toEqual({ id: '1', name: 'Shop' });
 		expect(toAccountProject('2', { name: '' })).toBeNull();
 		expect(toAccountProject('3', null)).toBeNull();
+	});
+
+	it('keeps the sidebar to pinned projects, filled up to 5 with the latest', () => {
+		const list = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id, name: id }));
+		const ids = (pins: string[]) => sidebarProjects(list, new Set(pins.map(projectPin))).map((item) => item.id);
+
+		expect(ids([])).toEqual(['a', 'b', 'c', 'd', 'e']);
+		expect(ids(['g'])).toEqual(['a', 'b', 'c', 'd', 'g']);
+		expect(ids(['b', 'c', 'd', 'e', 'f', 'g'])).toEqual(['b', 'c', 'd', 'e', 'f', 'g']);
 	});
 });

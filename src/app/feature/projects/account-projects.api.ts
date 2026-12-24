@@ -51,12 +51,3 @@ export async function addProject(uid: string, name: string): Promise<string> {
 
 	return added.id;
 }
-
-export async function renameProject(uid: string, id: string, name: string): Promise<void> {
-	const [{ doc, serverTimestamp, updateDoc }, collection] = await Promise.all([
-		import('firebase/firestore'),
-		_collection(uid),
-	]);
-
-	await updateDoc(doc(collection, id), { name, updatedAt: serverTimestamp() });
-}

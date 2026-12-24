@@ -8,6 +8,7 @@ import { AuthService } from '../../feature/auth/auth.service';
 import { companyProfile } from '../../feature/company/company.data';
 import { HostService } from '../../feature/host/host.service';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
+import { projectPin, sidebarProjects } from '../../feature/projects/account-projects.utils';
 import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
@@ -87,12 +88,15 @@ const REFRESH_MS = 20_000;
 				}
 
 				<div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-					@if (projects()?.length) {
+					@if (projects().length) {
 						<nav class="flex flex-col gap-0.5" [attr.aria-label]="'Projects' | tr">
 							@for (project of projects(); track project.id) {
 								<a class="side-link theme-interactive theme-focus" [routerLink]="['/profile', project.id]" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
 									<span class="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">folder</span>
 									<span class="min-w-0 flex-1 truncate">{{ project.name }}</span>
+									@if (prefs.pinned().has(projectPin(project.id))) {
+										<span class="material-symbols-outlined shrink-0 text-[16px] text-[var(--c-text-muted)]" aria-hidden="true">push_pin</span>
+									}
 								</a>
 							}
 						</nav>
@@ -228,7 +232,9 @@ export class SidebarComponent {
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
 	protected readonly shell = inject(ShellService);
-	protected readonly projects = inject(AccountProjectsService).projects;
+	private readonly _projects = inject(AccountProjectsService).projects;
+	protected readonly projectPin = projectPin;
+	protected readonly projects = computed(() => sidebarProjects(this._projects() ?? [], this.prefs.pinned()));
 	protected readonly prefs = inject(SessionPrefsService);
 	protected readonly pinnedKey = PINNED_KEY;
 	protected readonly host = inject(HostService);
