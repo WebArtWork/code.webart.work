@@ -1,0 +1,103 @@
+import { isPlatformBrowser } from '@angular/common';
+import { computed, inject, PLATFORM_ID, Service, signal } from '@angular/core';
+import { AiAgentStore } from '@wawjs/ai-ngx';
+import { environment } from '../../../environments/environment';
+import { agentError } from '../../shared/agent-error/agent-error';
+import { ChoiceService } from '../choice/choice.service';
+import { pullRequestDiff, type PullRequest } from '../github/github.api';
+import { StartService } from '../start/start.service';
+import { reviewPrompt, reviewVerdict, runReview, type Review } from './review.model';
+
+/**
+ * Code reviews of pull requests. Each is a session on the connected device, kept out of the session
+ * lists; its status and answer are remembered on this device.
+ */
+@Service()
+export class ReviewService {
+	private readonly _agent = inject(AiAgentStore);
+	private readonly _choice = inject(ChoiceService);
+	private readonly _start = inject(StartService);
+	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+	private readonly _key = `${environment.appId}.reviews`;
+	/** By the pull request's address. */
+	private readonly _reviews = signal<Record<string, Review>>(this._read());
+
+	/** The review sessions, for the session lists to leave out. */
+	readonly sessionIds = computed(() => new Set(Object.values(this._reviews()).map((item) => item.sessionId)));
+
+	review(url: string): Review | undefined {
+		return this._reviews()[url];
+	}
+
+	/** Reviews the pull request. False when no device is connected. */
+	async start(pull: PullRequest): Promise<boolean> {
+		if (this.review(pull.url)?.status === 'reviewing') {
+			return true;
+		}
+
+		const client = (await this._start.connect()) ? this._agent.client() : null;
+
+		if (!client) {
+			return false;
+		}
+
+		const review: Review = { status: 'reviewing', text: '', sessionId: '', headSha: pull.headSha };
+
+		this._set(pull.url, review);
+		void (async () => {
+			try {
+				const diff = await pullRequestDiff(pull.repository, pull.number);
+				const model = this._choice.model();
+				const session = await client.createSession(model ? { model } : {});
+
+				this._set(pull.url, { ...review, sessionId: session.id });
+				await client.updateSession(session.id, { title: `Review ${pull.repository}#${pull.number}` }).catch(() => undefined);
+
+				const answer = await runReview(client, session.id, reviewPrompt(pull.title, diff));
+
+				this._set(pull.url, { ...review, sessionId: session.id, ...reviewVerdict(answer) });
+			} catch (error) {
+				this._set(pull.url, {
+					...review,
+					sessionId: this.review(pull.url)?.sessionId ?? '',
+					status: 'failed',
+					text: agentError(error),
+				});
+			}
+		})();
+
+		return true;
+	}
+
+	private _set(url: string, review: Review): void {
+		this._reviews.update((all) => ({ ...all, [url]: review }));
+
+		try {
+			localStorage.setItem(this._key, JSON.stringify(this._reviews()));
+		} catch {
+			// Private mode: the reviews last until the page closes.
+		}
+	}
+
+	private _read(): Record<string, Review> {
+		if (!this._isBrowser) {
+			return {};
+		}
+
+		try {
+			const saved = JSON.parse(localStorage.getItem(this._key) ?? '{}') as Record<string, Review>;
+
+			// A reload cuts the stream of a running review, so it can never finish here.
+			for (const review of Object.values(saved)) {
+				if (review.status === 'reviewing') {
+					review.status = 'failed';
+					review.text = 'The page was closed during the review. Run it again.';
+				}
+			}
+
+			return saved;
+		} catch {
+			return {};
+		}
+	}
+}
