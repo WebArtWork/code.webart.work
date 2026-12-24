@@ -89,6 +89,13 @@ export const routes: Routes = [
 			import('./pages/remote/remote-session.component').then((m) => m.RemoteSessionComponent),
 	},
 	{
+		path: 'settings',
+		data: { meta: { title: 'Налаштування', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () =>
+			import('./pages/settings/settings.component').then((m) => m.SettingsComponent),
+	},
+	{
 		path: 'profile',
 		data: { meta: { title: 'Профіль і налаштування', robots: PRIVATE } },
 		canActivate: [signedInGuard],

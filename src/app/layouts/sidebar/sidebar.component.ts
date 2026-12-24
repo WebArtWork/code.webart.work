@@ -19,7 +19,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 const REFRESH_MS = 20_000;
 /**
  * The left column of the app: new session, the places of the app, the agent's sessions by project,
- * and below them the agent and the account. A drawer on a narrow screen.
+ * and below them the settings and the account. A drawer on a narrow screen.
  */
 @Component({
 	selector: 'app-sidebar',
@@ -76,10 +76,6 @@ const REFRESH_MS = 20_000;
 				<a class="side-link theme-interactive theme-focus" routerLink="/projects" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
 					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>
 					{{ 'Projects' | tr }}
-				</a>
-				<a class="side-link theme-interactive theme-focus" routerLink="/remote" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
-					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">devices</span>
-					{{ 'Remote launch' | tr }}
 				</a>
 				@if (host.available()) {
 					<a class="side-link theme-interactive theme-focus" routerLink="/computer" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
@@ -195,8 +191,6 @@ const REFRESH_MS = 20_000;
 							<p class="px-2 py-3 text-sm text-[var(--c-text-muted)]">
 								{{ search() ? ('No session matches.' | tr) : ('No sessions yet. Start one above.' | tr) }}
 							</p>
-						} @else if (!client()) {
-							<p class="px-2 py-3 text-sm text-[var(--c-text-muted)]">{{ 'Connect an agent to see its sessions.' | tr }}</p>
 						}
 					}
 					@if (archivedCount()) {
@@ -210,20 +204,10 @@ const REFRESH_MS = 20_000;
 			</div>
 
 			<div class="flex flex-col gap-2 border-t border-[var(--c-border)] p-3">
-				@if (agent(); as info) {
-					<a class="side-agent theme-interactive theme-focus" routerLink="/connect" [attr.aria-label]="('Connected agent' | tr) + ' ' + info.agent.name + ', ' + info.model">
-						<span class="side-agent__dot" aria-hidden="true"></span>
-						<span class="min-w-0 flex-1">
-							<span class="block truncate text-sm font-medium text-[var(--c-text-strong)]">{{ info.agent.name }}</span>
-							<span class="block truncate text-xs text-[var(--c-text-muted)]">{{ info.model }}</span>
-						</span>
-					</a>
-				} @else {
-					<a class="side-link theme-interactive theme-focus" routerLink="/connect">
-						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">cable</span>
-						{{ 'Connect an agent' | tr }}
-					</a>
-				}
+				<a class="side-link theme-interactive theme-focus" routerLink="/settings" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
+					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+					{{ 'Settings' | tr }}
+				</a>
 
 				<div class="flex items-center gap-1">
 					@if (account(); as user) {
@@ -233,8 +217,8 @@ const REFRESH_MS = 20_000;
 						</a>
 					} @else {
 						<a class="side-link theme-interactive theme-focus min-w-0 flex-1" routerLink="/profile">
-							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
-							{{ 'Settings' | tr }}
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_circle</span>
+							{{ 'Profile' | tr }}
 						</a>
 					}
 				</div>
