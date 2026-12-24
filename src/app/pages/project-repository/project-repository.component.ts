@@ -50,10 +50,10 @@ const SEARCH_DELAY_MS = 500;
 				</div>
 			</section>
 
-			<section class="app-card min-w-0 p-5">
-				<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Repositories' | tr }}</h2>
+			@if (memory.accounts().length) {
+				<section class="app-card min-w-0 p-5">
+					<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Repositories' | tr }}</h2>
 
-				@if (memory.accounts().length) {
 					<input class="field theme-focus mt-3 w-full" type="search" [value]="text()" (input)="text.set($any($event.target).value)" [attr.aria-label]="'Search repositories' | tr" [placeholder]="'Search repositories' | tr" />
 
 					@if (searchError()) {
@@ -69,24 +69,8 @@ const SEARCH_DELAY_MS = 500;
 								</span>
 								@if (added().has(item.fullName.toLowerCase())) {
 									<span class="text-sm text-[var(--c-text-muted)]">{{ 'Added' | tr }}</span>
-								} @else {
-									<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [attr.aria-label]="('Add' | tr) + ' ' + item.fullName" (wClick)="add(item.fullName)">{{ 'Add' | tr }}</button>
-								}
-							</li>
-						} @empty {
-							@if (!searching() && !searchError()) {
-								<li class="py-3 text-sm">{{ 'No repositories found.' | tr }}</li>
-							}
-						}
-					</ul>
-
-					@if (searching()) {
-						<p class="mt-3 text-sm">{{ 'Loading…' | tr }}</p>
-					}
-				} @else {
-					<p class="mt-3 text-sm text-[var(--c-text)]">{{ 'Add an organization or profile to see its repositories.' | tr }}</p>
-				}
-			</section>
+							</section>
+			}
 		</div>
 	`,
 	styles: `
