@@ -92,22 +92,24 @@
 			</div>
 		</fieldset>
 
-		<div class="mt-6 grid gap-2">
-			<label class="text-sm font-medium text-[var(--c-text-strong)]" for="language" translate
-				>Language</label
-			>
-			<select
-				id="language"
-				class="theme-focus min-h-11 max-w-xs rounded-[var(--radius)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-[var(--c-text)]"
-				(change)="setLanguage($event)"
-			>
+		<fieldset class="mt-6">
+			<legend class="text-sm font-medium text-[var(--c-text-strong)]" translate>Language</legend>
+			<div class="mt-2 flex flex-wrap gap-2">
 				@for (item of languages(); track item.code) {
-					<option [value]="item.code" [selected]="item.code === language()">
+					<button
+						wbutton
+						[type]="item.code === language() ? 'primary' : 'secondary'"
+						[outlined]="item.code !== language()"
+						[attr.aria-pressed]="item.code === language()"
+						[attr.lang]="item.code"
+						[isMultipleClicksAllowed]="true"
+						(wClick)="setLanguage(item.code)"
+					>
 						{{ item.nativeName }}
-					</option>
+					</button>
 				}
-			</select>
-		</div>
+			</div>
+		</fieldset>
 	</section>
 
 	<section class="app-card p-6" aria-labelledby="agent-title">

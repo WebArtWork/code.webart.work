@@ -70,8 +70,8 @@ export class ProfileComponent {
 		this._theme.setMode(mode);
 	}
 
-	protected async setLanguage(event: Event) {
-		await this._translate.setLanguage((event.target as HTMLSelectElement).value);
+	protected async setLanguage(code: string) {
+		await this._translate.setLanguage(code);
 	}
 
 	protected async signOut() {
