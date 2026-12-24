@@ -56,13 +56,30 @@ export async function searchRepositories(accounts: readonly string[], text: stri
 		.map((item) => ({ fullName: item.full_name, description: item.description ?? '' }));
 }
 
+/** Every page of a list, 100 at a time; ten pages at most, to stay within GitHub's hourly limit. */
+async function getAll<T>(path: string): Promise<T[]> {
+	const items: T[] = [];
+
+	for (let page = 1; page <= 10; page++) {
+		const next = await get<T[]>(`${path}&per_page=100&page=${page}`);
+
+		items.push(...next);
+
+		if (next.length < 100) {
+			break;
+		}
+	}
+
+	return items;
+}
+
 /** The open pull requests of the repositories; those that cannot be read without access are named. */
 export async function openPullRequests(repositories: readonly string[]): Promise<{ pulls: PullRequest[]; failed: string[] }> {
 	type Item = { title: string; number: number; html_url: string; head: { sha: string } };
 
 	const results = await Promise.allSettled(
 		repositories.map(async (repository) =>
-			(await get<Item[]>(`/repos/${repository}/pulls?state=open&per_page=20`)).map((item) => ({
+			(await getAll<Item>(`/repos/${repository}/pulls?state=open`)).map((item) => ({
 				title: item.title,
 				number: item.number,
 				repository,
