@@ -69,6 +69,20 @@ export const routes: Routes = [
 		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
 	},
 	{
+		path: 'profile/:id/session',
+		data: { meta: { title: 'Нова сесія', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () =>
+			import('./pages/project-session/project-session.component').then((m) => m.ProjectSessionComponent),
+	},
+	{
+		path: 'profile/:id/repository',
+		data: { meta: { title: 'Додати репозиторій', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () =>
+			import('./pages/project-repository/project-repository.component').then((m) => m.ProjectRepositoryComponent),
+	},
+	{
 		path: 'session/:id',
 		data: { meta: { title: 'Сесія', robots: PRIVATE } },
 		canActivate: [signedInGuard, agentGuard],

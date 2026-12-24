@@ -209,7 +209,7 @@ const REFRESH_MS = 20_000;
 
 				<div class="flex items-center gap-1">
 					@if (account(); as user) {
-						<a class="side-link theme-interactive theme-focus min-w-0 flex-1" routerLink="/profile" routerLinkActive="side-link--active" ariaCurrentWhenActive="page" [attr.aria-label]="('Profile and settings of' | tr) + ' ' + (user.name || user.email)">
+						<a class="side-link theme-interactive theme-focus min-w-0 flex-1" routerLink="/profile" routerLinkActive="side-link--active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" [attr.aria-label]="('Profile and settings of' | tr) + ' ' + (user.name || user.email)">
 							<wavatar [image]="user.photoUrl || undefined" [label]="user.name || user.email" />
 							<span class="truncate">{{ user.name || user.email }}</span>
 						</a>

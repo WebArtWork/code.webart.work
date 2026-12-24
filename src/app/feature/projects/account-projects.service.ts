@@ -1,7 +1,7 @@
 import { isPlatformBrowser } from '@angular/common';
 import { effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
-import { addProject, watchProjects } from './account-projects.api';
+import { addProject, addProjectSession, watchProjects } from './account-projects.api';
 import { cleanProjectName, type AccountProject } from './account-projects.utils';
 
 const LOAD_ERROR = 'Projects could not be loaded. Check the connection and reload.';
@@ -35,6 +35,14 @@ export class AccountProjectsService {
 		const clean = cleanProjectName(name);
 
 		return uid && clean ? addProject(uid, clean) : '';
+	}
+
+	async addSession(id: string, sessionId: string): Promise<void> {
+		const uid = this._auth.account()?.uid;
+
+		if (uid) {
+			await addProjectSession(uid, id, sessionId);
+		}
 	}
 
 	private async _listen(uid: string | undefined) {

@@ -51,3 +51,13 @@ export async function addProject(uid: string, name: string): Promise<string> {
 
 	return added.id;
 }
+
+/** Notes a session on its project, which also moves the project to the top of the list. */
+export async function addProjectSession(uid: string, id: string, sessionId: string): Promise<void> {
+	const [{ arrayUnion, doc, serverTimestamp, updateDoc }, collection] = await Promise.all([
+		import('firebase/firestore'),
+		_collection(uid),
+	]);
+
+	await updateDoc(doc(collection, id), { sessionIds: arrayUnion(sessionId), updatedAt: serverTimestamp() });
+}

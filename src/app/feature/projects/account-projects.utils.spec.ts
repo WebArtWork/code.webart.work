@@ -9,13 +9,13 @@ describe('account projects', () => {
 	});
 
 	it('reads only documents with a name', () => {
-		expect(toAccountProject('1', { name: 'Shop', sessionIds: [] })).toEqual({ id: '1', name: 'Shop' });
+		expect(toAccountProject('1', { name: 'Shop', sessionIds: [] })).toEqual({ id: '1', name: 'Shop', sessionIds: [] });
 		expect(toAccountProject('2', { name: '' })).toBeNull();
 		expect(toAccountProject('3', null)).toBeNull();
 	});
 
 	it('keeps the sidebar to pinned projects, filled up to 5 with the latest', () => {
-		const list = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id, name: id }));
+		const list = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ id, name: id, sessionIds: [] }));
 		const ids = (pins: string[]) => sidebarProjects(list, new Set(pins.map(projectPin))).map((item) => item.id);
 
 		expect(ids([])).toEqual(['a', 'b', 'c', 'd', 'e']);
