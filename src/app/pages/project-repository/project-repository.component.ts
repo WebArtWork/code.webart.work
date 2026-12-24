@@ -13,7 +13,7 @@ const SEARCH_DELAY_MS = 500;
 @Component({
 	imports: [ButtonDirective, TrPipe],
 	template: `
-		<div class="app-page grid items-start gap-4 lg:grid-cols-[24rem_minmax(0,1fr)]">
+		<div class="app-page grid items-start gap-4 xl:grid-cols-[24rem_minmax(0,1fr)]">
 			<h1 class="sr-only">{{ 'Add repository' | tr }}</h1>
 
 			<section class="app-card flex min-w-0 flex-col gap-4 p-5">
@@ -31,7 +31,7 @@ const SEARCH_DELAY_MS = 500;
 					</ul>
 					<form class="mt-2 flex gap-2" (submit)="addAccount($event, accountInput)">
 						<input #accountInput class="field theme-focus" [attr.aria-label]="'Organization or profile' | tr" [placeholder]="'Organization or profile' | tr" autocomplete="off" />
-						<button wbutton [loading]="adding()">{{ 'Add' | tr }}</button>
+						<button wbutton [loading]="adding()" [isMultipleClicksAllowed]="true">{{ 'Add' | tr }}</button>
 					</form>
 					@if (accountError()) {
 						<p class="mt-2 text-sm text-red-600" role="alert">{{ accountError() | tr }}</p>
@@ -42,7 +42,7 @@ const SEARCH_DELAY_MS = 500;
 					<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Private repository' | tr }}</h2>
 					<form class="mt-2 flex gap-2" (submit)="addLink($event, linkInput)">
 						<input #linkInput class="field theme-focus" [attr.aria-label]="'Repository link' | tr" [placeholder]="'Repository link' | tr" autocomplete="off" />
-						<button wbutton>{{ 'Add' | tr }}</button>
+						<button wbutton [isMultipleClicksAllowed]="true">{{ 'Add' | tr }}</button>
 					</form>
 					@if (linkMessage()) {
 						<p class="mt-2 text-sm" role="status">{{ linkMessage() | tr }}</p>
@@ -137,8 +137,15 @@ export class ProjectRepositoryComponent {
 			return;
 		}
 
-		this.adding.set(true);
 		this.accountError.set('');
+
+		// Already in the list, however it is written: nothing to ask GitHub.
+		if (this.memory.accounts().some((item) => item.toLowerCase() === name.toLowerCase())) {
+			input.value = '';
+			return;
+		}
+
+		this.adding.set(true);
 		try {
 			this.memory.addAccount(await findAccount(name));
 			input.value = '';

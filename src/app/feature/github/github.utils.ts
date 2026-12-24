@@ -7,7 +7,12 @@ const REPOSITORY = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
 
 /** An organization or profile name, also from its address. Empty when it cannot be one. */
 export function parseAccount(text: string): string {
-	const name = text.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, '').replace(/^@/, '').replace(/\/+$/, '');
+	const name = text
+		.trim()
+		.replace(/^(https?:\/\/)?(www\.)?github\.com\/(orgs\/)?/i, '')
+		.replace(/[?#].*$/, '')
+		.replace(/^@/, '')
+		.replace(/\/+$/, '');
 
 	return NAME.test(name) ? name : '';
 }

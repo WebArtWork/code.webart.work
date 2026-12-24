@@ -9,6 +9,12 @@ describe('github', () => {
 		expect(parseAccount('owner/repo')).toBe('');
 	});
 
+	it('reads every way of writing one account', () => {
+		for (const text of ['https://github.com/WebArtWork', 'WebArtWork', 'webartwork', 'github.com/orgs/webartwork?tab=repositories']) {
+			expect(parseAccount(text).toLowerCase()).toBe('webartwork');
+		}
+	});
+
 	it('reads a repository from a link', () => {
 		expect(parseRepository('https://github.com/WebArtWork/waw.git')).toBe('WebArtWork/waw');
 		expect(parseRepository('git@github.com:WebArtWork/code.webart.work.git')).toBe('WebArtWork/code.webart.work');
