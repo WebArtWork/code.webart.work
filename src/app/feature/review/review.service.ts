@@ -22,6 +22,9 @@ export class ReviewService {
 	/** By the pull request's address. */
 	private readonly _reviews = signal<Record<string, Review>>(this._read());
 
+	/** Pull requests whose review is waiting for the device to connect. */
+	private readonly _starting = new Set<string>();
+
 	/** The review sessions, for the session lists to leave out. */
 	readonly sessionIds = computed(() => new Set(Object.values(this._reviews()).flatMap(reviewSessions)));
 
@@ -31,11 +34,16 @@ export class ReviewService {
 
 	/** Reviews the pull request. False when no device is connected. */
 	async start(pull: PullRequest): Promise<boolean> {
-		if (this.review(pull.url)?.status === 'reviewing') {
+		if (this._starting.has(pull.url) || this.review(pull.url)?.status === 'reviewing') {
 			return true;
 		}
 
-		const client = (await this._start.connect()) ? this._agent.client() : null;
+		this._starting.add(pull.url);
+
+		const client = await this._start
+			.connect()
+			.then((connected) => (connected ? this._agent.client() : null))
+			.finally(() => this._starting.delete(pull.url));
 
 		if (!client) {
 			return false;

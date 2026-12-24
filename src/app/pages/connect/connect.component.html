@@ -68,11 +68,11 @@
 		</div>
 	}
 
-	@if (agent.info()) {
-		@if (adding()) {
-			<ai-connect (continue)="openProjects()" />
-		}
-	} @else if (adding()) {
+	@if (agent.info() && (adding() || added())) {
+		<ai-connect (continue)="openProjects()" />
+	}
+
+	@if (adding() || (added() && !agent.info())) {
 		<section class="app-card p-5 sm:p-6" aria-labelledby="connect-title">
 			<h2 id="connect-title" class="text-xl font-semibold text-[var(--c-text-strong)]" translate>
 				Connect to an agent

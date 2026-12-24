@@ -56,13 +56,16 @@ export class ConnectComponent {
 	protected readonly savedError = this._saved.error;
 	/** The connect form starts from the address in use, again when it changes. */
 	private readonly _connectModel = linkedSignal({
-		source: () => this.agent.connection(),
-		computation: (connection) => ({
+		source: () => ({ connection: this.agent.connection(), connected: this.agent.connected() }),
+		// While an agent is connected, the form is for another device, so it starts clean.
+		computation: ({ connection, connected }) => ({
 			name: '',
-			url: connection?.url ?? environment.defaultAgentUrl,
-			token: connection?.token ?? '',
+			url: (!connected && connection?.url) || environment.defaultAgentUrl,
+			token: (!connected && connection?.token) || '',
 		}),
 	});
+	/** A device was added here: the form gives way to the agent's card. */
+	protected readonly added = signal(false);
 	protected readonly connectForm = form(this._connectModel, (path) => {
 		required(path.url, { message: 'Enter the agent address.' });
 		validate(path.url, ({ value }) =>
@@ -122,6 +125,8 @@ export class ConnectComponent {
 				const saved = this.agent.connection()?.url ?? url;
 
 				void this._saved.remember(saved, name.trim() || this._savedName(saved) || info.agent.name);
+				this.added.set(true);
+				this.adding.set(false);
 				this._goNext();
 			} catch (error) {
 				this.connectError.set(agentError(error));
