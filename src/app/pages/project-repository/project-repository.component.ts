@@ -13,10 +13,10 @@ const SEARCH_DELAY_MS = 500;
 @Component({
 	imports: [ButtonDirective, TrPipe],
 	template: `
-		<div class="app-page grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
+		<div class="app-page grid items-start gap-4 lg:grid-cols-[24rem_minmax(0,1fr)]">
 			<h1 class="sr-only">{{ 'Add repository' | tr }}</h1>
 
-			<section class="app-card grid gap-4 p-5">
+			<section class="app-card flex min-w-0 flex-col gap-4 p-5">
 				<div>
 					<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Organizations' | tr }}</h2>
 					<ul class="mt-2" role="list">
@@ -50,7 +50,7 @@ const SEARCH_DELAY_MS = 500;
 				</div>
 			</section>
 
-			<section class="app-card p-5">
+			<section class="app-card min-w-0 p-5">
 				<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Repositories' | tr }}</h2>
 
 				@if (memory.accounts().length) {
@@ -64,7 +64,7 @@ const SEARCH_DELAY_MS = 500;
 						@for (item of found(); track item.fullName) {
 							<li class="flex min-h-11 items-center gap-3 border-b border-[var(--c-border)] py-2">
 								<span class="min-w-0 flex-1">
-									<span class="block truncate font-medium text-[var(--c-text-strong)]">{{ item.fullName }}</span>
+									<span class="block break-words font-medium text-[var(--c-text-strong)]">{{ item.fullName }}</span>
 									<span class="block truncate text-sm text-[var(--c-text-muted)]">{{ item.description }}</span>
 								</span>
 								@if (added().has(item.fullName.toLowerCase())) {
