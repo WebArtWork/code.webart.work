@@ -6,7 +6,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 import { ChoiceService } from '../choice/choice.service';
 import { pullRequestDiff, type PullRequest } from '../github/github.api';
 import { StartService } from '../start/start.service';
-import { reviewPrompt, reviewVerdict, runReview, type Review } from './review.model';
+import { reviewPrompt, reviewSessions, reviewVerdict, runReview, type Review } from './review.model';
 
 /**
  * Code reviews of pull requests. Each is a session on the connected device, kept out of the session
@@ -23,7 +23,7 @@ export class ReviewService {
 	private readonly _reviews = signal<Record<string, Review>>(this._read());
 
 	/** The review sessions, for the session lists to leave out. */
-	readonly sessionIds = computed(() => new Set(Object.values(this._reviews()).map((item) => item.sessionId)));
+	readonly sessionIds = computed(() => new Set(Object.values(this._reviews()).flatMap(reviewSessions)));
 
 	review(url: string): Review | undefined {
 		return this._reviews()[url];
@@ -41,7 +41,8 @@ export class ReviewService {
 			return false;
 		}
 
-		const review: Review = { status: 'reviewing', text: '', sessionId: '', headSha: pull.headSha };
+		const earlier = reviewSessions(this.review(pull.url));
+		const review: Review = { status: 'reviewing', text: '', sessionId: '', headSha: pull.headSha, earlier };
 
 		this._set(pull.url, review);
 		void (async () => {

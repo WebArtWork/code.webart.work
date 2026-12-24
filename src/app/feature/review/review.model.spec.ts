@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIFF_LIMIT, reviewPrompt, reviewStatus, reviewVerdict, runReview } from './review.model';
+import { DIFF_LIMIT, reviewPrompt, reviewSessions, reviewStatus, reviewVerdict, runReview } from './review.model';
 
 const agent = (events: unknown[], approvals: unknown[] = []) => ({
 	async *sendMessage() {
@@ -45,5 +45,15 @@ describe('code review', () => {
 
 		expect(prompt).toContain('only a part was reviewed');
 		expect(prompt.length).toBeLessThan(DIFF_LIMIT + 1000);
+	});
+});
+
+describe('review sessions', () => {
+	it('keeps the sessions of earlier runs', () => {
+		const review = { status: 'reviewing' as const, text: '', sessionId: '', headSha: 'a', earlier: ['one'] };
+
+		expect(reviewSessions(review)).toEqual(['one']);
+		expect(reviewSessions({ ...review, sessionId: 'two' })).toEqual(['one', 'two']);
+		expect(reviewSessions(undefined)).toEqual([]);
 	});
 });

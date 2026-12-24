@@ -7,6 +7,8 @@ export interface Review {
 	status: Exclude<ReviewStatus, 'outdated'>;
 	text: string;
 	sessionId: string;
+	/** The sessions of earlier runs, which stay out of the session lists too. */
+	earlier?: string[];
 	/** The commit that was reviewed; a newer one makes the review outdated. */
 	headSha: string;
 }
@@ -79,4 +81,9 @@ export async function runReview(
 	}
 
 	return text;
+}
+
+/** Every session a review of this pull request has run in. */
+export function reviewSessions(review: Review | undefined): string[] {
+	return review ? [...(review.earlier ?? []), review.sessionId].filter(Boolean) : [];
 }
