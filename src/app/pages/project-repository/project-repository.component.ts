@@ -1,21 +1,205 @@
-import { Component, inject } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { ButtonDirective } from '@wawjs/ngx-ui';
+import { GithubMemoryService } from '../../feature/github/github-memory.service';
+import { findAccount, GithubError, searchRepositories, type Repository } from '../../feature/github/github.api';
+import { parseAccount, parseRepository } from '../../feature/github/github.utils';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
-/** Where a repository is added to a project. Its content is the next step. */
+/** GitHub allows few searches a minute, so typing settles before one is sent. */
+const SEARCH_DELAY_MS = 500;
+
+/** Adds repositories to a project: from the organizations added by name, or by link. */
 @Component({
-	imports: [RouterLink, TrPipe],
+	imports: [ButtonDirective, TrPipe],
 	template: `
-		<div class="app-page max-w-3xl">
-			<div class="flex items-center gap-2">
-				<a class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [routerLink]="['/profile', id]" [attr.aria-label]="'Back' | tr">
-					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
-				</a>
-				<h1 class="text-2xl font-semibold text-[var(--c-text-strong)]">{{ 'Add repository' | tr }}</h1>
-			</div>
+		<div class="app-page grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
+			<h1 class="sr-only">{{ 'Add repository' | tr }}</h1>
+
+			<section class="app-card grid gap-4 p-5">
+				<div>
+					<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Organizations' | tr }}</h2>
+					<ul class="mt-2" role="list">
+						@for (account of memory.accounts(); track account) {
+							<li class="flex min-h-11 items-center gap-2">
+								<span class="min-w-0 flex-1 truncate font-medium text-[var(--c-text-strong)]">{{ account }}</span>
+								<button class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" (click)="memory.removeAccount(account)" [attr.aria-label]="('Remove' | tr) + ' ' + account" type="button">
+									<span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+								</button>
+							</li>
+						}
+					</ul>
+					<form class="mt-2 flex gap-2" (submit)="addAccount($event, accountInput)">
+						<input #accountInput class="field theme-focus" [attr.aria-label]="'Organization or profile' | tr" [placeholder]="'Organization or profile' | tr" autocomplete="off" />
+						<button wbutton [loading]="adding()">{{ 'Add' | tr }}</button>
+					</form>
+					@if (accountError()) {
+						<p class="mt-2 text-sm text-red-600" role="alert">{{ accountError() | tr }}</p>
+					}
+				</div>
+
+				<div class="border-t border-[var(--c-border)] pt-4">
+					<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Private repository' | tr }}</h2>
+					<form class="mt-2 flex gap-2" (submit)="addLink($event, linkInput)">
+						<input #linkInput class="field theme-focus" [attr.aria-label]="'Repository link' | tr" [placeholder]="'Repository link' | tr" autocomplete="off" />
+						<button wbutton>{{ 'Add' | tr }}</button>
+					</form>
+					@if (linkMessage()) {
+						<p class="mt-2 text-sm" role="status">{{ linkMessage() | tr }}</p>
+					}
+				</div>
+			</section>
+
+			<section class="app-card p-5">
+				<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Repositories' | tr }}</h2>
+
+				@if (memory.accounts().length) {
+					<input class="field theme-focus mt-3 w-full" type="search" [value]="text()" (input)="text.set($any($event.target).value)" [attr.aria-label]="'Search repositories' | tr" [placeholder]="'Search repositories' | tr" />
+
+					@if (searchError()) {
+						<p class="mt-3 text-sm text-red-600" role="alert">{{ searchError() | tr }}</p>
+					}
+
+					<ul class="mt-2" role="list">
+						@for (item of found(); track item.fullName) {
+							<li class="flex min-h-11 items-center gap-3 border-b border-[var(--c-border)] py-2">
+								<span class="min-w-0 flex-1">
+									<span class="block truncate font-medium text-[var(--c-text-strong)]">{{ item.fullName }}</span>
+									<span class="block truncate text-sm text-[var(--c-text-muted)]">{{ item.description }}</span>
+								</span>
+								@if (added().has(item.fullName.toLowerCase())) {
+									<span class="text-sm text-[var(--c-text-muted)]">{{ 'Added' | tr }}</span>
+								} @else {
+									<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [attr.aria-label]="('Add' | tr) + ' ' + item.fullName" (wClick)="add(item.fullName)">{{ 'Add' | tr }}</button>
+								}
+							</li>
+						} @empty {
+							@if (!searching() && !searchError()) {
+								<li class="py-3 text-sm">{{ 'No repositories found.' | tr }}</li>
+							}
+						}
+					</ul>
+
+					@if (searching()) {
+						<p class="mt-3 text-sm">{{ 'Loading…' | tr }}</p>
+					}
+				} @else {
+					<p class="mt-3 text-sm text-[var(--c-text)]">{{ 'Add an organization or profile to see its repositories.' | tr }}</p>
+				}
+			</section>
 		</div>
+	`,
+	styles: `
+		.field {
+			min-width: 0;
+			flex: 1;
+			min-height: 2.75rem;
+			padding: 0 0.75rem;
+			border: 1px solid var(--c-border);
+			border-radius: var(--radius);
+			background: var(--c-bg-primary);
+			color: var(--c-text);
+		}
 	`,
 })
 export class ProjectRepositoryComponent {
-	protected readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+	private readonly _id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+	private _timer?: ReturnType<typeof setTimeout>;
+	/** Only the answer to the latest search is shown. */
+	private _search = 0;
+
+	protected readonly memory = inject(GithubMemoryService);
+	protected readonly text = signal('');
+	protected readonly found = signal<Repository[]>([]);
+	protected readonly searching = signal(false);
+	protected readonly searchError = signal('');
+	protected readonly adding = signal(false);
+	protected readonly accountError = signal('');
+	protected readonly linkMessage = signal('');
+	protected readonly added = computed(() => new Set(this.memory.repositories(this._id).map((item) => item.toLowerCase())));
+	private readonly _accounts = computed(() => this.memory.accounts().join(' '));
+
+	constructor() {
+		effect(() => {
+			const accounts = this._accounts();
+			const text = this.text();
+
+			untracked(() => this._plan(accounts ? accounts.split(' ') : [], text));
+		});
+		inject(DestroyRef).onDestroy(() => clearTimeout(this._timer));
+	}
+
+	protected async addAccount(event: Event, input: HTMLInputElement): Promise<void> {
+		event.preventDefault();
+
+		const name = parseAccount(input.value);
+
+		if (!name) {
+			this.accountError.set('Enter a GitHub name.');
+			return;
+		}
+
+		this.adding.set(true);
+		this.accountError.set('');
+		try {
+			this.memory.addAccount(await findAccount(name));
+			input.value = '';
+		} catch (error) {
+			this.accountError.set(error instanceof GithubError ? error.message : 'GitHub did not answer. Try again.');
+		} finally {
+			this.adding.set(false);
+		}
+	}
+
+	protected addLink(event: Event, input: HTMLInputElement): void {
+		event.preventDefault();
+
+		const repository = parseRepository(input.value);
+
+		if (!repository) {
+			this.linkMessage.set('Paste a GitHub repository link.');
+			return;
+		}
+
+		this.add(repository);
+		this.linkMessage.set('Added');
+		input.value = '';
+	}
+
+	protected add(repository: string): void {
+		this.memory.addRepository(this._id, repository);
+	}
+
+	private _plan(accounts: string[], text: string): void {
+		clearTimeout(this._timer);
+
+		const search = ++this._search;
+
+		this.searchError.set('');
+		this.searching.set(accounts.length > 0);
+
+		if (!accounts.length) {
+			this.found.set([]);
+			return;
+		}
+
+		this._timer = setTimeout(async () => {
+			try {
+				const found = await searchRepositories(accounts, text);
+
+				if (search === this._search) {
+					this.found.set(found);
+				}
+			} catch (error) {
+				if (search === this._search) {
+					this.found.set([]);
+					this.searchError.set(error instanceof GithubError ? error.message : 'GitHub did not answer. Try again.');
+				}
+			} finally {
+				if (search === this._search) {
+					this.searching.set(false);
+				}
+			}
+		}, SEARCH_DELAY_MS);
+	}
 }

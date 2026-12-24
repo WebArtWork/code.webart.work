@@ -2,6 +2,8 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
+import { GithubMemoryService } from '../../feature/github/github-memory.service';
+import { openPullRequests, type PullRequest } from '../../feature/github/github.api';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { projectPin } from '../../feature/projects/account-projects.utils';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
@@ -63,8 +65,23 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 				<!-- Pull requests come from the repositories, so without one there is nothing to show. -->
 				@if (repositories().length) {
 					<section class="app-card mt-4 p-5">
-						<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Pull requests' | tr }}</h2>
-						<p class="mt-3 text-sm text-[var(--c-text)]">{{ 'No pull requests yet.' | tr }}</p>
+						<div class="flex items-center gap-2">
+							<h2 class="min-w-0 flex-1 text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Pull requests' | tr }}</h2>
+							<button class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [disabled]="checking()" (click)="checkPulls()" [attr.aria-label]="'Refresh' | tr" type="button">
+								<span class="material-symbols-outlined text-[20px]" [class.animate-spin]="checking()" aria-hidden="true">refresh</span>
+							</button>
+						</div>
+						@for (pull of pulls() ?? []; track pull.url) {
+							<a class="theme-interactive theme-focus flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm" [href]="pull.url" target="_blank" rel="noopener">
+								<span class="min-w-0 flex-1 truncate">{{ pull.title }}</span>
+								<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ pull.repository }} #{{ pull.number }}</span>
+							</a>
+						} @empty {
+							<p class="text-sm text-[var(--c-text)]">{{ (pulls() ? 'No open pull requests.' : 'Press refresh to look for open pull requests.') | tr }}</p>
+						}
+						@if (unchecked().length) {
+							<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Could not check' | tr }}: {{ unchecked().join(', ') }}</p>
+						}
 					</section>
 				}
 
@@ -75,7 +92,16 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
 						</a>
 					</div>
-					<p class="text-sm text-[var(--c-text)]">{{ 'No repositories yet.' | tr }}</p>
+					@for (repository of repositories(); track repository) {
+						<div class="flex min-h-11 items-center gap-2">
+							<a class="theme-focus min-w-0 flex-1 truncate rounded-md px-2 text-sm" [href]="'https://github.com/' + repository" target="_blank" rel="noopener">{{ repository }}</a>
+							<button class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" (click)="removeRepository(repository)" [attr.aria-label]="('Remove' | tr) + ' ' + repository" type="button">
+								<span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+							</button>
+						</div>
+					} @empty {
+						<p class="text-sm text-[var(--c-text)]">{{ 'No repositories yet.' | tr }}</p>
+					}
 				</section>
 			} @else if (!account.error()) {
 				<p class="text-sm">{{ 'Loading…' | tr }}</p>
@@ -86,6 +112,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 export class ProjectComponent {
 	private readonly _router = inject(Router);
 	private readonly _shell = inject(ShellService);
+	private readonly _memory = inject(GithubMemoryService);
 
 	protected readonly account = inject(AccountProjectsService);
 	protected readonly prefs = inject(SessionPrefsService);
@@ -99,8 +126,11 @@ export class ProjectComponent {
 
 		return this._shell.sessions().filter((item) => ids.has(item.id));
 	});
-	/** Nothing adds a repository yet: that page is the next step. */
-	protected readonly repositories = signal<readonly string[]>([]);
+	protected readonly repositories = computed(() => this._memory.repositories(this.id));
+	/** null until refresh is pressed. */
+	protected readonly pulls = signal<PullRequest[] | null>(null);
+	protected readonly unchecked = signal<string[]>([]);
+	protected readonly checking = signal(false);
 	protected readonly saving = signal(false);
 	protected readonly error = signal('');
 	private readonly _model = signal({ name: '' });
@@ -116,6 +146,24 @@ export class ProjectComponent {
 				untracked(() => void this._router.navigate(['/projects'], { replaceUrl: true }));
 			}
 		});
+	}
+
+	protected async checkPulls(): Promise<void> {
+		this.checking.set(true);
+		try {
+			const { pulls, failed } = await openPullRequests(this.repositories());
+
+			this.pulls.set(pulls);
+			this.unchecked.set(failed);
+		} finally {
+			this.checking.set(false);
+		}
+	}
+
+	protected removeRepository(repository: string): void {
+		this._memory.removeRepository(this.id, repository);
+		this.pulls.set(null);
+		this.unchecked.set([]);
 	}
 
 	protected async create(event: Event): Promise<void> {
