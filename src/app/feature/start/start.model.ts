@@ -2,12 +2,15 @@ import type { SessionSummary } from '@wawjs/ai-client';
 
 /**
  * What the desktop app opens at start: the newest session when it is still empty, otherwise a new
- * one. Old conversations stay in the sidebar; starting never piles up empty sessions.
+ * one. Old conversations stay in the sidebar; starting never piles up empty sessions. A session that
+ * was named, belongs to a project or runs on another model than `model` is not taken for a new one.
  */
-export function chatToOpen(sessions: readonly SessionSummary[]): { open: string } | { create: true } {
+export function chatToOpen(sessions: readonly SessionSummary[], model = ''): { open: string } | { create: true } {
 	const newest = [...sessions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
 
-	return newest && newest.messageCount === 0 ? { open: newest.id } : { create: true };
+	const empty = newest?.messageCount === 0 && !newest.title && !newest.projectId && (!model || newest.model === model);
+
+	return newest && empty ? { open: newest.id } : { create: true };
 }
 
 /**

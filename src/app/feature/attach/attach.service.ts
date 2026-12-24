@@ -1,6 +1,8 @@
 import { computed, inject, Service, signal } from '@angular/core';
-import type { AgentClient } from '@wawjs/ai-client';
+import { AgentApiError, type AgentClient } from '@wawjs/ai-client';
 import { AiAgentStore } from '@wawjs/ai-ngx';
+import { TranslateService } from '@wawjs/ngx-translate';
+import { agentError } from '../../shared/agent-error/agent-error';
 import { isDesktopApp } from '../auth/desktop-google-auth';
 import { addAttachments, type Attachment, isLocalAgent, marked, type Sent, sentOf, withoutPaths, withPaths } from './attach.model';
 
@@ -14,6 +16,7 @@ const NEEDED_TOOL = 'image.look';
 @Service()
 export class AttachService {
 	private readonly _agent = inject(AiAgentStore);
+	private readonly _translate = inject(TranslateService);
 
 	readonly items = signal<Attachment[]>([]);
 	/** Of messages that left the field but not the app yet: the chat keeps one waiting while the agent works. */
@@ -74,7 +77,7 @@ export class AttachService {
 
 			this._sent.push({ text: text.trim(), items });
 
-			return client.sendMessage(id, withPaths(text, items), signal);
+			return this._explained(client.sendMessage(id, withPaths(text, items), signal));
 		};
 		const get = async (id: string, signal?: AbortSignal) => {
 			const session = await client.getSession(id, signal);
@@ -85,6 +88,15 @@ export class AttachService {
 		};
 
 		return Object.create(client, { sendMessage: { value: send }, getSession: { value: get } }) as AgentClient;
+	}
+
+	/** The chat shows an error as it comes, so one about the agent itself is put into the person's language here. */
+	private async *_explained<T>(events: AsyncIterable<T>): AsyncGenerator<T> {
+		try {
+			yield* events;
+		} catch (error) {
+			throw error instanceof AgentApiError ? new AgentApiError(error.status, error.code, this._translate.translate(agentError(error))()) : error;
+		}
 	}
 
 	/** Undefined when the picture was moved or deleted since. */

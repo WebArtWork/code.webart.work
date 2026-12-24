@@ -32,7 +32,7 @@
 							</button>
 							@if (itemError(); as problem) {
 								@if (problem.id === item.name) {
-									<p class="w-full text-sm" role="alert">{{ problem.message }}</p>
+									<p class="w-full text-sm" role="alert" [translate]="problem.message">{{ problem.message }}</p>
 								}
 							}
 						</li>

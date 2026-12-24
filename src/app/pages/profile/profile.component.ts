@@ -8,6 +8,7 @@ import { ChoiceService } from '../../feature/choice/choice.service';
 import { formatSize } from '../../feature/choice/choice.utils';
 import { HostService } from '../../feature/host/host.service';
 import { SettingsService } from '../../feature/settings/settings.service';
+import { agentError } from '../../shared/agent-error/agent-error';
 
 @Component({
 	imports: [RouterLink, AvatarComponent, ButtonDirective, TranslateDirective],
@@ -55,7 +56,7 @@ export class ProfileComponent {
 		try {
 			await this.choice.useAgent(option);
 		} catch (error) {
-			this.switchError.set(error instanceof Error ? error.message : String(error));
+			this.switchError.set(agentError(error));
 		} finally {
 			this.switching.set(false);
 		}

@@ -680,7 +680,13 @@
 									<p class="mono text-sm text-[var(--c-text-strong)]">
 										{{ model.name }} · {{ size(model.sizeBytes) }}
 									</p>
-									<p class="text-xs text-[var(--c-text)]">{{ model.reason }}</p>
+									<p class="text-xs text-[var(--c-text)]">{{
+										t(
+											model.runsOn === 'cpu'
+												? 'Runs on the processor of this computer, slower'
+												: 'Runs on the graphics card, fast'
+										)
+									}}</p>
 								</div>
 								@if (model.downloaded) {
 									<span class="app-badge app-badge--success" translate

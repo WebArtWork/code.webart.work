@@ -2,7 +2,6 @@ import { isPlatformBrowser } from '@angular/common';
 import { Component, DestroyRef, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AiAgentStore } from '@wawjs/ai-ngx';
-import { describeError } from '@wawjs/ai-client';
 import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
 import { AvatarComponent, ThemeService } from '@wawjs/ngx-ui';
 import { AuthService } from '../../feature/auth/auth.service';
@@ -12,7 +11,9 @@ import { HostService } from '../../feature/host/host.service';
 import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
+import { chatToOpen } from '../../feature/start/start.model';
 import { TrPipe } from '../../shared/translate/tr.pipe';
+import { agentError } from '../../shared/agent-error/agent-error';
 
 /** How often the session list is read again while the app is open. */
 const REFRESH_MS = 20_000;
@@ -67,7 +68,7 @@ const REFRESH_MS = 20_000;
 					{{ 'New session' | tr }}
 				</button>
 				@if (error()) {
-					<p class="mt-2 text-xs text-red-600" role="alert">{{ error() }}</p>
+					<p class="mt-2 text-xs text-red-600" role="alert">{{ error() | tr }}</p>
 				}
 			</div>
 
@@ -198,6 +199,13 @@ const REFRESH_MS = 20_000;
 							<p class="px-2 py-3 text-sm text-[var(--c-text-muted)]">{{ 'Connect an agent to see its sessions.' | tr }}</p>
 						}
 					}
+					@if (archivedCount()) {
+						<button class="side-link theme-interactive theme-focus mt-2 w-full" [attr.aria-pressed]="showArchived()" (click)="showArchived.set(!showArchived())" type="button">
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ showArchived() ? 'unarchive' : 'archive' }}</span>
+							<span class="min-w-0 flex-1 truncate text-left">{{ (showArchived() ? 'Hide archived' : 'Show archived') | tr }}</span>
+							<span class="text-xs text-[var(--c-text-muted)]">{{ archivedCount() }}</span>
+						</button>
+					}
 				</div>
 			</div>
 
@@ -327,12 +335,14 @@ export class SidebarComponent {
 
 		try {
 			const model = this._choice.model();
-			const created = await client.createSession(model ? { model } : {});
+			// An empty session that is there already is opened, so pressing the button twice leaves no empty ones behind.
+			const choice = chatToOpen((await client.listSessions()).sessions, model || this.agent()?.model);
+			const id = 'open' in choice ? choice.open : (await client.createSession(model ? { model } : {})).id;
 
-			await this._router.navigate(['/session', created.id]);
+			await this._router.navigate(['/session', id]);
 			void this.shell.refresh();
 		} catch (error) {
-			this.error.set(describeError(error));
+			this.error.set(agentError(error));
 		} finally {
 			this.creating.set(false);
 		}
@@ -379,7 +389,7 @@ export class SidebarComponent {
 			await client.updateSession(id, { title });
 			await this.shell.refresh();
 		} catch (error) {
-			this.error.set(describeError(error));
+			this.error.set(agentError(error));
 		} finally {
 			this.renaming.set('');
 		}
@@ -406,7 +416,7 @@ export class SidebarComponent {
 
 			await this.shell.refresh();
 		} catch (error) {
-			this.error.set(describeError(error));
+			this.error.set(agentError(error));
 		} finally {
 			this.closeMenu();
 			this.deleting.set(false);

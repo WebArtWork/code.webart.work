@@ -1,4 +1,6 @@
-import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localeUk from '@angular/common/locales/uk';
+import { ApplicationConfig, inject, LOCALE_ID, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
@@ -18,8 +20,20 @@ import { SettingsService } from './feature/settings/settings.service';
 /** How long the desktop startup screen may wait for the chat (the agent has to start first). */
 const DESKTOP_STARTUP_MS = 90_000;
 
+registerLocaleData(localeUk);
+
+/** Dates of the framework's components follow the language saved on this device; a switch shows after a reload. */
+function dateLocale(): string {
+	try {
+		return (localStorage.getItem('waStoretranslate.language') ?? environment.defaultLanguage) === 'ua' ? 'uk' : 'en-US';
+	} catch {
+		return 'uk';
+	}
+}
+
 export const appConfig: ApplicationConfig = {
 	providers: [
+		{ provide: LOCALE_ID, useFactory: dateLocale },
 		provideBrowserGlobalErrorListeners(),
 		provideHttpClient(withFetch()),
 		provideNgxCore({

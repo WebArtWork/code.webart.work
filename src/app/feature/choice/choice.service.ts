@@ -1,10 +1,11 @@
 import { isPlatformBrowser } from '@angular/common';
 import { computed, effect, inject, PLATFORM_ID, Service, signal } from '@angular/core';
-import { describeError, type ModelList } from '@wawjs/ai-client';
+import type { ModelList } from '@wawjs/ai-client';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { environment } from '../../../environments/environment';
 import { HostService } from '../host/host.service';
 import { pickModel, readChoices, type ModelChoices } from './choice.utils';
+import { agentError } from '../../shared/agent-error/agent-error';
 
 /** An agent the settings can switch to without asking for a token. */
 export interface AgentOption {
@@ -83,7 +84,7 @@ export class ChoiceService {
 							);
 						}
 					},
-					(error: unknown) => this.modelsError.set(describeError(error)),
+					(error: unknown) => this.modelsError.set(agentError(error)),
 				);
 			}
 		});

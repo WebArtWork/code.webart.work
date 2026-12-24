@@ -19,6 +19,15 @@ describe('chatToOpen', () => {
 		expect(chatToOpen([session('a', '2026-01-01T00:00:00Z', 4), session('b', '2026-01-02T00:00:00Z', 0)])).toEqual({ open: 'b' });
 	});
 
+	it('leaves an empty session alone that has a name, a project or another model', () => {
+		const empty = session('a', '2026-01-01T00:00:00Z', 0);
+
+		expect(chatToOpen([{ ...empty, title: 'Shop' }])).toEqual({ create: true });
+		expect(chatToOpen([{ ...empty, projectId: 'p' }])).toEqual({ create: true });
+		expect(chatToOpen([empty], 'other')).toEqual({ create: true });
+		expect(chatToOpen([empty], 'm')).toEqual({ open: 'a' });
+	});
+
 	it('creates a new session when the newest one has messages', () => {
 		expect(chatToOpen([session('a', '2026-01-01T00:00:00Z', 0), session('b', '2026-01-02T00:00:00Z', 3)])).toEqual({ create: true });
 	});

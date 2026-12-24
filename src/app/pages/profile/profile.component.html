@@ -128,7 +128,7 @@
 			<p class="mono mt-1 text-sm text-[var(--c-text)]">{{ agent.connection()?.url }}</p>
 		} @else if (agent.connection(); as saved) {
 			<p class="mt-4 text-sm text-[var(--c-text)]">
-				<span translate>Not connected. Saved address:</span>
+				<span translate>Not connected. Saved address:</span>&ngsp;
 				<span class="mono">{{ saved.url }}</span>
 			</p>
 		} @else {
@@ -168,7 +168,7 @@
 		@if (switchError(); as message) {
 			<div class="app-alert mt-3" role="alert">
 				<span class="material-symbols-outlined text-[20px]" aria-hidden="true">error</span>
-				<p>{{ message }}</p>
+				<p [translate]="message">{{ message }}</p>
 			</div>
 		}
 
@@ -200,7 +200,7 @@
 					}
 				</select>
 				@if (choice.modelsError(); as message) {
-					<p class="app-hint">{{ message }}</p>
+					<p class="app-hint" [translate]="message">{{ message }}</p>
 				} @else {
 					<p class="app-hint" translate>
 						The agent lists the models its provider has. Sessions keep the model they

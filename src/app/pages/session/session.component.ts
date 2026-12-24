@@ -1,5 +1,6 @@
 import { Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
-import type { Session } from '@wawjs/ai-client';
+import { RouterLink } from '@angular/router';
+import { AgentApiError, type Session } from '@wawjs/ai-client';
 import { AiAgentStore, AiChatComponent } from '@wawjs/ai-ngx';
 import { LanguageService } from '@wawjs/ngx-translate';
 import { AttachComponent } from '../../feature/attach/attach.component';
@@ -14,7 +15,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
  * it: the agent and its model, the session, what the agent did, and what it may do.
  */
 @Component({
-	imports: [AiChatComponent, AttachComponent, TrPipe],
+	imports: [AiChatComponent, AttachComponent, RouterLink, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<section class="flex min-w-0 flex-1 flex-col">
@@ -36,7 +37,12 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 					<span class="material-symbols-outlined text-[22px]" aria-hidden="true">right_panel_{{ shell.panel() ? 'close' : 'open' }}</span>
 				</button>
 			</header>
-			@if (chatClient(); as agentClient) {
+			@if (missing()) {
+				<div class="m-auto flex max-w-md flex-col items-center gap-4 p-6 text-center" role="alert">
+					<p class="text-[var(--c-text-strong)]">{{ 'This session is no longer on the agent. It may have been deleted.' | tr }}</p>
+					<a class="theme-interactive theme-focus inline-flex min-h-11 items-center rounded-xl bg-[var(--c-accent)] px-4 text-sm font-medium text-white" routerLink="/projects">{{ 'All sessions' | tr }}</a>
+				</div>
+			} @else if (chatClient(); as agentClient) {
 				<ai-chat
 					class="mx-auto min-h-0 w-full max-w-3xl flex-1"
 					[client]="agentClient"
@@ -218,7 +224,10 @@ export class SessionComponent {
 	protected readonly info = this._agent.info;
 	protected readonly agentName = computed(() => this._agent.info()?.agent.name || 'Agent');
 	protected readonly session = signal<Session | null>(null);
-	protected readonly title = computed(() => this.session()?.title ?? null);
+	/** The agent has no such session: it was deleted, maybe on another device, or the link is old. */
+	protected readonly missing = signal(false);
+	/** The sidebar's list knows a new name first: a session is renamed there. */
+	protected readonly title = computed(() => this.shell.sessions().find((item) => item.id === this.id())?.title ?? this.session()?.title ?? null);
 	protected readonly activity = computed(() => activityOf(this.session()));
 	protected readonly projectName = computed(() => {
 		const projectId = this.session()?.projectId;
@@ -259,8 +268,30 @@ export class SessionComponent {
 		// A new session in the sidebar: forget the last one at once, then load this one.
 		effect(() => {
 			this.id();
-			untracked(() => this.session.set(null));
+			untracked(() => {
+				this.session.set(null);
+				this.missing.set(false);
+			});
 		});
+
+		// Only a session that the list does not have is asked for: a new one gets into the list a moment later.
+		effect(() => {
+			const id = this.id();
+
+			if (this.shell.loaded() && !this.shell.sessions().some((item) => item.id === id)) {
+				untracked(() => void this._checkMissing(id));
+			}
+		});
+	}
+
+	private async _checkMissing(id: string): Promise<void> {
+		try {
+			await this.client()?.getSession(id);
+		} catch (error) {
+			if (error instanceof AgentApiError && error.status === 404 && this.id() === id) {
+				this.missing.set(true);
+			}
+		}
 	}
 
 	protected onLoaded(session: Session): void {

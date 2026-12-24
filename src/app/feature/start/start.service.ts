@@ -83,13 +83,13 @@ export class StartService {
 		}
 
 		try {
-			const choice = chatToOpen((await client.listSessions()).sessions);
+			const model = this._choice.model();
+			const choice = chatToOpen((await client.listSessions()).sessions, model || this._agent.info()?.model);
 
 			if ('open' in choice) {
 				return `/session/${choice.open}`;
 			}
 
-			const model = this._choice.model();
 			const created = await client.createSession(model ? { model } : {});
 
 			return `/session/${created.id}`;

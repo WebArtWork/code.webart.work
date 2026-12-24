@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type AgentInfo, describeError } from '@wawjs/ai-client';
+import type { AgentInfo } from '@wawjs/ai-client';
 import { AiAgentStore, AiConnectComponent } from '@wawjs/ai-ngx';
 import { TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
@@ -9,6 +9,7 @@ import type { SavedAgent } from '../../feature/saved-agents/saved-agents.interfa
 import { SavedAgentsService } from '../../feature/saved-agents/saved-agents.service';
 import { HostService } from '../../feature/host/host.service';
 import type { HostAgent } from '@wawjs/ai-host';
+import { agentError } from '../../shared/agent-error/agent-error';
 
 /**
  * Connect to an agent with <ai-connect>, or pick an address saved to the account. Addresses are saved
@@ -72,7 +73,7 @@ export class ConnectComponent {
 				void this._router.navigate(['/projects']);
 			}
 		} catch (error) {
-			this.itemError.set({ id: item.name, message: describeError(error) });
+			this.itemError.set({ id: item.name, message: agentError(error) });
 		} finally {
 			this.busyId.set(null);
 		}
@@ -140,7 +141,7 @@ export class ConnectComponent {
 			void this._saved.remember(item.url, info.agent.name);
 			this._goNext();
 		} catch (error) {
-			this.itemError.set({ id: item.id, message: describeError(error) });
+			this.itemError.set({ id: item.id, message: agentError(error) });
 		} finally {
 			this.busyId.set(null);
 		}
