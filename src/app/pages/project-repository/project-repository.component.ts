@@ -69,7 +69,21 @@ const SEARCH_DELAY_MS = 500;
 								</span>
 								@if (added().has(item.fullName.toLowerCase())) {
 									<span class="text-sm text-[var(--c-text-muted)]">{{ 'Added' | tr }}</span>
-							</section>
+								} @else {
+									<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [attr.aria-label]="('Add' | tr) + ' ' + item.fullName" (wClick)="add(item.fullName)">{{ 'Add' | tr }}</button>
+								}
+							</li>
+						} @empty {
+							@if (!searching() && !searchError()) {
+								<li class="py-3 text-sm">{{ 'No repositories found.' | tr }}</li>
+							}
+						}
+					</ul>
+
+					@if (searching()) {
+						<p class="mt-3 text-sm">{{ 'Loading…' | tr }}</p>
+					}
+				</section>
 			}
 		</div>
 	`,
