@@ -7,8 +7,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 	imports: [RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
 	template: `
 		<div class="app-page head">
-			<h1 class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]">{{ 'Settings' | tr }}</h1>
-			<nav class="mt-6 flex gap-1 border-b border-[var(--c-border)]" [attr.aria-label]="'Settings' | tr">
+			<nav class="flex gap-1 border-b border-[var(--c-border)]" [attr.aria-label]="'Settings' | tr">
 				<a class="tab theme-interactive theme-focus" routerLink="agent" routerLinkActive="tab--active" ariaCurrentWhenActive="page" queryParamsHandling="preserve">{{ 'Agent' | tr }}</a>
 				<a class="tab theme-interactive theme-focus" routerLink="remote" routerLinkActive="tab--active" ariaCurrentWhenActive="page">{{ 'Remote launch' | tr }}</a>
 			</nav>
@@ -17,7 +16,8 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 	`,
 	styles: `
 		.head {
-			max-width: 48rem;
+			max-width: none;
+			padding-top: 1rem;
 			padding-bottom: 0;
 		}
 
@@ -36,9 +36,9 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 			color: var(--c-text-strong);
 		}
 
-		/* The tabs' pages bring their own page box: line it up with the tab bar. */
+		/* The tabs' pages bring their own page box: full width, like the tab bar. */
 		:host ::ng-deep router-outlet + * > .app-page {
-			max-width: 48rem;
+			max-width: none;
 			padding-top: 1.5rem;
 		}
 
