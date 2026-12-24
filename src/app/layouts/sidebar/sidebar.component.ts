@@ -19,7 +19,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 const REFRESH_MS = 20_000;
 /**
  * The left column of the app: the logo (opens Projects), the account's projects, the agent's sessions by project,
- * and below them the settings and the account. A drawer on a narrow screen.
+ * and below them the account with the settings icon. A drawer on a narrow screen.
  */
 @Component({
 	selector: 'app-sidebar',
@@ -202,11 +202,6 @@ const REFRESH_MS = 20_000;
 			</div>
 
 			<div class="flex flex-col gap-2 border-t border-[var(--c-border)] p-3">
-				<a class="side-link theme-interactive theme-focus" routerLink="/settings" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
-					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
-					{{ 'Settings' | tr }}
-				</a>
-
 				<div class="flex items-center gap-1">
 					@if (account(); as user) {
 						<a class="side-link theme-interactive theme-focus min-w-0 flex-1" routerLink="/profile" routerLinkActive="side-link--active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" [attr.aria-label]="('Profile and settings of' | tr) + ' ' + (user.name || user.email)">
@@ -219,6 +214,9 @@ const REFRESH_MS = 20_000;
 							{{ 'Profile' | tr }}
 						</a>
 					}
+					<a class="side-icon theme-interactive theme-focus" routerLink="/settings" routerLinkActive="side-link--active" ariaCurrentWhenActive="page" [attr.aria-label]="'Settings' | tr">
+						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+					</a>
 				</div>
 			</div>
 		</aside>
