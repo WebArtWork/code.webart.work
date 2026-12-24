@@ -2,13 +2,13 @@ import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
-/** Settings as tabs: the agent connection and remote launch, each shown under the tab bar. */
+/** Settings as tabs: devices (agent connections) and remote launch, each shown under the tab bar. */
 @Component({
 	imports: [RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
 	template: `
 		<div class="app-page head">
 			<nav class="flex gap-1 border-b border-[var(--c-border)]" [attr.aria-label]="'Settings' | tr">
-				<a class="tab theme-interactive theme-focus" routerLink="agent" routerLinkActive="tab--active" ariaCurrentWhenActive="page" queryParamsHandling="preserve">{{ 'Agent' | tr }}</a>
+				<a class="tab theme-interactive theme-focus" routerLink="devices" routerLinkActive="tab--active" ariaCurrentWhenActive="page" queryParamsHandling="preserve">{{ 'Devices' | tr }}</a>
 				<a class="tab theme-interactive theme-focus" routerLink="remote" routerLinkActive="tab--active" ariaCurrentWhenActive="page">{{ 'Remote launch' | tr }}</a>
 			</nav>
 		</div>

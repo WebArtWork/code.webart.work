@@ -60,7 +60,15 @@
 		</section>
 	}
 
-	@for (key of connectKey(); track key) {
+	@if (!adding()) {
+		<div>
+			<button wbutton icon="add" [isMultipleClicksAllowed]="true" (wClick)="adding.set(true)">
+				<span translate>Add a device</span>
+			</button>
+		</div>
+	}
+
+	@for (key of adding() ? connectKey() : []; track key) {
 		<ai-connect (connected)="onConnected($event)" (continue)="openProjects()">
 			<span translate>Start wawCode in the folder to work on with</span>
 			<code class="mono">waw-code --serve</code>.

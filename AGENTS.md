@@ -79,12 +79,12 @@ Web app, or wawCode from a terminal:
 |---|---|---|---|
 | `/` | Landing: what the app does, how it works, Get started. | prerendered, indexed | none |
 | `/auth` | Sign in with Google (Firebase Auth popup; in the desktop app, the system browser). Goes back to `?next=` after sign-in. | prerendered, `noindex` | signed out |
-| `/settings/agent` (`/connect`) | A tab of Settings. In the desktop app, the agents running on this computer first (Use, no token to paste); `<ai-connect>` (address and token, then the agent card) plus the account's saved agent addresses: connect with this device's token or paste one, remove. | browser | signed in |
+| `/settings/devices` (`/connect`) | A tab of Settings; the address and token form opens with **Add a device** (or with `?next=`). In the desktop app, the agents running on this computer first (Use, no token to paste); `<ai-connect>` (address and token, then the agent card) plus the account's saved agent addresses: connect with this device's token or paste one, remove. | browser | signed in |
 | `/desktop-auth` | Opened in the system browser by the desktop app: Google sign-in, then the tokens go back to the app's server on `127.0.0.1`. | browser, `noindex` | none |
 | `/projects` | `<ai-projects>`: the agent's projects and sessions (create, rename, delete, new session, move); new sessions run on the model chosen in settings. | browser | signed in (without an agent it says none is connected) |
 | `/session/:id` | `<ai-chat>`: streamed replies, tool calls, approvals, Stop. | browser | signed in, connected |
 | `/computer` | The agent host (`HostService.available()`): agents (install from the catalog or npm, start, stop, update, remove, provider, Ollama address, API keys, autostart, log). Desktop app: this computer, plus Ollama (install, start, downloaded and recommended models, downloads with progress). Server host: This server, signed in with the host key, plus the Domain section (connect, change or remove the domain; the server checks it and gets the certificate). The top bar links it when the host is available. | browser | signed in, or on a server host |
-| `/settings` | Linked from the sidebar above the account: tabs for the agent (`/settings/agent`) and remote launch (`/settings/remote`, also `/remote`). | browser | signed in |
+| `/settings` | Linked from the sidebar above the account: tabs for devices (`/settings/devices`) and remote launch (`/settings/remote`, also `/remote`). | browser | signed in |
 | `/profile` | Google account and sign out; theme and language (synced to the account); the agent to work with (agents this desktop app runs, or the current connection) and the model for new sessions (from the agent's `GET /v1/models`); "forget token". | browser | signed in |
 | `/404`, `**` | Not found. | prerendered, `noindex` | none |
 

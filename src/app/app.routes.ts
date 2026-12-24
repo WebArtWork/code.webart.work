@@ -46,7 +46,7 @@ export const routes: Routes = [
 			),
 	},
 	// The old addresses of the settings tabs; the query (?next=) is kept.
-	{ path: 'connect', pathMatch: 'full', redirectTo: 'settings/agent' },
+	{ path: 'connect', pathMatch: 'full', redirectTo: 'settings/devices' },
 	{ path: 'remote', pathMatch: 'full', redirectTo: 'settings/remote' },
 	{
 		path: 'projects',
@@ -83,10 +83,10 @@ export const routes: Routes = [
 		loadComponent: () =>
 			import('./pages/settings/settings.component').then((m) => m.SettingsComponent),
 		children: [
-			{ path: '', pathMatch: 'full', redirectTo: 'agent' },
+			{ path: '', pathMatch: 'full', redirectTo: 'devices' },
 			{
-				path: 'agent',
-				data: { meta: { title: 'Підключення до агента', robots: PRIVATE } },
+				path: 'devices',
+				data: { meta: { title: 'Пристрої', robots: PRIVATE } },
 				loadComponent: () =>
 					import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
 			},

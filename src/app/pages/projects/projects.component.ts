@@ -31,7 +31,7 @@ const REFRESH_DELAY_MS = 800;
 			} @else {
 				<h1 class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]">{{ 'Projects' | tr }}</h1>
 				<p class="mt-4 text-[var(--c-text)]">{{ 'No agent is connected.' | tr }}</p>
-				<a class="theme-focus mt-2 inline-flex min-h-11 items-center underline" routerLink="/settings/agent">{{ 'Connect an agent' | tr }}</a>
+				<a class="theme-focus mt-2 inline-flex min-h-11 items-center underline" routerLink="/settings/devices">{{ 'Connect an agent' | tr }}</a>
 			}
 		</div>
 	`,

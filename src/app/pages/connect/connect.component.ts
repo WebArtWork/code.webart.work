@@ -33,6 +33,8 @@ export class ConnectComponent {
 	private readonly _saved = inject(SavedAgentsService);
 
 	protected readonly agent = inject(AiAgentStore);
+	/** The address and token form is open: asked for, or a page that needs an agent sent the user here. */
+	protected readonly adding = signal(this._route.snapshot.queryParamMap.has('next'));
 	/** This app's origin: `waw-code --serve` allows http://localhost:4200, other origins need --cors. */
 	protected readonly origin = typeof location === 'undefined' ? '' : location.origin;
 	protected readonly host = inject(HostService);
