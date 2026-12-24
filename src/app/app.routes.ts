@@ -45,17 +45,13 @@ export const routes: Routes = [
 				(m) => m.DesktopAuthComponent,
 			),
 	},
-	{
-		path: 'connect',
-		data: { meta: { title: 'Підключення до агента', robots: PRIVATE } },
-		canActivate: [signedInGuard],
-		loadComponent: () =>
-			import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
-	},
+	// The old addresses of the settings tabs; the query (?next=) is kept.
+	{ path: 'connect', pathMatch: 'full', redirectTo: 'settings/agent' },
+	{ path: 'remote', pathMatch: 'full', redirectTo: 'settings/remote' },
 	{
 		path: 'projects',
 		data: { meta: { title: 'Проєкти', robots: PRIVATE } },
-		canActivate: [signedInGuard, agentGuard],
+		canActivate: [signedInGuard],
 		loadComponent: () =>
 			import('./pages/projects/projects.component').then((m) => m.ProjectsComponent),
 	},
@@ -75,13 +71,6 @@ export const routes: Routes = [
 			import('./pages/computer/computer.component').then((m) => m.ComputerComponent),
 	},
 	{
-		// Remote launch: share this device's agent, or work with the agent of another device.
-		path: 'remote',
-		data: { meta: { title: 'Віддалений запуск', robots: PRIVATE } },
-		canActivate: [signedInGuard],
-		loadComponent: () => import('./pages/remote/remote.component').then((m) => m.RemoteComponent),
-	},
-	{
 		path: 'remote/:deviceId/:sessionId',
 		data: { meta: { title: 'Віддалена сесія', robots: PRIVATE } },
 		canActivate: [signedInGuard],
@@ -90,10 +79,25 @@ export const routes: Routes = [
 	},
 	{
 		path: 'settings',
-		data: { meta: { title: 'Налаштування', robots: PRIVATE } },
 		canActivate: [signedInGuard],
 		loadComponent: () =>
 			import('./pages/settings/settings.component').then((m) => m.SettingsComponent),
+		children: [
+			{ path: '', pathMatch: 'full', redirectTo: 'agent' },
+			{
+				path: 'agent',
+				data: { meta: { title: 'Підключення до агента', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
+			},
+			{
+				// Remote launch: share this device's agent, or work with the agent of another device.
+				path: 'remote',
+				data: { meta: { title: 'Віддалений запуск', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/remote/remote.component').then((m) => m.RemoteComponent),
+			},
+		],
 	},
 	{
 		path: 'profile',

@@ -1,8 +1,10 @@
 import { Component, computed, DestroyRef, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AiAgentStore, AiProjectsComponent } from '@wawjs/ai-ngx';
 import { ChoiceService } from '../../feature/choice/choice.service';
 import { ShellService } from '../../feature/shell/shell.service';
+import { StartService } from '../../feature/start/start.service';
+import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /** The agent needs a moment to save a change before the list is read again. */
 const REFRESH_DELAY_MS = 800;
@@ -12,7 +14,7 @@ const REFRESH_DELAY_MS = 800;
  * sessions run on the model chosen in settings.
  */
 @Component({
-	imports: [AiProjectsComponent],
+	imports: [AiProjectsComponent, RouterLink, TrPipe],
 	template: `
 		<div class="app-page max-w-3xl">
 			@if (client(); as agentClient) {
@@ -26,6 +28,10 @@ const REFRESH_DELAY_MS = 800;
 					(change)="refreshSidebar()"
 					(submit)="refreshSidebar()"
 				/>
+			} @else {
+				<h1 class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]">{{ 'Projects' | tr }}</h1>
+				<p class="mt-4 text-[var(--c-text)]">{{ 'No agent is connected.' | tr }}</p>
+				<a class="theme-focus mt-2 inline-flex min-h-11 items-center underline" routerLink="/settings/agent">{{ 'Connect an agent' | tr }}</a>
 			}
 		</div>
 	`,
@@ -42,6 +48,8 @@ export class ProjectsComponent {
 	protected readonly agentName = computed(() => this._agent.info()?.agent.name ?? '');
 
 	constructor() {
+		// The desktop app connects to the wawCode of this computer by itself.
+		void inject(StartService).connect();
 		inject(DestroyRef).onDestroy(() => clearTimeout(this._refresh));
 	}
 
