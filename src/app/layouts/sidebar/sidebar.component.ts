@@ -5,20 +5,18 @@ import { AiAgentStore } from '@wawjs/ai-ngx';
 import { LanguageService } from '@wawjs/ngx-translate';
 import { AvatarComponent } from '@wawjs/ngx-ui';
 import { AuthService } from '../../feature/auth/auth.service';
-import { ChoiceService } from '../../feature/choice/choice.service';
 import { companyProfile } from '../../feature/company/company.data';
 import { HostService } from '../../feature/host/host.service';
 import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
-import { chatToOpen } from '../../feature/start/start.model';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { agentError } from '../../shared/agent-error/agent-error';
 
 /** How often the session list is read again while the app is open. */
 const REFRESH_MS = 20_000;
 /**
- * The left column of the app: new session, the places of the app, the agent's sessions by project,
+ * The left column of the app: the logo (opens Projects), the agent's sessions by project,
  * and below them the settings and the account. A drawer on a narrow screen.
  */
 @Component({
@@ -57,33 +55,18 @@ const REFRESH_MS = 20_000;
 				</div>
 			</div>
 
-			<div class="px-3 pb-2 pt-1">
-				<button
-					class="theme-interactive theme-focus flex min-h-11 w-full items-center gap-3 rounded-xl bg-[var(--c-accent)] px-3 text-sm font-medium text-white hover:bg-[var(--c-accent-hover)] disabled:opacity-60"
-					[disabled]="!client() || creating()"
-					(click)="newSession()"
-					type="button"
-				>
-					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
-					{{ 'New session' | tr }}
-				</button>
-				@if (error()) {
-					<p class="mt-2 text-xs text-red-600" role="alert">{{ error() | tr }}</p>
-				}
-			</div>
+			@if (error()) {
+				<p class="px-4 pb-2 text-xs text-red-600" role="alert">{{ error() | tr }}</p>
+			}
 
-			<nav class="flex flex-col gap-0.5 px-3 pb-2" [attr.aria-label]="'Places' | tr">
-				<a class="side-link theme-interactive theme-focus" routerLink="/projects" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
-					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>
-					{{ 'Projects' | tr }}
-				</a>
-				@if (host.available()) {
+			@if (host.available()) {
+				<nav class="flex flex-col gap-0.5 px-3 pb-2" [attr.aria-label]="'Places' | tr">
 					<a class="side-link theme-interactive theme-focus" routerLink="/computer" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">computer</span>
 						{{ host.place() | tr }}
 					</a>
-				}
-			</nav>
+				</nav>
+			}
 
 			<div class="flex min-h-0 flex-1 flex-col border-t border-[var(--c-border)] pt-2">
 				@if (client()) {
@@ -189,7 +172,7 @@ const REFRESH_MS = 20_000;
 					} @empty {
 						@if (client() && shell.loaded()) {
 							<p class="px-2 py-3 text-sm text-[var(--c-text-muted)]">
-								{{ search() ? ('No session matches.' | tr) : ('No sessions yet. Start one above.' | tr) }}
+								{{ search() ? ('No session matches.' | tr) : ('No sessions yet.' | tr) }}
 							</p>
 						}
 					}
@@ -230,7 +213,6 @@ const REFRESH_MS = 20_000;
 export class SidebarComponent {
 	private readonly _store = inject(AiAgentStore);
 	private readonly _router = inject(Router);
-	private readonly _choice = inject(ChoiceService);
 	private readonly _languages = inject(LanguageService);
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -240,10 +222,8 @@ export class SidebarComponent {
 	protected readonly host = inject(HostService);
 	protected readonly company = companyProfile;
 	protected readonly client = this._store.client;
-	protected readonly agent = this._store.info;
 	protected readonly account = inject(AuthService).account;
 	protected readonly search = signal('');
-	protected readonly creating = signal(false);
 	protected readonly error = signal('');
 	/** The session whose delete button was pressed once; a second press deletes it. */
 	protected readonly confirmDelete = signal('');
@@ -283,31 +263,6 @@ export class SidebarComponent {
 
 	protected when(iso: string): string {
 		return whenLabel(iso, new Date(), this._languages.language());
-	}
-
-	protected async newSession() {
-		const client = this.client();
-
-		if (!client || this.creating()) {
-			return;
-		}
-
-		this.creating.set(true);
-		this.error.set('');
-
-		try {
-			const model = this._choice.model();
-			// An empty session that is there already is opened, so pressing the button twice leaves no empty ones behind.
-			const choice = chatToOpen((await client.listSessions()).sessions, model || this.agent()?.model);
-			const id = 'open' in choice ? choice.open : (await client.createSession(model ? { model } : {})).id;
-
-			await this._router.navigate(['/session', id]);
-			void this.shell.refresh();
-		} catch (error) {
-			this.error.set(agentError(error));
-		} finally {
-			this.creating.set(false);
-		}
 	}
 
 	protected openMenu(id: string) {
