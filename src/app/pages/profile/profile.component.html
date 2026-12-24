@@ -226,11 +226,6 @@
 					></span>
 				</a>
 			}
-			<a wbutton type="secondary" icon="cable" [outlined]="true" routerLink="/connect">
-				<span
-					[translate]="agent.info() ? 'Another agent by address' : 'Connect to an agent'"
-				></span>
-			</a>
 			@if (agent.connection()) {
 				<button wbutton type="danger" icon="key_off" [text]="true" (wClick)="forget()">
 					<span translate>Forget token on this device</span>

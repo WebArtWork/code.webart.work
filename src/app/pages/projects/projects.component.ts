@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AiAgentStore, AiProjectsComponent } from '@wawjs/ai-ngx';
 import { ChoiceService } from '../../feature/choice/choice.service';
 import { ShellService } from '../../feature/shell/shell.service';
@@ -14,7 +14,7 @@ const REFRESH_DELAY_MS = 800;
  * sessions run on the model chosen in settings.
  */
 @Component({
-	imports: [AiProjectsComponent, RouterLink, TrPipe],
+	imports: [AiProjectsComponent, TrPipe],
 	template: `
 		<div class="app-page max-w-3xl">
 			@if (client(); as agentClient) {
@@ -30,8 +30,6 @@ const REFRESH_DELAY_MS = 800;
 				/>
 			} @else {
 				<h1 class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]">{{ 'Projects' | tr }}</h1>
-				<p class="mt-4 text-[var(--c-text)]">{{ 'No agent is connected.' | tr }}</p>
-				<a class="theme-focus mt-2 inline-flex min-h-11 items-center underline" routerLink="/settings/devices">{{ 'Connect an agent' | tr }}</a>
 			}
 		</div>
 	`,
