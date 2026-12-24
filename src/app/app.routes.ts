@@ -118,6 +118,12 @@ export const routes: Routes = [
 					import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
 			},
 			{
+				path: 'agent',
+				data: { meta: { title: 'Агент', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/agent/agent.component').then((m) => m.AgentComponent),
+			},
+			{
 				// Remote launch: share this device's agent, or work with the agent of another device.
 				path: 'remote',
 				data: { meta: { title: 'Віддалений запуск', robots: PRIVATE } },
