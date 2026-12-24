@@ -7,6 +7,7 @@ import { AvatarComponent } from '@wawjs/ngx-ui';
 import { AuthService } from '../../feature/auth/auth.service';
 import { companyProfile } from '../../feature/company/company.data';
 import { HostService } from '../../feature/host/host.service';
+import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
@@ -16,7 +17,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 /** How often the session list is read again while the app is open. */
 const REFRESH_MS = 20_000;
 /**
- * The left column of the app: the logo (opens Projects), the agent's sessions by project,
+ * The left column of the app: the logo (opens Projects), the account's projects, the agent's sessions by project,
  * and below them the settings and the account. A drawer on a narrow screen.
  */
 @Component({
@@ -86,6 +87,16 @@ const REFRESH_MS = 20_000;
 				}
 
 				<div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+					@if (projects()?.length) {
+						<nav class="flex flex-col gap-0.5" [attr.aria-label]="'Projects' | tr">
+							@for (project of projects(); track project.id) {
+								<a class="side-link theme-interactive theme-focus" [routerLink]="['/profile', project.id]" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
+									<span class="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">folder</span>
+									<span class="min-w-0 flex-1 truncate">{{ project.name }}</span>
+								</a>
+							}
+						</nav>
+					}
 					@for (group of groups(); track group.key) {
 						<p class="px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-[var(--c-text-muted)]">
 							{{ group.key === pinnedKey ? ('Pinned' | tr) : group.name || ('Sessions' | tr) }}
@@ -217,6 +228,7 @@ export class SidebarComponent {
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
 	protected readonly shell = inject(ShellService);
+	protected readonly projects = inject(AccountProjectsService).projects;
 	protected readonly prefs = inject(SessionPrefsService);
 	protected readonly pinnedKey = PINNED_KEY;
 	protected readonly host = inject(HostService);
