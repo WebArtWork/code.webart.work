@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ButtonDirective } from '@wawjs/ngx-ui';
@@ -41,17 +41,25 @@ export class ProjectSessionComponent {
 	private readonly _start = inject(StartService);
 	private readonly _id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
+	/** Set when the user has left: a start still waiting then does nothing more. */
+	private _left = false;
+
 	protected readonly here = `/profile/${this._id}/session`;
 	protected readonly noDevice = signal(false);
 	protected readonly error = signal('');
 
 	constructor() {
+		inject(DestroyRef).onDestroy(() => (this._left = true));
 		void this._open();
 	}
 
 	private async _open(): Promise<void> {
 		try {
 			const client = (await this._start.connect()) ? this._agent.client() : null;
+
+			if (this._left) {
+				return;
+			}
 
 			if (!client) {
 				this.noDevice.set(true);
@@ -61,9 +69,14 @@ export class ProjectSessionComponent {
 			const model = this._choice.model();
 			const session = await client.createSession(model ? { model } : {});
 
-			// The session works without the note on the project, so a failed save only logs.
-			await this._projects.addSession(this._id, session.id).catch((error) => console.error(error));
+			// Not awaited: offline, Firestore answers only when the connection is back. A failed save only logs.
+			void this._projects.addSession(this._id, session.id).catch((error) => console.error(error));
 			void this._shell.refresh();
+
+			if (this._left) {
+				return;
+			}
+
 			await this._router.navigate(['/session', session.id], { replaceUrl: true });
 		} catch (error) {
 			this.error.set(agentError(error));
