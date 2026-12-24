@@ -35,17 +35,28 @@ export async function watchProjects(
  * Saves a new project. The deployed rule for this collection still asks for `agentUrl` and
  * `sessionIds` (webart.work, firestore.rules), so they are filled with the default agent and no sessions.
  */
-export async function addProject(uid: string, name: string): Promise<void> {
+export async function addProject(uid: string, name: string): Promise<string> {
 	const [{ addDoc, serverTimestamp }, collection] = await Promise.all([
 		import('firebase/firestore'),
 		_collection(uid),
 	]);
 
-	await addDoc(collection, {
+	const added = await addDoc(collection, {
 		name,
 		agentUrl: environment.defaultAgentUrl,
 		sessionIds: [],
 		createdAt: serverTimestamp(),
 		updatedAt: serverTimestamp(),
 	});
+
+	return added.id;
+}
+
+export async function renameProject(uid: string, id: string, name: string): Promise<void> {
+	const [{ doc, serverTimestamp, updateDoc }, collection] = await Promise.all([
+		import('firebase/firestore'),
+		_collection(uid),
+	]);
+
+	await updateDoc(doc(collection, id), { name, updatedAt: serverTimestamp() });
 }

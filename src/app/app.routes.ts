@@ -56,6 +56,19 @@ export const routes: Routes = [
 			import('./pages/projects/projects.component').then((m) => m.ProjectsComponent),
 	},
 	{
+		path: 'create',
+		data: { meta: { title: 'Новий проєкт', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
+	},
+	{
+		// A project's page; /profile alone is the account's.
+		path: 'profile/:id',
+		data: { meta: { title: 'Проєкт', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
+	},
+	{
 		path: 'session/:id',
 		data: { meta: { title: 'Сесія', robots: PRIVATE } },
 		canActivate: [signedInGuard, agentGuard],
