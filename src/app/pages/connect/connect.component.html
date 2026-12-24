@@ -68,16 +68,51 @@
 		</div>
 	}
 
-	@for (key of adding() ? connectKey() : []; track key) {
-		<ai-connect (connected)="onConnected($event)" (continue)="openProjects()">
-			<span translate>Start wawCode in the folder to work on with</span>
-			<code class="mono">waw-code --serve</code>.
-			@if (origin && origin !== 'http://localhost:4200') {
-				<span translate>To allow this address, add</span>
-				<code class="mono">--cors {{ origin }}</code
-				>.
-			}
-		</ai-connect>
+	@if (agent.info()) {
+		@if (adding()) {
+			<ai-connect (continue)="openProjects()" />
+		}
+	} @else if (adding()) {
+		<section class="app-card p-5 sm:p-6" aria-labelledby="connect-title">
+			<h2 id="connect-title" class="text-xl font-semibold text-[var(--c-text-strong)]" translate>
+				Connect to an agent
+			</h2>
+			<p class="mt-2 text-sm text-[var(--c-text)]" translate>
+				Use the address and token the agent prints when it starts.
+			</p>
+
+			<form class="mt-4 grid gap-3" novalidate (submit)="connect($event)">
+				<winput label="Device name" name="device-name" autocomplete="off" [formField]="connectForm.name" />
+				<winput label="Agent address" name="agent-url" autocomplete="url" [required]="true" [formField]="connectForm.url" />
+				<winput label="Token" type="password" name="agent-token" autocomplete="off" [required]="true" [formField]="connectForm.token" />
+
+				@if (connectError(); as message) {
+					<div class="app-alert" role="alert">
+						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">error</span>
+						<p [translate]="message">{{ message }}</p>
+					</div>
+				}
+
+				<div>
+					<button wbutton [loading]="connecting()">
+						<span translate>Connect</span>
+					</button>
+				</div>
+			</form>
+
+			<p class="app-hint mt-4">
+				<span translate>Start wawCode in the folder to work on with</span>&ngsp;
+				<code class="mono">waw-code --serve</code>.
+				@if (origin && origin !== 'http://localhost:4200') {
+					<span translate>To allow this address, add</span>&ngsp;
+					<code class="mono">--cors {{ origin }}</code>.
+				}
+				<span translate>The token stays on this device.</span>
+				@if (agent.connection()) {
+					<button type="button" class="theme-focus underline" (click)="forget()" translate>Forget saved token</button>
+				}
+			</p>
+		</section>
 	}
 
 	@if (savedError(); as message) {

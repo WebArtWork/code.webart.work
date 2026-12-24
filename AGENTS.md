@@ -81,7 +81,7 @@ Web app, or wawCode from a terminal:
 |---|---|---|---|
 | `/` | Landing: what the app does, how it works, Get started. | prerendered, indexed | none |
 | `/auth` | Sign in with Google (Firebase Auth popup; in the desktop app, the system browser). Goes back to `?next=` after sign-in. | prerendered, `noindex` | signed out |
-| `/settings/devices` (`/connect`) | A tab of Settings; the address and token form opens with **Add a device** (or with `?next=`). In the desktop app, the agents running on this computer first (Use, no token to paste); `<ai-connect>` (address and token, then the agent card) plus the account's saved agent addresses: connect with this device's token or paste one, remove. | browser | signed in |
+| `/settings/devices` (`/connect`) | A tab of Settings; the address and token form opens with **Add a device** (or with `?next=`). In the desktop app, the agents running on this computer first (Use, no token to paste); the form (device name, address and token; the name is what the saved list shows), then `<ai-connect>`'s agent card, plus the account's saved agent addresses: connect with this device's token or paste one, remove. | browser | signed in |
 | `/desktop-auth` | Opened in the system browser by the desktop app: Google sign-in, then the tokens go back to the app's server on `127.0.0.1`. | browser, `noindex` | none |
 | `/projects` | The account's projects (Firestore, no agent needed) as a list; with none it goes to `/create`. With an agent connected, `<ai-projects>` (the agent's projects and sessions) shows below. | browser | signed in |
 | `/create`, `/profile/:id` | `/create` asks for a name; `/profile/:id` lists the project's sessions (plus starts one), pull requests (only with repositories, looked up each time the project opens; **Code review** runs a session on the device that reads the diff, refuses every approval and is left out of the session lists, `feature/review/`; statuses: reviewing, no problems, changes needed, reviewed, failed, outdated) and repositories (plus opens `/profile/:id/repository`), and pins the project. `/profile/:id/repository` adds repositories: organizations and profiles added by name, one GitHub search across all of them (public, 20 newest), or a link for a private one. These and each project's repositories are kept on this device (`feature/github/`). `/profile/:id/session` creates a session on the connected device and notes it on the project, or shows the device onboarding. The sidebar shows up to 5 projects, or all the pinned ones when there are more (pins stay on the device). | browser | signed in |
@@ -212,8 +212,8 @@ check 375 px width (no horizontal scroll) and desktop.
 
 ## Known package gaps (worked around here)
 
-- `<ai-connect>` fills its form once and has no input for the address; the connect page re-creates it
-  when the connection changes and asks for a saved address's token in its own small form.
+- `<ai-connect>` has no field for a device name and no input for the address, so the connect page has its
+  own form (and a small one for a saved address's token); `<ai-connect>` shows only the connected agent.
 - The `translate` directive of `@wawjs/ngx-translate` does nothing during prerender; the `tr` pipe is used
   on prerendered pages.
 
