@@ -6,6 +6,8 @@ import { GithubMemoryService } from '../../feature/github/github-memory.service'
 import { openPullRequests, type PullRequest } from '../../feature/github/github.api';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { projectPin } from '../../feature/projects/account-projects.utils';
+import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
+import { ReviewService } from '../../feature/review/review.service';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
@@ -72,10 +74,31 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 							</button>
 						</div>
 						@for (pull of pulls() ?? []; track pull.url) {
-							<a class="theme-interactive theme-focus flex min-h-11 items-center gap-3 rounded-xl px-2 text-sm" [href]="pull.url" target="_blank" rel="noopener">
-								<span class="min-w-0 flex-1 truncate">{{ pull.title }}</span>
-								<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ pull.repository }} #{{ pull.number }}</span>
-							</a>
+							@let review = reviews.review(pull.url);
+							@let status = review ? reviewStatus(review, pull.headSha) : null;
+							<div class="border-b border-[var(--c-border)] py-1">
+								<div class="flex flex-wrap items-center gap-2">
+									<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 basis-60 items-center gap-3 rounded-xl px-2 text-sm" [href]="pull.url" target="_blank" rel="noopener">
+										<span class="min-w-0 flex-1 truncate">{{ pull.title }}</span>
+										<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ pull.repository }} #{{ pull.number }}</span>
+									</a>
+									@if (status) {
+										<span class="app-badge" [class.app-badge--success]="status === 'passed'" role="status">{{ reviewLabels[status] | tr }}</span>
+									}
+									<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="status === 'reviewing'" (wClick)="codeReview(pull)">
+										{{ (status && status !== 'reviewing' ? 'Review again' : 'Code review') | tr }}
+									</button>
+								</div>
+								@if (noDevice() === pull.url) {
+									<p class="px-2 py-2 text-sm">
+										{{ 'Add a device to run a review.' | tr }}
+										<a class="theme-focus underline" routerLink="/settings/devices" [queryParams]="{ next: '/profile/' + item.id }">{{ 'Add a device' | tr }}</a>
+									</p>
+								}
+								@if (review?.text) {
+									<p class="mx-2 my-2 max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-[var(--c-bg-primary)] p-3 text-sm">{{ review!.status === 'failed' ? (review!.text | tr) : review!.text }}</p>
+								}
+							</div>
 						} @empty {
 							<p class="text-sm text-[var(--c-text)]">{{ (pulls() ? 'No open pull requests.' : 'Press refresh to look for open pull requests.') | tr }}</p>
 						}
@@ -131,6 +154,11 @@ export class ProjectComponent {
 	protected readonly pulls = signal<PullRequest[] | null>(null);
 	protected readonly unchecked = signal<string[]>([]);
 	protected readonly checking = signal(false);
+	protected readonly reviews = inject(ReviewService);
+	protected readonly reviewStatus = reviewStatus;
+	protected readonly reviewLabels = REVIEW_LABELS;
+	/** The pull request whose review found no device. */
+	protected readonly noDevice = signal('');
 	protected readonly saving = signal(false);
 	protected readonly error = signal('');
 	private readonly _model = signal({ name: '' });
@@ -157,6 +185,14 @@ export class ProjectComponent {
 			this.unchecked.set(failed);
 		} finally {
 			this.checking.set(false);
+		}
+	}
+
+	protected async codeReview(pull: PullRequest): Promise<void> {
+		this.noDevice.set('');
+
+		if (!(await this.reviews.start(pull))) {
+			this.noDevice.set(pull.url);
 		}
 	}
 

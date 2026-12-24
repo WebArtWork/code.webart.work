@@ -9,6 +9,7 @@ import { companyProfile } from '../../feature/company/company.data';
 import { HostService } from '../../feature/host/host.service';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { projectPin, sidebarProjects } from '../../feature/projects/account-projects.utils';
+import { ReviewService } from '../../feature/review/review.service';
 import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
@@ -230,6 +231,7 @@ export class SidebarComponent {
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
 	protected readonly shell = inject(ShellService);
+	private readonly _reviewSessions = inject(ReviewService).sessionIds;
 	private readonly _projects = inject(AccountProjectsService).projects;
 	protected readonly projectPin = projectPin;
 	protected readonly projects = computed(() => sidebarProjects(this._projects() ?? [], this.prefs.pinned()));
@@ -250,7 +252,11 @@ export class SidebarComponent {
 	protected readonly archivedCount = computed(() => this.shell.sessions().filter((item) => this.prefs.archived().has(item.id)).length);
 	protected readonly groups = computed(() =>
 		applySessionPrefs(
-			groupSessions(this.shell.sessions(), this.shell.projects(), this.search()),
+			groupSessions(
+				this.shell.sessions().filter((item) => !this._reviewSessions().has(item.id)),
+				this.shell.projects(),
+				this.search(),
+			),
 			this.prefs.pinned(),
 			this.prefs.archived(),
 			this.showArchived(),

@@ -13,6 +13,7 @@ export interface PullRequest {
 	number: number;
 	repository: string;
 	url: string;
+	headSha: string;
 }
 
 export class GithubError extends Error {}
@@ -57,7 +58,7 @@ export async function searchRepositories(accounts: readonly string[], text: stri
 
 /** The open pull requests of the repositories; those that cannot be read without access are named. */
 export async function openPullRequests(repositories: readonly string[]): Promise<{ pulls: PullRequest[]; failed: string[] }> {
-	type Item = { title: string; number: number; html_url: string };
+	type Item = { title: string; number: number; html_url: string; head: { sha: string } };
 
 	const results = await Promise.allSettled(
 		repositories.map(async (repository) =>
@@ -66,6 +67,7 @@ export async function openPullRequests(repositories: readonly string[]): Promise
 				number: item.number,
 				repository,
 				url: item.html_url,
+				headSha: item.head.sha,
 			})),
 		),
 	);
@@ -74,4 +76,15 @@ export async function openPullRequests(repositories: readonly string[]): Promise
 		pulls: results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])),
 		failed: repositories.filter((_, index) => results[index].status === 'rejected'),
 	};
+}
+
+/** The changes of a pull request as one diff. */
+export async function pullRequestDiff(repository: string, number: number): Promise<string> {
+	const response = await fetch(`${API}/repos/${repository}/pulls/${number}`, { headers: { Accept: 'application/vnd.github.diff' } });
+
+	if (!response.ok) {
+		throw new GithubError('Could not read the changes from GitHub.');
+	}
+
+	return response.text();
 }
