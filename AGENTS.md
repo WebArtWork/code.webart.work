@@ -19,11 +19,13 @@ Fixes every agent app needs go into the starter first, then come here.
   `--cors <origins>` or `WAW_CODE_CORS_ORIGINS`, both comma-separated)
 - Framework docs: https://ai.itkamianets.com/agents/waw-code
 
-**The principle: all logic lives in the agent; the app only uses it through the agent API.** Projects,
-sessions, tools and approvals belong to wawCode. The app shows them with the shared components of
+**The principle: agent work lives in the agent; the app only uses it through the agent API.** Sessions,
+tools and approvals belong to wawCode. The account's own projects (a name and the ids of their sessions)
+live in Firestore, so they can be made without an agent. The app shows them with the shared components of
 [`@wawjs/ai-ngx`](https://github.com/IT-Kamianets/ai-ngx) on
 [`@wawjs/ai-client`](https://github.com/IT-Kamianets/ai-client) and keeps only what is the user's:
-the Google account, settings and saved agent addresses.
+the Google account, settings, saved agent addresses and projects (a project's repositories, organizations
+and code reviews stay on the device).
 
 Kind of project (App ITKP rules, `frameworks/app/AGENTS.md`): an **app** with **prerendered public
 pages**. Built on the full [ngx-default](https://github.com/IT-Kamianets/ngx-default) template: the
@@ -118,9 +120,12 @@ Web app, or wawCode from a terminal:
     the address (`savedAgentId`), so one address has one entry.
   - `agentApps/{appId}/users/{uid}/devices/{deviceId}` with `commands`, `sessions` and `sessions/{id}/log`: the remote launch relay (see `docs/relay.md`; rules in the `webart.work` repository, deployed).
   - Each Google account reads and writes only its own documents; the rules allow only these fields. A
-    new field needs a rule change first. The old `projects` rule stays for apps before 0.3.
-- **Projects and sessions belong to the agent** (`/v1/projects`, `/v1/sessions`). The app never stores
-  them.
+    new field needs a rule change first.
+  - `agentApps/{appId}/users/{uid}/projects/{id}`: `name`, `agentUrl`, `sessionIds`, `createdAt`,
+    `updatedAt` (`feature/projects/`). The rule requires a non-empty `agentUrl`, so a new project gets
+    `defaultAgentUrl`.
+- **Sessions belong to the agent** (`/v1/sessions`); the app keeps only their ids on a project. The agent's
+  own projects (`/v1/projects`) stay on the agent.
 - **The chosen model** is kept per agent address in this device's `localStorage` (`<appId>.models`); new
   sessions send it as `model`. The list comes from the agent, never from the app.
 - **Agents on this computer** (desktop app) are installed under the app's user data folder (`ai-host`),
