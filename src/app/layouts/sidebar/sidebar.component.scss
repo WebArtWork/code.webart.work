@@ -83,18 +83,3 @@
 	border-radius: 999px;
 	background: var(--c-success-text);
 }
-
-/* The mode icon follows <html data-mode> (set before first paint), not a signal. */
-.side-mode--dark {
-	display: none;
-}
-
-:host-context(html[data-mode='dark']) {
-	.side-mode--light {
-		display: none;
-	}
-
-	.side-mode--dark {
-		display: inline-block;
-	}
-}

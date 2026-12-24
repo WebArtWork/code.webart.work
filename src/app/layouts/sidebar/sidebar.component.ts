@@ -2,8 +2,8 @@ import { isPlatformBrowser } from '@angular/common';
 import { Component, DestroyRef, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AiAgentStore } from '@wawjs/ai-ngx';
-import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
-import { AvatarComponent, ThemeService } from '@wawjs/ngx-ui';
+import { LanguageService } from '@wawjs/ngx-translate';
+import { AvatarComponent } from '@wawjs/ngx-ui';
 import { AuthService } from '../../feature/auth/auth.service';
 import { ChoiceService } from '../../feature/choice/choice.service';
 import { companyProfile } from '../../feature/company/company.data';
@@ -19,7 +19,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 const REFRESH_MS = 20_000;
 /**
  * The left column of the app: new session, the places of the app, the agent's sessions by project,
- * and below them the agent, the theme, the language and the account. A drawer on a narrow screen.
+ * and below them the agent and the account. A drawer on a narrow screen.
  */
 @Component({
 	selector: 'app-sidebar',
@@ -237,14 +237,6 @@ const REFRESH_MS = 20_000;
 							{{ 'Settings' | tr }}
 						</a>
 					}
-					<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="languageLabel()" (click)="nextLanguage()" type="button">
-						<span class="text-xs font-semibold uppercase">{{ languageCode() }}</span>
-					</button>
-					<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="modeLabel()" (click)="toggleMode()" type="button">
-						<!-- Both icons are rendered; the stylesheet shows the one for <html data-mode>, set before first paint. -->
-						<span class="side-mode side-mode--light material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
-						<span class="side-mode side-mode--dark material-symbols-outlined text-[20px]" aria-hidden="true">light_mode</span>
-					</button>
 				</div>
 			</div>
 		</aside>
@@ -255,8 +247,6 @@ export class SidebarComponent {
 	private readonly _store = inject(AiAgentStore);
 	private readonly _router = inject(Router);
 	private readonly _choice = inject(ChoiceService);
-	private readonly _theme = inject(ThemeService);
-	private readonly _translate = inject(TranslateService);
 	private readonly _languages = inject(LanguageService);
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -286,18 +276,6 @@ export class SidebarComponent {
 			this.showArchived(),
 		),
 	);
-	protected readonly languageCode = computed(() => this._languages.language().toUpperCase());
-	protected readonly languageLabel = computed(() => {
-		this._languages.language();
-		return this._translate.translate('Switch language to')() + ' ' + this._next().nativeName;
-	});
-	protected readonly modeLabel = computed(() => {
-		this._languages.language();
-		return this._theme.mode() === 'dark'
-			? this._translate.translate('Switch to light mode')()
-			: this._translate.translate('Switch to dark mode')();
-	});
-
 	constructor() {
 		// The list follows the connection, every page change and a slow timer.
 		effect(() => {
@@ -421,21 +399,5 @@ export class SidebarComponent {
 			this.closeMenu();
 			this.deleting.set(false);
 		}
-	}
-
-	protected toggleMode() {
-		this._theme.setMode(this._theme.mode() === 'dark' ? 'light' : 'dark');
-	}
-
-	protected nextLanguage() {
-		void this._translate.setLanguage(this._next().code);
-	}
-
-	private _next(): { code: string; nativeName: string } {
-		const all = this._languages.languages() as { code: string; nativeName?: string; name?: string }[];
-		const index = all.findIndex((item) => item.code === this._languages.language());
-		const next = all[(index + 1) % Math.max(all.length, 1)] ?? { code: 'en' };
-
-		return { code: next.code, nativeName: next.nativeName ?? next.name ?? next.code };
 	}
 }
