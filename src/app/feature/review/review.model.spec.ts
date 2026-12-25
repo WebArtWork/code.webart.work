@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DIFF_LIMIT, reviewPrompt, reviewSessions, reviewStatus, reviewVerdict, runReview } from './review.model';
+import { DIFF_LIMIT, reviewPrompt, reviewSessions, reviewStatus, reviewVerdict, runReview, withoutSessions } from './review.model';
 
 const agent = (events: unknown[], approvals: unknown[] = []) => ({
 	async *sendMessage() {
@@ -49,6 +49,13 @@ describe('code review', () => {
 });
 
 describe('review sessions', () => {
+	it('leaves them out of the agent list', async () => {
+		const client = { listSessions: async () => ({ sessions: [{ id: 'chat' }, { id: 'review' }] }) };
+		const list = await withoutSessions(client as never, new Set(['review'])).listSessions();
+
+		expect(list.sessions.map((item) => item.id)).toEqual(['chat']);
+	});
+
 	it('keeps the sessions of earlier runs', () => {
 		const review = { status: 'reviewing' as const, text: '', sessionId: '', headSha: 'a', earlier: ['one'] };
 

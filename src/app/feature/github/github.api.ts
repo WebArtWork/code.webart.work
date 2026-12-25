@@ -95,13 +95,19 @@ export async function openPullRequests(repositories: readonly string[]): Promise
 	};
 }
 
-/** The changes of a pull request as one diff. */
-export async function pullRequestDiff(repository: string, number: number): Promise<string> {
-	const response = await fetch(`${API}/repos/${repository}/pulls/${number}`, { headers: { Accept: 'application/vnd.github.diff' } });
+/**
+ * The changes of a pull request as one diff, with the commit they end at. The diff is read between two
+ * commits, so a push in the meantime cannot make it another one.
+ */
+export async function pullRequestChanges(repository: string, number: number): Promise<{ diff: string; headSha: string }> {
+	const { base, head } = await get<{ base: { sha: string }; head: { sha: string } }>(`/repos/${repository}/pulls/${number}`);
+	const response = await fetch(`${API}/repos/${repository}/compare/${base.sha}...${head.sha}`, {
+		headers: { Accept: 'application/vnd.github.diff' },
+	});
 
 	if (!response.ok) {
 		throw new GithubError('Could not read the changes from GitHub.');
 	}
 
-	return response.text();
+	return { diff: await response.text(), headSha: head.sha };
 }

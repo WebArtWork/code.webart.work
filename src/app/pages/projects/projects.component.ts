@@ -5,6 +5,8 @@ import { ButtonDirective } from '@wawjs/ngx-ui';
 import { ChoiceService } from '../../feature/choice/choice.service';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { projectPin } from '../../feature/projects/account-projects.utils';
+import { ReviewService } from '../../feature/review/review.service';
+import { withoutSessions } from '../../feature/review/review.model';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { StartService } from '../../feature/start/start.service';
@@ -77,7 +79,13 @@ export class ProjectsComponent {
 	protected readonly account = inject(AccountProjectsService);
 	protected readonly prefs = inject(SessionPrefsService);
 	protected readonly projectPin = projectPin;
-	protected readonly client = this._agent.client;
+	private readonly _reviewSessions = inject(ReviewService).sessionIds;
+	/** The agent's client, with code review sessions left out of its list. */
+	protected readonly client = computed(() => {
+		const client = this._agent.client();
+
+		return client && withoutSessions(client, this._reviewSessions());
+	});
 	/** The model chosen in settings; new sessions run on it. */
 	protected readonly model = inject(ChoiceService).model;
 	protected readonly agentName = computed(() => this._agent.info()?.agent.name ?? '');

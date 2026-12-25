@@ -4,7 +4,7 @@ import { AiAgentStore } from '@wawjs/ai-ngx';
 import { environment } from '../../../environments/environment';
 import { agentError } from '../../shared/agent-error/agent-error';
 import { ChoiceService } from '../choice/choice.service';
-import { pullRequestDiff, type PullRequest } from '../github/github.api';
+import { pullRequestChanges, type PullRequest } from '../github/github.api';
 import { StartService } from '../start/start.service';
 import { reviewPrompt, reviewSessions, reviewVerdict, runReview, type Review } from './review.model';
 
@@ -55,7 +55,10 @@ export class ReviewService {
 		this._set(pull.url, review);
 		void (async () => {
 			try {
-				const diff = await pullRequestDiff(pull.repository, pull.number);
+				const { diff, headSha } = await pullRequestChanges(pull.repository, pull.number);
+
+				// The review belongs to the commit it reads, which may be newer than the list's.
+				review.headSha = headSha;
 				const model = this._choice.model();
 				const session = await client.createSession(model ? { model } : {});
 

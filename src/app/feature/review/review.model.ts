@@ -87,3 +87,14 @@ export async function runReview(
 export function reviewSessions(review: Review | undefined): string[] {
 	return review ? [...(review.earlier ?? []), review.sessionId].filter(Boolean) : [];
 }
+
+/** The same client, whose session list leaves these sessions out. */
+export function withoutSessions(client: AgentClient, hidden: ReadonlySet<string>): AgentClient {
+	return Object.assign(Object.create(client) as AgentClient, {
+		listSessions: async (signal?: AbortSignal) => {
+			const list = await client.listSessions(signal);
+
+			return { ...list, sessions: list.sessions.filter((item) => !hidden.has(item.id)) };
+		},
+	});
+}
