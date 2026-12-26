@@ -1,0 +1,113 @@
+import { REPOSITORY_LIMIT, searchQueries } from './github.utils';
+
+/** Public GitHub data, read without a token: 10 searches and 60 other requests a minute and an hour. */
+const API = 'https://api.github.com';
+
+export interface Repository {
+	fullName: string;
+	description: string;
+}
+
+export interface PullRequest {
+	title: string;
+	number: number;
+	repository: string;
+	url: string;
+	headSha: string;
+}
+
+export class GithubError extends Error {}
+
+async function get<T>(path: string): Promise<T> {
+	const response = await fetch(`${API}${path}`, { headers: { Accept: 'application/vnd.github+json' } });
+
+	if (response.ok) {
+		return response.json() as Promise<T>;
+	}
+
+	throw new GithubError(
+		response.status === 403 || response.status === 429
+			? 'GitHub limit reached. Try again later.'
+			: response.status === 404
+				? 'Not found on GitHub.'
+				: 'GitHub did not answer. Try again.',
+	);
+}
+
+/** The account's name as GitHub writes it; fails when there is no such organization or profile. */
+export async function findAccount(name: string): Promise<string> {
+	return (await get<{ login: string }>(`/users/${encodeURIComponent(name)}`)).login;
+}
+
+/** The most recently updated public repositories of all the accounts that match the text. */
+export async function searchRepositories(accounts: readonly string[], text: string): Promise<Repository[]> {
+	type Item = { full_name: string; description: string | null; updated_at: string };
+
+	const pages = await Promise.all(
+		searchQueries(accounts, text).map((query) =>
+			get<{ items: Item[] }>(`/search/repositories?q=${encodeURIComponent(query)}&sort=updated&per_page=${REPOSITORY_LIMIT}`),
+		),
+	);
+
+	return pages
+		.flatMap((page) => page.items)
+		.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+		.slice(0, REPOSITORY_LIMIT)
+		.map((item) => ({ fullName: item.full_name, description: item.description ?? '' }));
+}
+
+/** Every page of a list, 100 at a time; ten pages at most, to stay within GitHub's hourly limit. */
+async function getAll<T>(path: string): Promise<T[]> {
+	const items: T[] = [];
+
+	for (let page = 1; page <= 10; page++) {
+		const next = await get<T[]>(`${path}&per_page=100&page=${page}`);
+
+		items.push(...next);
+
+		if (next.length < 100) {
+			break;
+		}
+	}
+
+	return items;
+}
+
+/** The open pull requests of the repositories; those that cannot be read without access are named. */
+export async function openPullRequests(repositories: readonly string[]): Promise<{ pulls: PullRequest[]; failed: string[] }> {
+	type Item = { title: string; number: number; html_url: string; head: { sha: string } };
+
+	const results = await Promise.allSettled(
+		repositories.map(async (repository) =>
+			(await getAll<Item>(`/repos/${repository}/pulls?state=open`)).map((item) => ({
+				title: item.title,
+				number: item.number,
+				repository,
+				url: item.html_url,
+				headSha: item.head.sha,
+			})),
+		),
+	);
+
+	return {
+		pulls: results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])),
+		failed: repositories.filter((_, index) => results[index].status === 'rejected'),
+	};
+}
+
+/**
+ * The changes of a pull request as one diff, with the commit they end at. The diff is read between two
+ * commits, so a push in the meantime cannot make it another one.
+ */
+export async function pullRequestChanges(repository: string, number: number): Promise<{ diff: string; headSha: string }> {
+	const { base, head } = await get<{ base: { sha: string }; head: { sha: string } }>(`/repos/${repository}/pulls/${number}`);
+	const response = await fetch(`${API}/repos/${repository}/compare/${base.sha}...${head.sha}`, {
+		headers: { Accept: 'application/vnd.github.diff' },
+	});
+
+	if (!response.ok) {
+		throw new GithubError('Could not read the changes from GitHub.');
+	}
+
+	return { diff: await response.text(), headSha: head.sha };
+}

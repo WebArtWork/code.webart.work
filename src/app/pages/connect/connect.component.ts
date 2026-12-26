@@ -1,18 +1,28 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { form, FormField, required, submit } from '@angular/forms/signals';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { form, FormField, required, submit, validate } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import type { AgentInfo } from '@wawjs/ai-client';
+import { normalizeUrl } from '@wawjs/ai-client';
 import { AiAgentStore, AiConnectComponent } from '@wawjs/ai-ngx';
 import { TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
 import type { SavedAgent } from '../../feature/saved-agents/saved-agents.interface';
 import { SavedAgentsService } from '../../feature/saved-agents/saved-agents.service';
 import { HostService } from '../../feature/host/host.service';
+import { environment } from '../../../environments/environment';
 import type { HostAgent } from '@wawjs/ai-host';
 import { agentError } from '../../shared/agent-error/agent-error';
 
+/** A full http(s) address, or a path on this site. */
+function isAddress(value: string): boolean {
+	try {
+		return !!normalizeUrl(value);
+	} catch {
+		return false;
+	}
+}
+
 /**
- * Connect to an agent with <ai-connect>, or pick an address saved to the account. Addresses are saved
+ * Connect to an agent under a device name, or pick an address saved to the account. Addresses are saved
  * without tokens: on a device that has no token for an address, the user pastes it once.
  */
 @Component({
@@ -33,6 +43,8 @@ export class ConnectComponent {
 	private readonly _saved = inject(SavedAgentsService);
 
 	protected readonly agent = inject(AiAgentStore);
+	/** The address and token form is open: asked for, or a page that needs an agent sent the user here. */
+	protected readonly adding = signal(this._route.snapshot.queryParamMap.has('next'));
 	/** This app's origin: `waw-code --serve` allows http://localhost:4200, other origins need --cors. */
 	protected readonly origin = typeof location === 'undefined' ? '' : location.origin;
 	protected readonly host = inject(HostService);
@@ -42,11 +54,29 @@ export class ConnectComponent {
 	);
 	protected readonly savedAgents = this._saved.agents;
 	protected readonly savedError = this._saved.error;
-	/**
-	 * <ai-connect> fills its form once, from the saved connection; it is created again when the
-	 * connection changes here, so "Change agent" shows the address in use.
-	 */
-	protected readonly connectKey = computed(() => [this.agent.connection()?.url ?? '']);
+	/** The connect form starts from the address in use, again when it changes. */
+	private readonly _connectModel = linkedSignal({
+		source: () => ({ connection: this.agent.connection(), connected: this.agent.connected() }),
+		// While an agent is connected, the form is for another device, so it starts clean.
+		computation: ({ connection, connected }) => ({
+			name: '',
+			url: (!connected && connection?.url) || environment.defaultAgentUrl,
+			token: (!connected && connection?.token) || '',
+		}),
+	});
+	/** A device was added here: the form gives way to the agent's card. */
+	protected readonly added = signal(false);
+	protected readonly connectForm = form(this._connectModel, (path) => {
+		required(path.url, { message: 'Enter the agent address.' });
+		validate(path.url, ({ value }) =>
+			value() && !isAddress(value())
+				? { kind: 'url', message: 'Use a full address, such as http://127.0.0.1:53011.' }
+				: undefined,
+		);
+		required(path.token, { message: 'Paste the token the agent printed.' });
+	});
+	protected readonly connecting = signal(false);
+	protected readonly connectError = signal('');
 	/** The saved agent whose token field is open, and the one being connected. */
 	protected readonly tokenFor = signal<string | null>(null);
 	protected readonly busyId = signal<string | null>(null);
@@ -83,13 +113,32 @@ export class ConnectComponent {
 		return this.agent.connected() && this.agent.connection()?.url === item.url;
 	}
 
-	protected onConnected(info: AgentInfo): void {
-		const url = this.agent.connection()?.url;
+	protected async connect(event: Event): Promise<void> {
+		event.preventDefault();
+		await submit(this.connectForm, async () => {
+			const { name, url, token } = this._connectModel();
 
-		if (url) {
-			void this._saved.remember(url, info.agent.name);
-		}
-		this._goNext();
+			this.connecting.set(true);
+			this.connectError.set('');
+			try {
+				const info = await this.agent.connect({ url, token });
+				const saved = this.agent.connection()?.url ?? url;
+
+				void this._saved.remember(saved, name.trim() || this._savedName(saved) || info.agent.name);
+				this.added.set(true);
+				this.adding.set(false);
+				this._goNext();
+			} catch (error) {
+				this.connectError.set(agentError(error));
+			} finally {
+				this.connecting.set(false);
+			}
+			return undefined;
+		});
+	}
+
+	protected forget(): void {
+		this.agent.forget();
 	}
 
 	protected openProjects(): void {
@@ -138,13 +187,18 @@ export class ConnectComponent {
 			const info = await this.agent.connect({ url: item.url, token });
 
 			this.tokenFor.set(null);
-			void this._saved.remember(item.url, info.agent.name);
+			void this._saved.remember(item.url, item.name || info.agent.name);
 			this._goNext();
 		} catch (error) {
 			this.itemError.set({ id: item.id, message: agentError(error) });
 		} finally {
 			this.busyId.set(null);
 		}
+	}
+
+	/** The name this address was saved with, so connecting again without one keeps it. */
+	private _savedName(url: string): string {
+		return this.savedAgents()?.find((item) => item.url === url)?.name ?? '';
 	}
 
 	/** Arrived from a deep link (the connected guard adds ?next=): go back to it. */

@@ -2,24 +2,25 @@ import { isPlatformBrowser } from '@angular/common';
 import { Component, DestroyRef, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AiAgentStore } from '@wawjs/ai-ngx';
-import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
-import { AvatarComponent, ThemeService } from '@wawjs/ngx-ui';
+import { LanguageService } from '@wawjs/ngx-translate';
+import { AvatarComponent } from '@wawjs/ngx-ui';
 import { AuthService } from '../../feature/auth/auth.service';
-import { ChoiceService } from '../../feature/choice/choice.service';
 import { companyProfile } from '../../feature/company/company.data';
 import { HostService } from '../../feature/host/host.service';
+import { AccountProjectsService } from '../../feature/projects/account-projects.service';
+import { projectPin, sidebarProjects } from '../../feature/projects/account-projects.utils';
+import { ReviewService } from '../../feature/review/review.service';
 import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
-import { chatToOpen } from '../../feature/start/start.model';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { agentError } from '../../shared/agent-error/agent-error';
 
 /** How often the session list is read again while the app is open. */
 const REFRESH_MS = 20_000;
 /**
- * The left column of the app: new session, the places of the app, the agent's sessions by project,
- * and below them the agent, the theme, the language and the account. A drawer on a narrow screen.
+ * The left column of the app: the logo (opens Projects), the account's projects, the agent's sessions by project,
+ * and below them the account with the settings icon. A drawer on a narrow screen.
  */
 @Component({
 	selector: 'app-sidebar',
@@ -57,37 +58,18 @@ const REFRESH_MS = 20_000;
 				</div>
 			</div>
 
-			<div class="px-3 pb-2 pt-1">
-				<button
-					class="theme-interactive theme-focus flex min-h-11 w-full items-center gap-3 rounded-xl bg-[var(--c-accent)] px-3 text-sm font-medium text-white hover:bg-[var(--c-accent-hover)] disabled:opacity-60"
-					[disabled]="!client() || creating()"
-					(click)="newSession()"
-					type="button"
-				>
-					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
-					{{ 'New session' | tr }}
-				</button>
-				@if (error()) {
-					<p class="mt-2 text-xs text-red-600" role="alert">{{ error() | tr }}</p>
-				}
-			</div>
+			@if (error()) {
+				<p class="px-4 pb-2 text-xs text-red-600" role="alert">{{ error() | tr }}</p>
+			}
 
-			<nav class="flex flex-col gap-0.5 px-3 pb-2" [attr.aria-label]="'Places' | tr">
-				<a class="side-link theme-interactive theme-focus" routerLink="/projects" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
-					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder_open</span>
-					{{ 'Projects' | tr }}
-				</a>
-				<a class="side-link theme-interactive theme-focus" routerLink="/remote" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
-					<span class="material-symbols-outlined text-[20px]" aria-hidden="true">devices</span>
-					{{ 'Remote launch' | tr }}
-				</a>
-				@if (host.available()) {
+			@if (host.available()) {
+				<nav class="flex flex-col gap-0.5 px-3 pb-2" [attr.aria-label]="'Places' | tr">
 					<a class="side-link theme-interactive theme-focus" routerLink="/computer" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">computer</span>
 						{{ host.place() | tr }}
 					</a>
-				}
-			</nav>
+				</nav>
+			}
 
 			<div class="flex min-h-0 flex-1 flex-col border-t border-[var(--c-border)] pt-2">
 				@if (client()) {
@@ -107,6 +89,19 @@ const REFRESH_MS = 20_000;
 				}
 
 				<div class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+					@if (projects().length) {
+						<nav class="flex flex-col gap-0.5" [attr.aria-label]="'Projects' | tr">
+							@for (project of projects(); track project.id) {
+								<a class="side-link theme-interactive theme-focus" [routerLink]="['/profile', project.id]" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
+									<span class="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">folder</span>
+									<span class="min-w-0 flex-1 truncate">{{ project.name }}</span>
+									@if (prefs.pinned().has(projectPin(project.id))) {
+										<span class="material-symbols-outlined shrink-0 text-[16px] text-[var(--c-text-muted)]" aria-hidden="true">push_pin</span>
+									}
+								</a>
+							}
+						</nav>
+					}
 					@for (group of groups(); track group.key) {
 						<p class="px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-[var(--c-text-muted)]">
 							{{ group.key === pinnedKey ? ('Pinned' | tr) : group.name || ('Sessions' | tr) }}
@@ -193,10 +188,8 @@ const REFRESH_MS = 20_000;
 					} @empty {
 						@if (client() && shell.loaded()) {
 							<p class="px-2 py-3 text-sm text-[var(--c-text-muted)]">
-								{{ search() ? ('No session matches.' | tr) : ('No sessions yet. Start one above.' | tr) }}
+								{{ search() ? ('No session matches.' | tr) : ('No sessions yet.' | tr) }}
 							</p>
-						} @else if (!client()) {
-							<p class="px-2 py-3 text-sm text-[var(--c-text-muted)]">{{ 'Connect an agent to see its sessions.' | tr }}</p>
 						}
 					}
 					@if (archivedCount()) {
@@ -210,41 +203,21 @@ const REFRESH_MS = 20_000;
 			</div>
 
 			<div class="flex flex-col gap-2 border-t border-[var(--c-border)] p-3">
-				@if (agent(); as info) {
-					<a class="side-agent theme-interactive theme-focus" routerLink="/connect" [attr.aria-label]="('Connected agent' | tr) + ' ' + info.agent.name + ', ' + info.model">
-						<span class="side-agent__dot" aria-hidden="true"></span>
-						<span class="min-w-0 flex-1">
-							<span class="block truncate text-sm font-medium text-[var(--c-text-strong)]">{{ info.agent.name }}</span>
-							<span class="block truncate text-xs text-[var(--c-text-muted)]">{{ info.model }}</span>
-						</span>
-					</a>
-				} @else {
-					<a class="side-link theme-interactive theme-focus" routerLink="/connect">
-						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">cable</span>
-						{{ 'Connect an agent' | tr }}
-					</a>
-				}
-
 				<div class="flex items-center gap-1">
 					@if (account(); as user) {
-						<a class="side-link theme-interactive theme-focus min-w-0 flex-1" routerLink="/profile" routerLinkActive="side-link--active" ariaCurrentWhenActive="page" [attr.aria-label]="('Profile and settings of' | tr) + ' ' + (user.name || user.email)">
+						<a class="side-link theme-interactive theme-focus min-w-0 flex-1" routerLink="/profile" routerLinkActive="side-link--active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" [attr.aria-label]="('Profile and settings of' | tr) + ' ' + (user.name || user.email)">
 							<wavatar [image]="user.photoUrl || undefined" [label]="user.name || user.email" />
 							<span class="truncate">{{ user.name || user.email }}</span>
 						</a>
 					} @else {
 						<a class="side-link theme-interactive theme-focus min-w-0 flex-1" routerLink="/profile">
-							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
-							{{ 'Settings' | tr }}
+							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_circle</span>
+							{{ 'Profile' | tr }}
 						</a>
 					}
-					<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="languageLabel()" (click)="nextLanguage()" type="button">
-						<span class="text-xs font-semibold uppercase">{{ languageCode() }}</span>
-					</button>
-					<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="modeLabel()" (click)="toggleMode()" type="button">
-						<!-- Both icons are rendered; the stylesheet shows the one for <html data-mode>, set before first paint. -->
-						<span class="side-mode side-mode--light material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
-						<span class="side-mode side-mode--dark material-symbols-outlined text-[20px]" aria-hidden="true">light_mode</span>
-					</button>
+					<a class="side-icon theme-interactive theme-focus" routerLink="/settings" routerLinkActive="side-link--active" ariaCurrentWhenActive="page" [attr.aria-label]="'Settings' | tr">
+						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+					</a>
 				</div>
 			</div>
 		</aside>
@@ -254,22 +227,21 @@ const REFRESH_MS = 20_000;
 export class SidebarComponent {
 	private readonly _store = inject(AiAgentStore);
 	private readonly _router = inject(Router);
-	private readonly _choice = inject(ChoiceService);
-	private readonly _theme = inject(ThemeService);
-	private readonly _translate = inject(TranslateService);
 	private readonly _languages = inject(LanguageService);
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
 	protected readonly shell = inject(ShellService);
+	private readonly _reviewSessions = inject(ReviewService).sessionIds;
+	private readonly _projects = inject(AccountProjectsService).projects;
+	protected readonly projectPin = projectPin;
+	protected readonly projects = computed(() => sidebarProjects(this._projects() ?? [], this.prefs.pinned()));
 	protected readonly prefs = inject(SessionPrefsService);
 	protected readonly pinnedKey = PINNED_KEY;
 	protected readonly host = inject(HostService);
 	protected readonly company = companyProfile;
 	protected readonly client = this._store.client;
-	protected readonly agent = this._store.info;
 	protected readonly account = inject(AuthService).account;
 	protected readonly search = signal('');
-	protected readonly creating = signal(false);
 	protected readonly error = signal('');
 	/** The session whose delete button was pressed once; a second press deletes it. */
 	protected readonly confirmDelete = signal('');
@@ -280,24 +252,16 @@ export class SidebarComponent {
 	protected readonly archivedCount = computed(() => this.shell.sessions().filter((item) => this.prefs.archived().has(item.id)).length);
 	protected readonly groups = computed(() =>
 		applySessionPrefs(
-			groupSessions(this.shell.sessions(), this.shell.projects(), this.search()),
+			groupSessions(
+				this.shell.sessions().filter((item) => !this._reviewSessions().has(item.id)),
+				this.shell.projects(),
+				this.search(),
+			),
 			this.prefs.pinned(),
 			this.prefs.archived(),
 			this.showArchived(),
 		),
 	);
-	protected readonly languageCode = computed(() => this._languages.language().toUpperCase());
-	protected readonly languageLabel = computed(() => {
-		this._languages.language();
-		return this._translate.translate('Switch language to')() + ' ' + this._next().nativeName;
-	});
-	protected readonly modeLabel = computed(() => {
-		this._languages.language();
-		return this._theme.mode() === 'dark'
-			? this._translate.translate('Switch to light mode')()
-			: this._translate.translate('Switch to dark mode')();
-	});
-
 	constructor() {
 		// The list follows the connection, every page change and a slow timer.
 		effect(() => {
@@ -321,31 +285,6 @@ export class SidebarComponent {
 
 	protected when(iso: string): string {
 		return whenLabel(iso, new Date(), this._languages.language());
-	}
-
-	protected async newSession() {
-		const client = this.client();
-
-		if (!client || this.creating()) {
-			return;
-		}
-
-		this.creating.set(true);
-		this.error.set('');
-
-		try {
-			const model = this._choice.model();
-			// An empty session that is there already is opened, so pressing the button twice leaves no empty ones behind.
-			const choice = chatToOpen((await client.listSessions()).sessions, model || this.agent()?.model);
-			const id = 'open' in choice ? choice.open : (await client.createSession(model ? { model } : {})).id;
-
-			await this._router.navigate(['/session', id]);
-			void this.shell.refresh();
-		} catch (error) {
-			this.error.set(agentError(error));
-		} finally {
-			this.creating.set(false);
-		}
 	}
 
 	protected openMenu(id: string) {
@@ -421,21 +360,5 @@ export class SidebarComponent {
 			this.closeMenu();
 			this.deleting.set(false);
 		}
-	}
-
-	protected toggleMode() {
-		this._theme.setMode(this._theme.mode() === 'dark' ? 'light' : 'dark');
-	}
-
-	protected nextLanguage() {
-		void this._translate.setLanguage(this._next().code);
-	}
-
-	private _next(): { code: string; nativeName: string } {
-		const all = this._languages.languages() as { code: string; nativeName?: string; name?: string }[];
-		const index = all.findIndex((item) => item.code === this._languages.language());
-		const next = all[(index + 1) % Math.max(all.length, 1)] ?? { code: 'en' };
-
-		return { code: next.code, nativeName: next.nativeName ?? next.name ?? next.code };
 	}
 }

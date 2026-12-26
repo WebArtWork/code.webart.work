@@ -19,11 +19,13 @@ Fixes every agent app needs go into the starter first, then come here.
   `--cors <origins>` or `WAW_CODE_CORS_ORIGINS`, both comma-separated)
 - Framework docs: https://ai.itkamianets.com/agents/waw-code
 
-**The principle: all logic lives in the agent; the app only uses it through the agent API.** Projects,
-sessions, tools and approvals belong to wawCode. The app shows them with the shared components of
+**The principle: agent work lives in the agent; the app only uses it through the agent API.** Sessions,
+tools and approvals belong to wawCode. The account's own projects (a name and the ids of their sessions)
+live in Firestore, so they can be made without an agent. The app shows them with the shared components of
 [`@wawjs/ai-ngx`](https://github.com/IT-Kamianets/ai-ngx) on
 [`@wawjs/ai-client`](https://github.com/IT-Kamianets/ai-client) and keeps only what is the user's:
-the Google account, settings and saved agent addresses.
+the Google account, settings, saved agent addresses and projects (a project's repositories, organizations
+and code reviews stay on the device).
 
 Kind of project (App ITKP rules, `frameworks/app/AGENTS.md`): an **app** with **prerendered public
 pages**. Built on the full [ngx-default](https://github.com/IT-Kamianets/ngx-default) template: the
@@ -79,12 +81,14 @@ Web app, or wawCode from a terminal:
 |---|---|---|---|
 | `/` | Landing: what the app does, how it works, Get started. | prerendered, indexed | none |
 | `/auth` | Sign in with Google (Firebase Auth popup; in the desktop app, the system browser). Goes back to `?next=` after sign-in. | prerendered, `noindex` | signed out |
-| `/connect` | In the desktop app, the agents running on this computer first (Use, no token to paste); `<ai-connect>` (address and token, then the agent card) plus the account's saved agent addresses: connect with this device's token or paste one, remove. | browser | signed in |
+| `/settings/devices` (`/connect`) | A tab of Settings; the address and token form opens with **Add a device** (or with `?next=`). In the desktop app, the agents running on this computer first (Use, no token to paste); the form (device name, address and token; the name is what the saved list shows), then `<ai-connect>`'s agent card, plus the account's saved agent addresses: connect with this device's token or paste one, remove. | browser | signed in |
 | `/desktop-auth` | Opened in the system browser by the desktop app: Google sign-in, then the tokens go back to the app's server on `127.0.0.1`. | browser, `noindex` | none |
-| `/projects` | `<ai-projects>`: the agent's projects and sessions (create, rename, delete, new session, move); new sessions run on the model chosen in settings. | browser | signed in, connected |
+| `/projects` | The account's projects (Firestore, no agent needed) as a list; with none it goes to `/create`. With an agent connected, `<ai-projects>` (the agent's projects and sessions) shows below. | browser | signed in |
+| `/create`, `/profile/:id` | `/create` asks for a name; `/profile/:id` lists the project's sessions (plus starts one), pull requests (only with repositories, looked up each time the project opens; **Code review** runs a session on the device that reads the diff, refuses every approval and is left out of the session lists, `feature/review/`; statuses: reviewing, no problems, changes needed, reviewed, failed, outdated) and repositories (plus opens `/profile/:id/repository`), and pins the project. `/profile/:id/repository` adds repositories: organizations and profiles added by name, one GitHub search across all of them (public, 20 newest), or a link for a private one. These and each project's repositories are kept on this device (`feature/github/`). `/profile/:id/session` creates a session on the connected device and notes it on the project, or shows the device onboarding. The sidebar shows up to 5 projects, or all the pinned ones when there are more (pins stay on the device). | browser | signed in |
 | `/session/:id` | `<ai-chat>`: streamed replies, tool calls, approvals, Stop. | browser | signed in, connected |
 | `/computer` | The agent host (`HostService.available()`): agents (install from the catalog or npm, start, stop, update, remove, provider, Ollama address, API keys, autostart, log). Desktop app: this computer, plus Ollama (install, start, downloaded and recommended models, downloads with progress). Server host: This server, signed in with the host key, plus the Domain section (connect, change or remove the domain; the server checks it and gets the certificate). The top bar links it when the host is available. | browser | signed in, or on a server host |
-| `/profile` | Google account and sign out; theme and language (synced to the account); the agent to work with (agents this desktop app runs, or the current connection) and the model for new sessions (from the agent's `GET /v1/models`); "forget token". | browser | signed in |
+| `/settings` | The gear icon beside the account in the sidebar: tabs for devices (`/settings/devices`), the agent (`/settings/agent`: the agent to work with, among those this desktop app runs or the current connection; the model for new sessions, from the agent's `GET /v1/models`; "forget token") and remote launch (`/settings/remote`, also `/remote`). | browser | signed in |
+| `/profile` | Google account and sign out; theme and language (synced to the account). | browser | signed in |
 | `/404`, `**` | Not found. | prerendered, `noindex` | none |
 
 ## Where things live
@@ -116,9 +120,12 @@ Web app, or wawCode from a terminal:
     the address (`savedAgentId`), so one address has one entry.
   - `agentApps/{appId}/users/{uid}/devices/{deviceId}` with `commands`, `sessions` and `sessions/{id}/log`: the remote launch relay (see `docs/relay.md`; rules in the `webart.work` repository, deployed).
   - Each Google account reads and writes only its own documents; the rules allow only these fields. A
-    new field needs a rule change first. The old `projects` rule stays for apps before 0.3.
-- **Projects and sessions belong to the agent** (`/v1/projects`, `/v1/sessions`). The app never stores
-  them.
+    new field needs a rule change first.
+  - `agentApps/{appId}/users/{uid}/projects/{id}`: `name`, `agentUrl`, `sessionIds`, `createdAt`,
+    `updatedAt` (`feature/projects/`). The rule requires a non-empty `agentUrl`, so a new project gets
+    `defaultAgentUrl`.
+- **Sessions belong to the agent** (`/v1/sessions`); the app keeps only their ids on a project. The agent's
+  own projects (`/v1/projects`) stay on the agent.
 - **The chosen model** is kept per agent address in this device's `localStorage` (`<appId>.models`); new
   sessions send it as `model`. The list comes from the agent, never from the app.
 - **Agents on this computer** (desktop app) are installed under the app's user data folder (`ai-host`),
@@ -205,8 +212,8 @@ check 375 px width (no horizontal scroll) and desktop.
 
 ## Known package gaps (worked around here)
 
-- `<ai-connect>` fills its form once and has no input for the address; the connect page re-creates it
-  when the connection changes and asks for a saved address's token in its own small form.
+- `<ai-connect>` has no field for a device name and no input for the address, so the connect page has its
+  own form (and a small one for a saved address's token); `<ai-connect>` shows only the connected agent.
 - The `translate` directive of `@wawjs/ngx-translate` does nothing during prerender; the `tr` pipe is used
   on prerendered pages.
 

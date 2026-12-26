@@ -1,5 +1,5 @@
 <div class="app-page grid max-w-2xl gap-6">
-	<h1 class="text-3xl font-semibold tracking-[-0.03em] text-[var(--c-text-strong)]" translate>
+	<h1 class="sr-only" translate>
 		Profile and settings
 	</h1>
 
@@ -92,159 +92,23 @@
 			</div>
 		</fieldset>
 
-		<div class="mt-6 grid gap-2">
-			<label class="text-sm font-medium text-[var(--c-text-strong)]" for="language" translate
-				>Language</label
-			>
-			<select
-				id="language"
-				class="theme-focus min-h-11 max-w-xs rounded-[var(--radius)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-[var(--c-text)]"
-				(change)="setLanguage($event)"
-			>
+		<fieldset class="mt-6">
+			<legend class="text-sm font-medium text-[var(--c-text-strong)]" translate>Language</legend>
+			<div class="mt-2 flex flex-wrap gap-2">
 				@for (item of languages(); track item.code) {
-					<option [value]="item.code" [selected]="item.code === language()">
+					<button
+						wbutton
+						[type]="item.code === language() ? 'primary' : 'secondary'"
+						[outlined]="item.code !== language()"
+						[attr.aria-pressed]="item.code === language()"
+						[attr.lang]="item.code"
+						[isMultipleClicksAllowed]="true"
+						(wClick)="setLanguage(item.code)"
+					>
 						{{ item.nativeName }}
-					</option>
-				}
-			</select>
-		</div>
-	</section>
-
-	<section class="app-card p-6" aria-labelledby="agent-title">
-		<h2
-			id="agent-title"
-			class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]"
-			translate
-		>
-			Agent
-		</h2>
-		@if (agent.info(); as info) {
-			<p class="mt-4 text-[var(--c-text-strong)]">
-				<span class="font-semibold">{{ info.agent.name }}</span>
-				<span class="text-sm text-[var(--c-text)]">
-					· <span class="mono">{{ info.model }}</span></span
-				>
-			</p>
-			<p class="mono mt-1 text-sm text-[var(--c-text)]">{{ agent.connection()?.url }}</p>
-		} @else if (agent.connection(); as saved) {
-			<p class="mt-4 text-sm text-[var(--c-text)]">
-				<span translate>Not connected. Saved address:</span>&ngsp;
-				<span class="mono">{{ saved.url }}</span>
-			</p>
-		} @else {
-			<p class="mt-4 text-sm text-[var(--c-text)]" translate>
-				No agent saved on this device.
-			</p>
-		}
-
-		@if (choice.options().length) {
-			<div class="mt-4 grid gap-2">
-				<label
-					class="text-sm font-medium text-[var(--c-text-strong)]"
-					for="agent-choice"
-					translate
-					>Agent to work with</label
-				>
-				<select
-					id="agent-choice"
-					class="theme-focus min-h-11 max-w-md rounded-[var(--radius)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-[var(--c-text)]"
-					[disabled]="switching()"
-					(change)="useAgent($event)"
-				>
-					@if (!agent.connected()) {
-						<option value="" selected translate>Choose an agent</option>
-					}
-					@for (option of choice.options(); track option.url) {
-						<option
-							[value]="option.url"
-							[selected]="agent.connected() && option.url === agent.connection()?.url"
-						>
-							{{ option.label }}{{ option.local ? ' · ' + localLabel() : '' }}
-						</option>
-					}
-				</select>
-			</div>
-		}
-		@if (switchError(); as message) {
-			<div class="app-alert mt-3" role="alert">
-				<span class="material-symbols-outlined text-[20px]" aria-hidden="true">error</span>
-				<p [translate]="message">{{ message }}</p>
-			</div>
-		}
-
-		@if (agent.connected()) {
-			<div class="mt-4 grid gap-2">
-				<label
-					class="text-sm font-medium text-[var(--c-text-strong)]"
-					for="model-choice"
-					translate
-					>Model for new sessions</label
-				>
-				<select
-					id="model-choice"
-					class="theme-focus min-h-11 max-w-md rounded-[var(--radius)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-[var(--c-text)]"
-					[disabled]="!choice.models()"
-					(change)="setModel($event)"
-				>
-					<option value="" [selected]="!choice.model()">
-						{{ defaultLabel()
-						}}{{
-							choice.models()?.default ? ' (' + choice.models()?.default + ')' : ''
-						}}
-					</option>
-					@for (model of otherModels(); track model.id) {
-						<option [value]="model.id" [selected]="model.id === choice.model()">
-							{{ model.label || model.id
-							}}{{ model.sizeBytes ? ' · ' + size(model.sizeBytes) : '' }}
-						</option>
-					}
-				</select>
-				@if (choice.modelsError(); as message) {
-					<p class="app-hint" [translate]="message">{{ message }}</p>
-				} @else {
-					<p class="app-hint" translate>
-						The agent lists the models its provider has. Sessions keep the model they
-						started with.
-					</p>
+					</button>
 				}
 			</div>
-		}
-
-		<div class="mt-4 flex flex-wrap gap-3">
-			@if (host.available()) {
-				<a
-					wbutton
-					type="secondary"
-					icon="computer"
-					[outlined]="true"
-					routerLink="/computer"
-				>
-					<span
-						[translate]="
-							host.server() ? 'Agents on this server' : 'Agents and models on this computer'
-						"
-					></span>
-				</a>
-			}
-			<a wbutton type="secondary" icon="cable" [outlined]="true" routerLink="/connect">
-				<span
-					[translate]="agent.info() ? 'Another agent by address' : 'Connect to an agent'"
-				></span>
-			</a>
-			@if (agent.connection()) {
-				<button wbutton type="danger" icon="key_off" [text]="true" (wClick)="forget()">
-					<span translate>Forget token on this device</span>
-				</button>
-			}
-		</div>
-		@if (forgotten()) {
-			<p class="app-hint mt-3" role="status" translate>
-				The address and token were removed from this device.
-			</p>
-		} @else {
-			<p class="app-hint mt-3" translate>
-				The token is kept on this device only and is sent only to the agent.
-			</p>
-		}
+		</fieldset>
 	</section>
 </div>

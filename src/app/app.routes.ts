@@ -45,19 +45,42 @@ export const routes: Routes = [
 				(m) => m.DesktopAuthComponent,
 			),
 	},
-	{
-		path: 'connect',
-		data: { meta: { title: 'Підключення до агента', robots: PRIVATE } },
-		canActivate: [signedInGuard],
-		loadComponent: () =>
-			import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
-	},
+	// The old addresses of the settings tabs; the query (?next=) is kept.
+	{ path: 'connect', pathMatch: 'full', redirectTo: 'settings/devices' },
+	{ path: 'remote', pathMatch: 'full', redirectTo: 'settings/remote' },
 	{
 		path: 'projects',
 		data: { meta: { title: 'Проєкти', robots: PRIVATE } },
-		canActivate: [signedInGuard, agentGuard],
+		canActivate: [signedInGuard],
 		loadComponent: () =>
 			import('./pages/projects/projects.component').then((m) => m.ProjectsComponent),
+	},
+	{
+		path: 'create',
+		data: { meta: { title: 'Новий проєкт', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
+	},
+	{
+		// A project's page; /profile alone is the account's.
+		path: 'profile/:id',
+		data: { meta: { title: 'Проєкт', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
+	},
+	{
+		path: 'profile/:id/session',
+		data: { meta: { title: 'Нова сесія', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () =>
+			import('./pages/project-session/project-session.component').then((m) => m.ProjectSessionComponent),
+	},
+	{
+		path: 'profile/:id/repository',
+		data: { meta: { title: 'Додати репозиторій', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () =>
+			import('./pages/project-repository/project-repository.component').then((m) => m.ProjectRepositoryComponent),
 	},
 	{
 		path: 'session/:id',
@@ -75,18 +98,39 @@ export const routes: Routes = [
 			import('./pages/computer/computer.component').then((m) => m.ComputerComponent),
 	},
 	{
-		// Remote launch: share this device's agent, or work with the agent of another device.
-		path: 'remote',
-		data: { meta: { title: 'Віддалений запуск', robots: PRIVATE } },
-		canActivate: [signedInGuard],
-		loadComponent: () => import('./pages/remote/remote.component').then((m) => m.RemoteComponent),
-	},
-	{
 		path: 'remote/:deviceId/:sessionId',
 		data: { meta: { title: 'Віддалена сесія', robots: PRIVATE } },
 		canActivate: [signedInGuard],
 		loadComponent: () =>
 			import('./pages/remote/remote-session.component').then((m) => m.RemoteSessionComponent),
+	},
+	{
+		path: 'settings',
+		canActivate: [signedInGuard],
+		loadComponent: () =>
+			import('./pages/settings/settings.component').then((m) => m.SettingsComponent),
+		children: [
+			{ path: '', pathMatch: 'full', redirectTo: 'devices' },
+			{
+				path: 'devices',
+				data: { meta: { title: 'Пристрої', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
+			},
+			{
+				path: 'agent',
+				data: { meta: { title: 'Агент', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/agent/agent.component').then((m) => m.AgentComponent),
+			},
+			{
+				// Remote launch: share this device's agent, or work with the agent of another device.
+				path: 'remote',
+				data: { meta: { title: 'Віддалений запуск', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/remote/remote.component').then((m) => m.RemoteComponent),
+			},
+		],
 	},
 	{
 		path: 'profile',
