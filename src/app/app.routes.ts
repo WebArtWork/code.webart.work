@@ -62,26 +62,36 @@ export const routes: Routes = [
 		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
 	},
 	{
-		// A project's page; /profile alone is the account's.
-		path: 'profile/:id',
-		data: { meta: { title: 'Проєкт', robots: PRIVATE } },
-		canActivate: [signedInGuard],
-		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
-	},
-	{
-		path: 'profile/:id/session',
-		data: { meta: { title: 'Нова сесія', robots: PRIVATE } },
-		canActivate: [signedInGuard],
-		loadComponent: () =>
-			import('./pages/project-session/project-session.component').then((m) => m.ProjectSessionComponent),
-	},
-	{
-		path: 'profile/:id/repository',
+		path: 'project/:id/repository',
 		data: { meta: { title: 'Додати репозиторій', robots: PRIVATE } },
 		canActivate: [signedInGuard],
 		loadComponent: () =>
 			import('./pages/project-repository/project-repository.component').then((m) => m.ProjectRepositoryComponent),
 	},
+	{
+		// A project's page; its sessions open in the second column.
+		path: 'project/:id',
+		data: { meta: { title: 'Проєкт', robots: PRIVATE } },
+		canActivate: [signedInGuard],
+		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
+		children: [
+			{
+				path: 'session',
+				data: { meta: { title: 'Нова сесія', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/project-session/project-session.component').then((m) => m.ProjectSessionComponent),
+			},
+			{
+				path: 'session/:id',
+				data: { column: true, meta: { title: 'Сесія', robots: PRIVATE } },
+				canActivate: [agentGuard],
+				loadComponent: () =>
+					import('./pages/session/session.component').then((m) => m.SessionComponent),
+			},
+		],
+	},
+	// The project pages were here before; /profile alone is the account's.
+	{ path: 'profile/:id', redirectTo: 'project/:id' },
 	{
 		path: 'session/:id',
 		data: { meta: { title: 'Сесія', robots: PRIVATE } },

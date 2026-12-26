@@ -1,9 +1,9 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField, required, submit } from '@angular/forms/signals';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
-import { map } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { GithubMemoryService } from '../../feature/github/github-memory.service';
 import { openPullRequests, type PullRequest } from '../../feature/github/github.api';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
@@ -16,11 +16,19 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 import { ProjectIssuesComponent } from './project-issues.component';
 import { PullReviewsComponent } from './pull-reviews.component';
 
-/** /create asks for a name; /profile/:id lists the project's sessions, pull requests with their reviews, issues and repositories. */
+/**
+ * /create asks for a name; /project/:id lists the project's sessions, pull requests with their reviews, issues and
+ * repositories, with the open session in a second column. A narrow screen shows one of the two.
+ */
 @Component({
-	imports: [ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, PullReviewsComponent, RouterLink, TrPipe],
+	imports: [ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, PullReviewsComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
+	host: { class: 'flex min-h-0 flex-1' },
 	template: `
-		<div class="app-page max-w-3xl">
+		<div
+			class="min-w-0 overflow-y-auto"
+			[class]="id() ? 'w-full px-4 py-6 lg:w-[42%] lg:min-w-80 lg:max-w-xl lg:shrink-0 lg:border-r lg:border-[var(--c-border)]' : 'app-page max-w-3xl'"
+			[class.max-lg:hidden]="sessionOpen()"
+		>
 			@if (account.error()) {
 				<p class="app-alert mb-4" role="alert">{{ account.error() | tr }}</p>
 			}
@@ -53,12 +61,12 @@ import { PullReviewsComponent } from './pull-reviews.component';
 				<section class="app-card mt-4 p-5">
 					<div class="flex items-center gap-2">
 						<h2 class="min-w-0 flex-1 text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Sessions' | tr }}</h2>
-						<a class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [routerLink]="['/profile', item.id, 'session']" [attr.aria-label]="'New session' | tr">
+						<a class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [routerLink]="['/project', item.id, 'session']" [attr.aria-label]="'New session' | tr">
 							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
 						</a>
 					</div>
 					@for (session of sessions(); track session.id) {
-						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="['/session', session.id]">
+						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="['/project', item.id, 'session', session.id]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
 							<span class="min-w-0 flex-1 truncate">{{ session.title || ('Untitled session' | tr) }}</span>
 						</a>
 					} @empty {
@@ -82,9 +90,9 @@ import { PullReviewsComponent } from './pull-reviews.component';
 							@let status = review ? reviewStatus(review, pull.headSha) : null;
 							<div class="border-b border-[var(--c-border)] py-1">
 								<div class="flex flex-wrap items-center gap-2">
-									<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 basis-60 items-center gap-3 rounded-xl px-2 text-sm" [href]="pull.url" target="_blank" rel="noopener">
-										<span class="min-w-0 flex-1 truncate">{{ pull.title }}</span>
-										<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ pull.repository }} #{{ pull.number }}</span>
+									<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 basis-60 flex-col justify-center rounded-xl px-2 py-1 text-sm" [href]="pull.url" target="_blank" rel="noopener">
+										<span class="line-clamp-2 break-words">{{ pull.title }}</span>
+										<span class="truncate text-xs text-[var(--c-text-muted)]">{{ pull.repository }} #{{ pull.number }}</span>
 									</a>
 									@if (status) {
 										<span class="app-badge" [class.app-badge--success]="status === 'passed'" role="status">{{ reviewLabels[status] | tr }}</span>
@@ -106,7 +114,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 								@if (noDevice() === pull.url) {
 									<p class="px-2 py-2 text-sm">
 										{{ 'Add a device to run a review.' | tr }}
-										<a class="theme-focus underline" routerLink="/settings/devices" [queryParams]="{ next: '/profile/' + item.id }">{{ 'Add a device' | tr }}</a>
+										<a class="theme-focus underline" routerLink="/settings/devices" [queryParams]="{ next: '/project/' + item.id }">{{ 'Add a device' | tr }}</a>
 									</p>
 								}
 								@if (review?.text) {
@@ -130,7 +138,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 				<section class="app-card mt-4 p-5">
 					<div class="flex items-center gap-2">
 						<h2 class="min-w-0 flex-1 text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Repositories' | tr }}</h2>
-						<a class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [routerLink]="['/profile', item.id, 'repository']" [attr.aria-label]="'Add repository' | tr">
+						<a class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [routerLink]="['/project', item.id, 'repository']" [attr.aria-label]="'Add repository' | tr">
 							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
 						</a>
 					</div>
@@ -149,6 +157,24 @@ import { PullReviewsComponent } from './pull-reviews.component';
 				<p class="text-sm">{{ 'Loading…' | tr }}</p>
 			}
 		</div>
+
+		@if (id()) {
+			<div class="flex min-h-0 min-w-0 flex-1 flex-col" [class.max-lg:hidden]="!sessionOpen()">
+				@if (sessionOpen()) {
+					<a class="theme-interactive theme-focus flex min-h-11 shrink-0 items-center gap-2 border-b border-[var(--c-border)] px-4 text-sm lg:hidden" [routerLink]="['/project', id()]">
+						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+						<span class="min-w-0 truncate">{{ project()?.name || ('Project' | tr) }}</span>
+					</a>
+				} @else {
+					<div class="m-auto p-6 text-center">
+						<span class="material-symbols-outlined text-[40px] text-[var(--c-text-muted)]" aria-hidden="true">forum</span>
+						<p class="mt-2 text-sm">{{ 'Choose a session or start a new one.' | tr }}</p>
+						<a class="mt-4" wbutton icon="add" [routerLink]="['/project', id(), 'session']">{{ 'New session' | tr }}</a>
+					</div>
+				}
+				<router-outlet />
+			</div>
+		}
 	`,
 })
 export class ProjectComponent {
@@ -164,6 +190,14 @@ export class ProjectComponent {
 	protected readonly id = toSignal(this._route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
 		initialValue: this._route.snapshot.paramMap.get('id') ?? '',
 	});
+	/** A session, or the start of one, is in the second column. */
+	protected readonly sessionOpen = toSignal(
+		this._router.events.pipe(
+			filter((event) => event instanceof NavigationEnd),
+			map(() => !!this._route.snapshot.firstChild),
+		),
+		{ initialValue: !!this._route.snapshot.firstChild },
+	);
 	protected readonly project = computed(() => this.account.projects()?.find((item) => item.id === this.id()));
 	/** The project's sessions that the connected device knows. */
 	protected readonly sessions = computed(() => {
@@ -264,7 +298,7 @@ export class ProjectComponent {
 				const id = await this.account.create(this._model().name);
 
 				if (id) {
-					await this._router.navigate(['/profile', id], { replaceUrl: true });
+					await this._router.navigate(['/project', id], { replaceUrl: true });
 				}
 			} catch (error) {
 				console.error(error);

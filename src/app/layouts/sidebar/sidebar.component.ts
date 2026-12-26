@@ -92,7 +92,7 @@ const REFRESH_MS = 20_000;
 					@if (projects().length) {
 						<nav class="flex flex-col gap-0.5" [attr.aria-label]="'Projects' | tr">
 							@for (project of projects(); track project.id) {
-								<a class="side-link theme-interactive theme-focus" [routerLink]="['/profile', project.id]" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
+								<a class="side-link theme-interactive theme-focus" [routerLink]="['/project', project.id]" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
 									<span class="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">folder</span>
 									<span class="min-w-0 flex-1 truncate">{{ project.name }}</span>
 									@if (prefs.pinned().has(projectPin(project.id))) {
@@ -125,7 +125,7 @@ const REFRESH_MS = 20_000;
 									} @else {
 										<a
 											class="side-session theme-interactive theme-focus min-w-0 flex-1"
-											[routerLink]="['/session', item.id]"
+											[routerLink]="accountProjects.sessionLink(item.id)"
 											routerLinkActive="side-session--active"
 											ariaCurrentWhenActive="page"
 										>
@@ -232,9 +232,9 @@ export class SidebarComponent {
 
 	protected readonly shell = inject(ShellService);
 	private readonly _reviewSessions = inject(ReviewService).sessionIds;
-	private readonly _projects = inject(AccountProjectsService).projects;
+	protected readonly accountProjects = inject(AccountProjectsService);
 	protected readonly projectPin = projectPin;
-	protected readonly projects = computed(() => sidebarProjects(this._projects() ?? [], this.prefs.pinned()));
+	protected readonly projects = computed(() => sidebarProjects(this.accountProjects.projects() ?? [], this.prefs.pinned()));
 	protected readonly prefs = inject(SessionPrefsService);
 	protected readonly pinnedKey = PINNED_KEY;
 	protected readonly host = inject(HostService);
@@ -349,8 +349,10 @@ export class SidebarComponent {
 			this.prefs.forget(id);
 
 			// Leave the page of a session that no longer exists.
-			if (this._router.url.startsWith(`/session/${id}`)) {
-				await this._router.navigate(['/projects']);
+			if (this._router.url.split(/[?#]/)[0].endsWith(`/session/${id}`)) {
+				const link = this.accountProjects.sessionLink(id);
+
+				await this._router.navigate(link[0] === '/project' ? link.slice(0, 2) : ['/projects']);
 			}
 
 			await this.shell.refresh();

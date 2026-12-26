@@ -29,12 +29,12 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 				</h1>
 				<button
 					class="theme-interactive theme-focus inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
-					[attr.aria-label]="(shell.panel() ? 'Hide details' : 'Show details') | tr"
-					[attr.aria-expanded]="shell.panel()"
-					(click)="shell.togglePanel()"
+					[attr.aria-label]="(panel() ? 'Hide details' : 'Show details') | tr"
+					[attr.aria-expanded]="panel()"
+					(click)="togglePanel()"
 					type="button"
 				>
-					<span class="material-symbols-outlined text-[22px]" aria-hidden="true">right_panel_{{ shell.panel() ? 'close' : 'open' }}</span>
+					<span class="material-symbols-outlined text-[22px]" aria-hidden="true">right_panel_{{ panel() ? 'close' : 'open' }}</span>
 				</button>
 			</header>
 			@if (missing()) {
@@ -57,17 +57,18 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 			}
 		</section>
 
-		@if (shell.panel()) {
+		@if (panel()) {
 			<aside
-				class="fixed inset-y-0 right-0 z-30 flex w-80 max-w-[90vw] flex-col gap-4 overflow-y-auto border-l border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-4 shadow-[var(--shadow-md)] xl:static xl:z-auto xl:shadow-none"
+				class="fixed inset-y-0 right-0 z-30 flex w-80 max-w-[90vw] flex-col gap-4 overflow-y-auto border-l border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-4 shadow-[var(--shadow-md)]"
+				[class]="column() ? '' : 'xl:static xl:z-auto xl:shadow-none'"
 				[attr.aria-label]="'Details' | tr"
 			>
-				<div class="flex items-center justify-between xl:hidden">
+				<div class="flex items-center justify-between" [class.xl:hidden]="!column()">
 					<h2 class="text-sm font-semibold text-[var(--c-text-strong)]">{{ 'Details' | tr }}</h2>
 					<button
 						class="theme-interactive theme-focus inline-flex h-9 w-9 items-center justify-center rounded-xl hover:bg-[var(--c-bg-tertiary)]"
 						[attr.aria-label]="'Hide details' | tr"
-						(click)="shell.togglePanel()"
+						(click)="togglePanel()"
 						type="button"
 					>
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
@@ -201,8 +202,10 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 	`,
 })
 export class SessionComponent {
-	/** From the route: /session/:id. */
+	/** From the route: /session/:id, or /project/:id/session/:id. */
 	readonly id = input.required<string>();
+	/** Beside a project (route data): the details lie over the page and start closed, as the chat has less room. */
+	readonly column = input(false);
 
 	protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly _agent = inject(AiAgentStore);
@@ -213,6 +216,8 @@ export class SessionComponent {
 	protected readonly copied = signal(false);
 
 	protected readonly shell = inject(ShellService);
+	private readonly _columnPanel = signal(false);
+	protected readonly panel = computed(() => (this.column() ? this._columnPanel() : this.shell.panel()));
 	protected readonly client = this._agent.client;
 	protected readonly attach = inject(AttachService);
 	/** The same client, that sends attachments along. */
@@ -282,6 +287,14 @@ export class SessionComponent {
 				untracked(() => void this._checkMissing(id));
 			}
 		});
+	}
+
+	protected togglePanel(): void {
+		if (this.column()) {
+			this._columnPanel.update((open) => !open);
+		} else {
+			this.shell.togglePanel();
+		}
 	}
 
 	private async _checkMissing(id: string): Promise<void> {

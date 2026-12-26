@@ -10,7 +10,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /**
- * A new session of a project: created on the connected device and opened at once. Without a device,
+ * A new session of a project, in its second column: created on the connected device and opened at once. Without a device,
  * the onboarding that leads to Settings, Devices, and back here.
  */
 @Component({
@@ -39,12 +39,12 @@ export class ProjectSessionComponent {
 	private readonly _projects = inject(AccountProjectsService);
 	private readonly _shell = inject(ShellService);
 	private readonly _start = inject(StartService);
-	private readonly _id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+	private readonly _id = inject(ActivatedRoute).snapshot.parent?.paramMap.get('id') ?? '';
 
 	/** Set when the user has left: a start still waiting then does nothing more. */
 	private _left = false;
 
-	protected readonly here = `/profile/${this._id}/session`;
+	protected readonly here = `/project/${this._id}/session`;
 	protected readonly noDevice = signal(false);
 	protected readonly error = signal('');
 
@@ -77,7 +77,7 @@ export class ProjectSessionComponent {
 				return;
 			}
 
-			await this._router.navigate(['/session', session.id], { replaceUrl: true });
+			await this._router.navigate(['/project', this._id, 'session', session.id], { replaceUrl: true });
 		} catch (error) {
 			this.error.set(agentError(error));
 		}
