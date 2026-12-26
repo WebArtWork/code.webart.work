@@ -1,3 +1,4 @@
+import { pullReviews, type PullReview, type RawComment, type RawReview, type RawReviewComment } from './github.reviews';
 import { REPOSITORY_LIMIT, searchQueries } from './github.utils';
 
 /** Public GitHub data, read without a token: 10 searches and 60 other requests a minute and an hour. */
@@ -14,6 +15,21 @@ export interface PullRequest {
 	repository: string;
 	url: string;
 	headSha: string;
+}
+
+export interface Issue {
+	title: string;
+	number: number;
+	repository: string;
+	url: string;
+	comments: number;
+	labels: string[];
+}
+
+/** What the repositories hold; those that cannot be read without access are named. */
+export interface Found<T> {
+	items: T[];
+	failed: string[];
 }
 
 export class GithubError extends Error {}
@@ -73,26 +89,56 @@ async function getAll<T>(path: string): Promise<T[]> {
 	return items;
 }
 
-/** The open pull requests of the repositories; those that cannot be read without access are named. */
-export async function openPullRequests(repositories: readonly string[]): Promise<{ pulls: PullRequest[]; failed: string[] }> {
+async function fromEach<T>(repositories: readonly string[], read: (repository: string) => Promise<T[]>): Promise<Found<T>> {
+	const results = await Promise.allSettled(repositories.map(read));
+
+	return {
+		items: results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])),
+		failed: repositories.filter((_, index) => results[index].status === 'rejected'),
+	};
+}
+
+export function openPullRequests(repositories: readonly string[]): Promise<Found<PullRequest>> {
 	type Item = { title: string; number: number; html_url: string; head: { sha: string } };
 
-	const results = await Promise.allSettled(
-		repositories.map(async (repository) =>
-			(await getAll<Item>(`/repos/${repository}/pulls?state=open`)).map((item) => ({
+	return fromEach(repositories, async (repository) =>
+		(await getAll<Item>(`/repos/${repository}/pulls?state=open`)).map((item) => ({
+			title: item.title,
+			number: item.number,
+			repository,
+			url: item.html_url,
+			headSha: item.head.sha,
+		})),
+	);
+}
+
+/** GitHub lists pull requests among the issues; they are left out. */
+export function openIssues(repositories: readonly string[]): Promise<Found<Issue>> {
+	type Item = { title: string; number: number; html_url: string; comments: number; labels: (string | { name?: string })[]; pull_request?: unknown };
+
+	return fromEach(repositories, async (repository) =>
+		(await getAll<Item>(`/repos/${repository}/issues?state=open`))
+			.filter((item) => !item.pull_request)
+			.map((item) => ({
 				title: item.title,
 				number: item.number,
 				repository,
 				url: item.html_url,
-				headSha: item.head.sha,
+				comments: item.comments,
+				labels: item.labels.map((label) => (typeof label === 'string' ? label : (label.name ?? ''))).filter(Boolean),
 			})),
-		),
 	);
+}
 
-	return {
-		pulls: results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])),
-		failed: repositories.filter((_, index) => results[index].status === 'rejected'),
-	};
+/** The reviews people and bots left on GitHub. Three requests, so they are read only when asked for. */
+export async function githubReviews(repository: string, number: number): Promise<PullReview[]> {
+	const [reviews, comments, conversation] = await Promise.all([
+		getAll<RawReview>(`/repos/${repository}/pulls/${number}/reviews?`),
+		getAll<RawReviewComment>(`/repos/${repository}/pulls/${number}/comments?`),
+		getAll<RawComment>(`/repos/${repository}/issues/${number}/comments?`),
+	]);
+
+	return pullReviews(reviews, comments, conversation);
 }
 
 /**

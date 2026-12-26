@@ -13,10 +13,12 @@ import { ReviewService } from '../../feature/review/review.service';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
+import { ProjectIssuesComponent } from './project-issues.component';
+import { PullReviewsComponent } from './pull-reviews.component';
 
-/** /create asks for a name; /profile/:id lists the project's sessions, pull requests and repositories. */
+/** /create asks for a name; /profile/:id lists the project's sessions, pull requests with their reviews, issues and repositories. */
 @Component({
-	imports: [ButtonDirective, InputComponent, FormField, RouterLink, TrPipe],
+	imports: [ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, PullReviewsComponent, RouterLink, TrPipe],
 	template: `
 		<div class="app-page max-w-3xl">
 			@if (account.error()) {
@@ -87,6 +89,16 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 									@if (status) {
 										<span class="app-badge" [class.app-badge--success]="status === 'passed'" role="status">{{ reviewLabels[status] | tr }}</span>
 									}
+									<button
+										class="theme-interactive theme-focus inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm"
+										[attr.aria-expanded]="opened().has(pull.url)"
+										[attr.aria-label]="('Reviews' | tr) + ' ' + pull.repository + ' #' + pull.number"
+										(click)="toggleReviews(pull.url)"
+										type="button"
+									>
+										{{ 'Reviews' | tr }}
+										<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ opened().has(pull.url) ? 'expand_less' : 'expand_more' }}</span>
+									</button>
 									<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="status === 'reviewing'" (wClick)="codeReview(pull)">
 										{{ (status && status !== 'reviewing' ? 'Review again' : 'Code review') | tr }}
 									</button>
@@ -100,6 +112,9 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 								@if (review?.text) {
 									<p class="mx-2 my-2 max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-[var(--c-bg-primary)] p-3 text-sm">{{ review!.status === 'failed' ? (review!.text | tr) : review!.text }}</p>
 								}
+								@if (opened().has(pull.url)) {
+									<app-pull-reviews class="block" [pull]="pull" />
+								}
 							</div>
 						} @empty {
 							<p class="text-sm text-[var(--c-text)]">{{ (pulls() ? 'No open pull requests.' : checking() ? 'Loading…' : 'Press refresh to look for open pull requests.') | tr }}</p>
@@ -108,6 +123,8 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 							<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Could not check' | tr }}: {{ unchecked().join(', ') }}</p>
 						}
 					</section>
+
+					<app-project-issues class="block" [repositories]="repositories()" />
 				}
 
 				<section class="app-card mt-4 p-5">
@@ -167,6 +184,8 @@ export class ProjectComponent {
 	protected readonly reviewLabels = REVIEW_LABELS;
 	/** The pull request whose review found no device. */
 	protected readonly noDevice = signal('');
+	/** The pull requests whose GitHub reviews are open. */
+	protected readonly opened = signal<ReadonlySet<string>>(new Set());
 	protected readonly saving = signal(false);
 	protected readonly error = signal('');
 	private readonly _model = signal({ name: '' });
@@ -194,6 +213,7 @@ export class ProjectComponent {
 				this.unchecked.set([]);
 				this.checking.set(false);
 				this.noDevice.set('');
+				this.opened.set(new Set());
 
 				if (repositories) {
 					void this.checkPulls();
@@ -206,13 +226,21 @@ export class ProjectComponent {
 		const check = ++this._check;
 
 		this.checking.set(true);
-		const { pulls, failed } = await openPullRequests(this.repositories());
+		const { items, failed } = await openPullRequests(this.repositories());
 
 		if (check === this._check) {
-			this.pulls.set(pulls);
+			this.pulls.set(items);
 			this.unchecked.set(failed);
 			this.checking.set(false);
 		}
+	}
+
+	protected toggleReviews(url: string): void {
+		this.opened.update((opened) => {
+			const next = new Set(opened);
+
+			return next.delete(url) ? next : next.add(url);
+		});
 	}
 
 	protected async codeReview(pull: PullRequest): Promise<void> {
