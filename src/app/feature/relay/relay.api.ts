@@ -41,6 +41,8 @@ function toDevice(item: QueryDocumentSnapshot<DocumentData>): RelayDevice {
 		agentName: text(data['agentName']),
 		allowRemoteApprovals: data['allowRemoteApprovals'] === true,
 		lastSeen: millis(data['lastSeen']),
+		...(typeof data['machineId'] === 'string' ? { machineId: data['machineId'] } : {}),
+		...(typeof data['usage'] === 'string' ? { usage: data['usage'] } : {}),
 	};
 }
 

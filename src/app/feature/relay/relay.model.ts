@@ -37,6 +37,10 @@ export interface RelayDevice {
 	allowRemoteApprovals: boolean;
 	/** ms since epoch of the last heartbeat, 0 when unknown. */
 	lastSeen: number;
+	/** The same for all agents of one computer (@wawjs/waw-code-device). */
+	machineId?: string;
+	/** The limits of the account behind the agent, as JSON (`parseUsage`). */
+	usage?: string;
 }
 
 export interface RelayCommand {

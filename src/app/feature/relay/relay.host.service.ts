@@ -1,9 +1,10 @@
 import { isPlatformBrowser } from '@angular/common';
-import { effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
+import { computed, effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 import { isDesktopApp } from '../auth/desktop-google-auth';
+import { DeviceService } from '../device/device.service';
 import { firestoreRelayStore } from './relay.api';
 import { RelayBridge } from './relay.bridge';
 import { cleanName, defaultDeviceName, defaultSharing, newId, type Decision, type PendingApproval } from './relay.model';
@@ -19,6 +20,7 @@ export type HostState = 'off' | 'starting' | 'on' | 'error';
 export class RelayHostService {
 	private readonly _auth = inject(AuthService);
 	private readonly _agent = inject(AiAgentStore);
+	private readonly _device = inject(DeviceService);
 	private readonly _browser = isPlatformBrowser(inject(PLATFORM_ID));
 	private readonly _prefix = `${environment.appId}.relay.`;
 	private _bridge: RelayBridge | null = null;
@@ -33,6 +35,8 @@ export class RelayHostService {
 	/** Approvals a remote turn waits for, to answer at this computer. */
 	readonly pending = signal<PendingApproval[]>([]);
 
+	private readonly _deviceShares = computed(() => this._device.shares(this._agent.connection()?.url ?? ''));
+
 	constructor() {
 		if (!this._browser) {
 			return;
@@ -42,7 +46,8 @@ export class RelayHostService {
 			const uid = this._auth.account()?.uid;
 			const client = this._agent.client();
 			const info = this._agent.info();
-			const on = this.sharing();
+			// The device in the background offers its agents itself: not twice.
+			const on = this.sharing() && !this._deviceShares();
 
 			this.allowRemoteApprovals();
 			this.deviceName();

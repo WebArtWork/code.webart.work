@@ -1,6 +1,8 @@
 import { Component, computed, effect, inject, input, numberAttribute, resource, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
+import { AgentSelectComponent } from '../../feature/choice/agent-select.component';
+import { REVIEWER } from '../../feature/choice/project-agents.service';
 import { githubErrorText, pullRequestDetails, type PullRequest } from '../../feature/github/github.api';
 import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
 import { ReviewService } from '../../feature/review/review.service';
@@ -10,7 +12,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 
 /** A pull request in the project's second column: what it changes, wawCode's review of it and the reviews on GitHub. */
 @Component({
-	imports: [ButtonDirective, GithubColumnComponent, PullReviewsComponent, RouterLink, TrPipe],
+	imports: [AgentSelectComponent, ButtonDirective, GithubColumnComponent, PullReviewsComponent, RouterLink, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<app-github-column
@@ -35,6 +37,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 						@if (status(); as current) {
 							<span class="app-badge" [class.app-badge--success]="current === 'passed'" role="status">{{ labels[current] | tr }}</span>
 						}
+						<app-agent-select [key]="reviewer" [label]="'Agent for reviews' | tr" />
 						<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="status() === 'reviewing'" (wClick)="codeReview(item)">
 							{{ (status() && status() !== 'reviewing' ? 'Review again' : 'Code review') | tr }}
 						</button>
@@ -77,6 +80,7 @@ export class ProjectPullComponent {
 	protected readonly router = inject(Router);
 	private readonly _reviews = inject(ReviewService);
 	protected readonly labels = REVIEW_LABELS;
+	protected readonly reviewer = REVIEWER;
 	protected readonly repository = computed(() => `${this.owner()}/${this.name()}`);
 	protected readonly details = resource({
 		params: () => ({ repository: this.repository(), number: this.number() }),
