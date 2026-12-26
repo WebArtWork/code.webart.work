@@ -20,7 +20,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 
 /**
  * /create asks for a name; /project/:id lists the project's sessions, pull requests with their reviews, issues and
- * repositories, with the open session in a second column. A narrow screen shows one of the two.
+ * repositories. A second column comes with an open session; a narrow screen shows one of the two.
  */
 @Component({
 	imports: [ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, PullReviewsComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
@@ -28,7 +28,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 	template: `
 		<div
 			class="min-w-0 overflow-y-auto"
-			[class]="id() ? 'w-full px-4 py-6 lg:w-[var(--lists-width)] lg:min-w-64' : 'app-page max-w-3xl'"
+			[class]="!id() ? 'app-page max-w-3xl' : sessionOpen() ? 'w-full px-4 py-6 lg:w-[var(--lists-width)] lg:min-w-64' : 'w-full px-4 py-6'"
 			[class.max-lg:hidden]="sessionOpen()"
 			[style.--lists-width]="split.value() + '%'"
 		>
@@ -162,19 +162,15 @@ import { PullReviewsComponent } from './pull-reviews.component';
 		</div>
 
 		@if (id()) {
-			<app-resizer class="hidden lg:block" unit="%" [size]="split" [attr.aria-label]="'Resize the columns' | tr" />
-			<div class="flex min-h-0 min-w-0 flex-1 flex-col lg:min-w-72" [class.max-lg:hidden]="!sessionOpen()">
+			@if (sessionOpen()) {
+				<app-resizer class="hidden lg:block" unit="%" [size]="split" [attr.aria-label]="'Resize the columns' | tr" />
+			}
+			<div [class]="sessionOpen() ? 'flex min-h-0 min-w-0 flex-1 flex-col lg:min-w-72' : 'hidden'">
 				@if (sessionOpen()) {
 					<a class="theme-interactive theme-focus flex min-h-11 shrink-0 items-center gap-2 border-b border-[var(--c-border)] px-4 text-sm lg:hidden" [routerLink]="['/project', id()]">
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
 						<span class="min-w-0 truncate">{{ project()?.name || ('Project' | tr) }}</span>
 					</a>
-				} @else {
-					<div class="m-auto p-6 text-center">
-						<span class="material-symbols-outlined text-[40px] text-[var(--c-text-muted)]" aria-hidden="true">forum</span>
-						<p class="mt-2 text-sm">{{ 'Choose a session or start a new one.' | tr }}</p>
-						<a class="mt-4" wbutton icon="add" [routerLink]="['/project', id(), 'session']">{{ 'New session' | tr }}</a>
-					</div>
 				}
 				<router-outlet />
 			</div>

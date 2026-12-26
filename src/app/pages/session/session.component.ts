@@ -36,6 +36,16 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 				>
 					<span class="material-symbols-outlined text-[22px]" aria-hidden="true">right_panel_{{ panel() ? 'close' : 'open' }}</span>
 				</button>
+				@if (column()) {
+					<!-- Back to the project alone; a narrow screen has its own link above. -->
+					<a
+						class="theme-interactive theme-focus inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)] max-lg:hidden"
+						[attr.aria-label]="'Close' | tr"
+						routerLink="../.."
+					>
+						<span class="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
+					</a>
+				}
 			</header>
 			@if (missing()) {
 				<div class="m-auto flex max-w-md flex-col items-center gap-4 p-6 text-center" role="alert">
