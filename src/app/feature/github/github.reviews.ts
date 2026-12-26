@@ -79,9 +79,16 @@ const TAGS = /<\/?(?:sub|sup|br|p|b|i|em|strong|img|div|span|h[1-6])\b[^>]*>/gi;
 
 const author = (user: User) => user?.login.replace(/\[bot\]$/, '') ?? 'ghost';
 
-/** A GitHub comment as plain text: no hidden notes, folded blocks, badges or Markdown marks around words. */
-export function plainText(markdown: string | null): string {
+/**
+ * A GitHub comment as plain text: no hidden notes, folded blocks, badges or Markdown marks around words.
+ * A description keeps what is in its folded blocks (`unfold`): there it is content, in bot comments it is not.
+ */
+export function plainText(markdown: string | null, unfold = false): string {
 	let text = (markdown ?? '').replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
+
+	if (unfold) {
+		text = text.replace(/<\/?(?:details|summary)\b[^>]*>/gi, '');
+	}
 
 	// Folded blocks can hold others, so the inner ones go first.
 	for (let before = ''; before !== text; ) {

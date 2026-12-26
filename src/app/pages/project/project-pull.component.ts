@@ -1,0 +1,115 @@
+import { Component, computed, effect, inject, input, numberAttribute, resource, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { ButtonDirective } from '@wawjs/ngx-ui';
+import { githubErrorText, pullRequestDetails, type PullRequest } from '../../feature/github/github.api';
+import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
+import { ReviewService } from '../../feature/review/review.service';
+import { TrPipe } from '../../shared/translate/tr.pipe';
+import { GithubColumnComponent } from './github-column.component';
+import { PullReviewsComponent } from './pull-reviews.component';
+
+/** A pull request in the project's second column: what it changes, wawCode's review of it and the reviews on GitHub. */
+@Component({
+	imports: [ButtonDirective, GithubColumnComponent, PullReviewsComponent, RouterLink, TrPipe],
+	host: { class: 'flex min-h-0 flex-1' },
+	template: `
+		<app-github-column
+			[name]="repository() + ' #' + number()"
+			[url]="'https://github.com/' + repository() + '/pull/' + number()"
+			[loading]="details.isLoading()"
+			[error]="error()"
+			[title]="pull()?.title ?? ''"
+			[state]="pull()?.state ?? 'open'"
+			[author]="pull()?.author ?? ''"
+			[createdAt]="pull()?.createdAt ?? ''"
+			(refresh)="details.reload()"
+		>
+			@if (pull(); as item) {
+				<p class="mt-2 break-words text-sm text-[var(--c-text-muted)]">
+					<span class="mono">{{ item.from }}</span> → <span class="mono">{{ item.into }}</span> · {{ item.files }} {{ 'files' | tr }} · +{{ item.additions }} −{{ item.deletions }}
+				</p>
+
+				<section class="app-card mt-4 p-4">
+					<div class="flex flex-wrap items-center gap-2">
+						<h2 class="column-title min-w-0 flex-1">{{ 'Review by wawCode' | tr }}</h2>
+						@if (status(); as current) {
+							<span class="app-badge" [class.app-badge--success]="current === 'passed'" role="status">{{ labels[current] | tr }}</span>
+						}
+						<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="status() === 'reviewing'" (wClick)="codeReview(item)">
+							{{ (status() && status() !== 'reviewing' ? 'Review again' : 'Code review') | tr }}
+						</button>
+					</div>
+					@if (noDevice()) {
+						<p class="mt-2 text-sm">
+							{{ 'Add a device to run a review.' | tr }}
+							<a class="theme-focus underline" routerLink="/settings/devices" [queryParams]="{ next: router.url }">{{ 'Add a device' | tr }}</a>
+						</p>
+					}
+					@if (review()?.text; as text) {
+						<p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ review()?.status === 'failed' ? (text | tr) : text }}</p>
+					} @else if (!status()) {
+						<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Reads the changes on your device and reports problems.' | tr }}</p>
+					}
+				</section>
+
+				<h2 class="column-title mb-2 mt-6">{{ 'Reviews on GitHub' | tr }}</h2>
+				<app-pull-reviews class="block" [pull]="item" />
+
+				<h2 class="column-title mb-2 mt-6">{{ 'Description' | tr }}</h2>
+				<p class="whitespace-pre-wrap break-words text-sm">{{ item.text || ('No description.' | tr) }}</p>
+			}
+		</app-github-column>
+	`,
+	styles: `
+		.column-title {
+			font-size: 0.875rem;
+			font-weight: 600;
+			color: var(--c-text-strong);
+		}
+	`,
+})
+export class ProjectPullComponent {
+	/** From the route: pull/:owner/:name/:number. */
+	readonly owner = input.required<string>();
+	readonly name = input.required<string>();
+	readonly number = input.required({ transform: numberAttribute });
+
+	protected readonly router = inject(Router);
+	private readonly _reviews = inject(ReviewService);
+	protected readonly labels = REVIEW_LABELS;
+	protected readonly repository = computed(() => `${this.owner()}/${this.name()}`);
+	protected readonly details = resource({
+		params: () => ({ repository: this.repository(), number: this.number() }),
+		loader: ({ params }) => pullRequestDetails(params.repository, params.number),
+	});
+	protected readonly pull = computed(() => (this.details.hasValue() ? this.details.value() : undefined));
+	protected readonly error = computed(() => (this.details.error() ? githubErrorText(this.details.error()) : ''));
+	protected readonly review = computed(() => this._reviews.review(this.pull()?.url ?? ''));
+	protected readonly status = computed(() => {
+		const review = this.review();
+		const pull = this.pull();
+
+		return review && pull ? reviewStatus(review, pull.headSha) : null;
+	});
+	/** The review found no device. */
+	protected readonly noDevice = signal(false);
+
+	constructor() {
+		// The router keeps this page when another pull request is opened.
+		effect(() => {
+			this.repository();
+			this.number();
+			untracked(() => this.noDevice.set(false));
+		});
+	}
+
+	protected async codeReview(pull: PullRequest): Promise<void> {
+		this.noDevice.set(false);
+
+		const started = await this._reviews.start(pull);
+
+		if (this.pull()?.url === pull.url) {
+			this.noDevice.set(!started);
+		}
+	}
+}

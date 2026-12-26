@@ -26,6 +26,7 @@ describe('plainText', () => {
 
 	it('leaves out hidden notes and folded blocks, also nested ones', () => {
 		expect(plainText('<!-- x -->\r\nFine.\n<details>a <details>b</details> c</details>\n')).toBe('Fine.');
+		expect(plainText('<details><summary>Log</summary>\nline</details>', true)).toBe('Log\nline');
 		expect(plainText(null)).toBe('');
 	});
 });

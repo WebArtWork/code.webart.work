@@ -1,11 +1,12 @@
 import { Component, computed, effect, input, signal, untracked } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { openIssues, type Issue } from '../../feature/github/github.api';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /** The open GitHub issues of a project's repositories. */
 @Component({
 	selector: 'app-project-issues',
-	imports: [TrPipe],
+	imports: [RouterLink, RouterLinkActive, TrPipe],
 	template: `
 		<section class="app-card mt-4 p-5">
 			<div class="flex items-center gap-2">
@@ -15,7 +16,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 				</button>
 			</div>
 			@for (issue of issues() ?? []; track issue.url) {
-				<a class="theme-interactive theme-focus flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 text-sm" [href]="issue.url" target="_blank" rel="noopener">
+				<a class="theme-interactive theme-focus flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 text-sm" [routerLink]="['/project', projectId(), 'issue', ...issue.repository.split('/'), issue.number]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
 					<span class="min-w-0 flex-1 basis-60 truncate">{{ issue.title }}</span>
 					@for (label of issue.labels; track $index) {
 						<span class="app-badge">{{ label }}</span>
@@ -30,7 +31,10 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 					<span class="text-xs text-[var(--c-text-muted)]">{{ issue.repository }} #{{ issue.number }}</span>
 				</a>
 			} @empty {
-				<p class="text-sm text-[var(--c-text)]">{{ (issues() ? 'No open issues.' : checking() ? 'Loading…' : 'Press refresh to look for open issues.') | tr }}</p>
+				<!-- When no repository answered, only the line below is true. -->
+				@if (!issues() || unchecked().length < repositories().length) {
+					<p class="text-sm text-[var(--c-text)]">{{ (issues() ? 'No open issues.' : checking() ? 'Loading…' : 'Press refresh to look for open issues.') | tr }}</p>
+				}
 			}
 			@if (unchecked().length) {
 				<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Could not check' | tr }}: {{ unchecked().join(', ') }}</p>
@@ -39,6 +43,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 	`,
 })
 export class ProjectIssuesComponent {
+	readonly projectId = input.required<string>();
 	readonly repositories = input.required<string[]>();
 	private readonly _repositoryList = computed(() => this.repositories().join(' '));
 

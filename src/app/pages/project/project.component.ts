@@ -16,20 +16,19 @@ import { resizableSize } from '../../shared/resizer/resizable-size';
 import { ResizerComponent } from '../../shared/resizer/resizer.component';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { ProjectIssuesComponent } from './project-issues.component';
-import { PullReviewsComponent } from './pull-reviews.component';
 
 /**
- * /create asks for a name; /project/:id lists the project's sessions, pull requests with their reviews, issues and
- * repositories. A second column comes with an open session; a narrow screen shows one of the two.
+ * /create asks for a name; /project/:id lists the project's sessions, pull requests, issues and repositories.
+ * A second column comes with an open session, pull request or issue; a narrow screen shows one of the two.
  */
 @Component({
-	imports: [ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, PullReviewsComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
+	imports: [ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<div
 			class="min-w-0 overflow-y-auto"
-			[class]="!id() ? 'app-page max-w-3xl' : sessionOpen() ? 'w-full px-4 py-6 lg:w-[var(--lists-width)] lg:min-w-64' : 'w-full px-4 py-6'"
-			[class.max-lg:hidden]="sessionOpen()"
+			[class]="!id() ? 'app-page max-w-3xl' : columnOpen() ? 'w-full px-4 py-6 lg:w-[var(--lists-width)] lg:min-w-64' : 'w-full px-4 py-6'"
+			[class.max-lg:hidden]="columnOpen()"
 			[style.--lists-width]="split.value() + '%'"
 		>
 			@if (account.error()) {
@@ -91,51 +90,32 @@ import { PullReviewsComponent } from './pull-reviews.component';
 						@for (pull of pulls() ?? []; track pull.url) {
 							@let review = reviews.review(pull.url);
 							@let status = review ? reviewStatus(review, pull.headSha) : null;
-							<div class="border-b border-[var(--c-border)] py-1">
-								<div class="flex flex-wrap items-center gap-2">
-									<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 basis-60 flex-col justify-center rounded-xl px-2 py-1 text-sm" [href]="pull.url" target="_blank" rel="noopener">
-										<span class="line-clamp-2 break-words">{{ pull.title }}</span>
-										<span class="truncate text-xs text-[var(--c-text-muted)]">{{ pull.repository }} #{{ pull.number }}</span>
-									</a>
-									@if (status) {
-										<span class="app-badge" [class.app-badge--success]="status === 'passed'" role="status">{{ reviewLabels[status] | tr }}</span>
-									}
-									<button
-										class="theme-interactive theme-focus inline-flex min-h-11 items-center gap-1 rounded-xl px-3 text-sm"
-										[attr.aria-expanded]="opened().has(pull.url)"
-										[attr.aria-label]="('Reviews' | tr) + ' ' + pull.repository + ' #' + pull.number"
-										(click)="toggleReviews(pull.url)"
-										type="button"
-									>
-										{{ 'Reviews' | tr }}
-										<span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ opened().has(pull.url) ? 'expand_less' : 'expand_more' }}</span>
-									</button>
-									<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="status === 'reviewing'" (wClick)="codeReview(pull)">
-										{{ (status && status !== 'reviewing' ? 'Review again' : 'Code review') | tr }}
-									</button>
-								</div>
-								@if (noDevice() === pull.url) {
-									<p class="px-2 py-2 text-sm">
-										{{ 'Add a device to run a review.' | tr }}
-										<a class="theme-focus underline" routerLink="/settings/devices" [queryParams]="{ next: '/project/' + item.id }">{{ 'Add a device' | tr }}</a>
-									</p>
+							<a
+								class="theme-interactive theme-focus flex min-h-11 items-center gap-2 rounded-xl px-2 py-1 text-sm"
+								[routerLink]="['/project', item.id, 'pull', ...pull.repository.split('/'), pull.number]"
+								routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium"
+								ariaCurrentWhenActive="page"
+							>
+								<span class="flex min-w-0 flex-1 flex-col">
+									<span class="line-clamp-2 break-words">{{ pull.title }}</span>
+									<span class="truncate text-xs text-[var(--c-text-muted)]">{{ pull.repository }} #{{ pull.number }}</span>
+								</span>
+								@if (status) {
+									<span class="app-badge" [class.app-badge--success]="status === 'passed'" role="status">{{ reviewLabels[status] | tr }}</span>
 								}
-								@if (review?.text) {
-									<p class="mx-2 my-2 max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-[var(--c-bg-primary)] p-3 text-sm">{{ review!.status === 'failed' ? (review!.text | tr) : review!.text }}</p>
-								}
-								@if (opened().has(pull.url)) {
-									<app-pull-reviews class="block" [pull]="pull" />
-								}
-							</div>
+							</a>
 						} @empty {
-							<p class="text-sm text-[var(--c-text)]">{{ (pulls() ? 'No open pull requests.' : checking() ? 'Loading…' : 'Press refresh to look for open pull requests.') | tr }}</p>
+							<!-- When no repository answered, only the line below is true. -->
+							@if (!pulls() || unchecked().length < repositories().length) {
+								<p class="text-sm text-[var(--c-text)]">{{ (pulls() ? 'No open pull requests.' : checking() ? 'Loading…' : 'Press refresh to look for open pull requests.') | tr }}</p>
+							}
 						}
 						@if (unchecked().length) {
 							<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Could not check' | tr }}: {{ unchecked().join(', ') }}</p>
 						}
 					</section>
 
-					<app-project-issues class="block" [repositories]="repositories()" />
+					<app-project-issues class="block" [projectId]="item.id" [repositories]="repositories()" />
 				}
 
 				<section class="app-card mt-4 p-5">
@@ -162,11 +142,11 @@ import { PullReviewsComponent } from './pull-reviews.component';
 		</div>
 
 		@if (id()) {
-			@if (sessionOpen()) {
+			@if (columnOpen()) {
 				<app-resizer class="hidden lg:block" unit="%" [size]="split" [attr.aria-label]="'Resize the columns' | tr" />
 			}
-			<div [class]="sessionOpen() ? 'flex min-h-0 min-w-0 flex-1 flex-col lg:min-w-72' : 'hidden'">
-				@if (sessionOpen()) {
+			<div [class]="columnOpen() ? 'flex min-h-0 min-w-0 flex-1 flex-col lg:min-w-72' : 'hidden'">
+				@if (columnOpen()) {
 					<a class="theme-interactive theme-focus flex min-h-11 shrink-0 items-center gap-2 border-b border-[var(--c-border)] px-4 text-sm lg:hidden" [routerLink]="['/project', id()]">
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
 						<span class="min-w-0 truncate">{{ project()?.name || ('Project' | tr) }}</span>
@@ -192,8 +172,8 @@ export class ProjectComponent {
 	});
 	/** The first column's share of the page, in percent. */
 	protected readonly split = resizableSize('project', { initial: 50, min: 20, max: 80 });
-	/** A session, or the start of one, is in the second column. */
-	protected readonly sessionOpen = toSignal(
+	/** A session, a pull request or an issue is in the second column. */
+	protected readonly columnOpen = toSignal(
 		this._router.events.pipe(
 			filter((event) => event instanceof NavigationEnd),
 			map(() => !!this._route.snapshot.firstChild),
@@ -218,10 +198,6 @@ export class ProjectComponent {
 	protected readonly reviews = inject(ReviewService);
 	protected readonly reviewStatus = reviewStatus;
 	protected readonly reviewLabels = REVIEW_LABELS;
-	/** The pull request whose review found no device. */
-	protected readonly noDevice = signal('');
-	/** The pull requests whose GitHub reviews are open. */
-	protected readonly opened = signal<ReadonlySet<string>>(new Set());
 	protected readonly saving = signal(false);
 	protected readonly error = signal('');
 	private readonly _model = signal({ name: '' });
@@ -248,8 +224,6 @@ export class ProjectComponent {
 				this.pulls.set(null);
 				this.unchecked.set([]);
 				this.checking.set(false);
-				this.noDevice.set('');
-				this.opened.set(new Set());
 
 				if (repositories) {
 					void this.checkPulls();
@@ -268,22 +242,6 @@ export class ProjectComponent {
 			this.pulls.set(items);
 			this.unchecked.set(failed);
 			this.checking.set(false);
-		}
-	}
-
-	protected toggleReviews(url: string): void {
-		this.opened.update((opened) => {
-			const next = new Set(opened);
-
-			return next.delete(url) ? next : next.add(url);
-		});
-	}
-
-	protected async codeReview(pull: PullRequest): Promise<void> {
-		this.noDevice.set('');
-
-		if (!(await this.reviews.start(pull))) {
-			this.noDevice.set(pull.url);
 		}
 	}
 

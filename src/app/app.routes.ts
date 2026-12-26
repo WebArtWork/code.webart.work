@@ -69,7 +69,7 @@ export const routes: Routes = [
 			import('./pages/project-repository/project-repository.component').then((m) => m.ProjectRepositoryComponent),
 	},
 	{
-		// A project's page; its sessions open in the second column.
+		// A project's page; its sessions, pull requests and issues open in the second column.
 		path: 'project/:id',
 		data: { meta: { title: 'Проєкт', robots: PRIVATE } },
 		canActivate: [signedInGuard],
@@ -87,6 +87,18 @@ export const routes: Routes = [
 				canActivate: [agentGuard],
 				loadComponent: () =>
 					import('./pages/session/session.component').then((m) => m.SessionComponent),
+			},
+			{
+				path: 'pull/:owner/:name/:number',
+				data: { meta: { title: 'Запит на злиття', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/project/project-pull.component').then((m) => m.ProjectPullComponent),
+			},
+			{
+				path: 'issue/:owner/:name/:number',
+				data: { meta: { title: 'Завдання', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/project/project-issue.component').then((m) => m.ProjectIssueComponent),
 			},
 		],
 	},
