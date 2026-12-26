@@ -12,6 +12,8 @@ import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
 import { ReviewService } from '../../feature/review/review.service';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
+import { resizableSize } from '../../shared/resizer/resizable-size';
+import { ResizerComponent } from '../../shared/resizer/resizer.component';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { ProjectIssuesComponent } from './project-issues.component';
 import { PullReviewsComponent } from './pull-reviews.component';
@@ -21,13 +23,14 @@ import { PullReviewsComponent } from './pull-reviews.component';
  * repositories, with the open session in a second column. A narrow screen shows one of the two.
  */
 @Component({
-	imports: [ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, PullReviewsComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
+	imports: [ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, PullReviewsComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<div
 			class="min-w-0 overflow-y-auto"
-			[class]="id() ? 'w-full px-4 py-6 lg:w-[42%] lg:min-w-80 lg:max-w-xl lg:shrink-0 lg:border-r lg:border-[var(--c-border)]' : 'app-page max-w-3xl'"
+			[class]="id() ? 'w-full px-4 py-6 lg:w-[var(--lists-width)] lg:min-w-64' : 'app-page max-w-3xl'"
 			[class.max-lg:hidden]="sessionOpen()"
+			[style.--lists-width]="split.value() + '%'"
 		>
 			@if (account.error()) {
 				<p class="app-alert mb-4" role="alert">{{ account.error() | tr }}</p>
@@ -159,7 +162,8 @@ import { PullReviewsComponent } from './pull-reviews.component';
 		</div>
 
 		@if (id()) {
-			<div class="flex min-h-0 min-w-0 flex-1 flex-col" [class.max-lg:hidden]="!sessionOpen()">
+			<app-resizer class="hidden lg:block" unit="%" [size]="split" [attr.aria-label]="'Resize the columns' | tr" />
+			<div class="flex min-h-0 min-w-0 flex-1 flex-col lg:min-w-72" [class.max-lg:hidden]="!sessionOpen()">
 				@if (sessionOpen()) {
 					<a class="theme-interactive theme-focus flex min-h-11 shrink-0 items-center gap-2 border-b border-[var(--c-border)] px-4 text-sm lg:hidden" [routerLink]="['/project', id()]">
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
@@ -190,6 +194,8 @@ export class ProjectComponent {
 	protected readonly id = toSignal(this._route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
 		initialValue: this._route.snapshot.paramMap.get('id') ?? '',
 	});
+	/** The first column's share of the page, in percent. */
+	protected readonly split = resizableSize('project', { initial: 50, min: 20, max: 80 });
 	/** A session, or the start of one, is in the second column. */
 	protected readonly sessionOpen = toSignal(
 		this._router.events.pipe(
