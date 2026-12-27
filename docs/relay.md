@@ -45,6 +45,6 @@ with `allowRemoteApprovals` has Approve and Deny buttons.
 ## Code reviews on a linked device
 
 A review is a `createSession` command and one `message` command with the diff. It needs a device that
-announces `maxPrompt` (70,000); an older one takes 8,000 characters and is told to update. A device with
+announces `maxPrompt` (70,000); an older one is told to update. A device with
 `maxPrompt` also carries out an `approval` command that denies, with remote approvals off, so a review
 refuses everything the agent asks for. Allowing still needs the setting on the device.

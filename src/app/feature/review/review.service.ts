@@ -7,7 +7,6 @@ import { agentError } from '../../shared/agent-error/agent-error';
 import { ChoiceService } from '../choice/choice.service';
 import { ProjectAgentsService, REVIEWER } from '../choice/project-agents.service';
 import { pullRequestChanges, type PullRequest } from '../github/github.api';
-import { OLD_MAX_PROMPT } from '../relay/relay.model';
 import { RelayRemoteService } from '../relay/relay.remote.service';
 import { StartService } from '../start/start.service';
 import { runRelayReview } from './relay-review';
@@ -108,7 +107,8 @@ export class ReviewService {
 				return this._remote.createSession(deviceId);
 			},
 			run: (sessionId, prompt) => {
-				if (prompt.length > (agent?.maxPrompt ?? OLD_MAX_PROMPT)) {
+				// A device that says no limit cannot take a diff, nor be refused an approval from here.
+				if (prompt.length > (agent?.maxPrompt ?? 0)) {
 					return Promise.reject(new Error('Update waw-code-device on that device to run reviews there.'));
 				}
 
