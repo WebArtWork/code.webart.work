@@ -42,6 +42,7 @@ export class RelayBridge {
 	private readonly _titled = new Set<string>();
 	private readonly _controllers = new Set<AbortController>();
 	private _heartbeat: ReturnType<typeof setInterval> | undefined;
+	private _retry: ReturnType<typeof setTimeout> | undefined;
 	private _stopWatching: (() => void) | undefined;
 	private _chain: Promise<void> = Promise.resolve();
 	private _last = 0;
@@ -58,21 +59,42 @@ export class RelayBridge {
 	async start(): Promise<void> {
 		this._stopped = false;
 		this._opts.onState?.('starting');
+		await this._open();
+	}
 
+	/** Lists the device and listens; tries again until it works, since the connection may be down at the start. */
+	private async _open(): Promise<void> {
 		try {
 			await this._announce();
+
+			if (this._stopped) {
+				return;
+			}
+
 			this._heartbeat = setInterval(
 				() => void this._announce().catch((error) => this._fail(error)),
 				this._opts.heartbeatMs ?? HEARTBEAT_MS,
 			);
-			this._stopWatching = await this._opts.store.watchCommands(
+			const stopWatching = await this._opts.store.watchCommands(
 				this._opts.device.id,
 				(commands, invalid) => this._onCommands(commands, invalid),
 				(error) => this._fail(error),
 			);
+
+			if (this._stopped) {
+				stopWatching();
+				return;
+			}
+
+			this._stopWatching = stopWatching;
 			this._opts.onState?.('on');
 		} catch (error) {
+			clearInterval(this._heartbeat);
 			this._fail(error);
+
+			if (!this._stopped) {
+				this._retry = setTimeout(() => void this._open(), this._opts.heartbeatMs ?? HEARTBEAT_MS);
+			}
 		}
 	}
 
@@ -80,6 +102,7 @@ export class RelayBridge {
 	async stop(): Promise<void> {
 		this._stopped = true;
 		clearInterval(this._heartbeat);
+		clearTimeout(this._retry);
 		this._stopWatching?.();
 		this._stopWatching = undefined;
 

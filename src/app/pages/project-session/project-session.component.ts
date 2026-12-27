@@ -59,7 +59,7 @@ export class ProjectSessionComponent {
 		try {
 			const connected = await this._start.connect();
 			// The agent chosen for this project, when it is another one.
-			const chosen = this._agents.agent(this._id);
+			const chosen = await this._agents.find(this._id);
 
 			if (chosen && chosen.url !== this._agent.connection()?.url) {
 				await this._choice.useAgent(chosen);

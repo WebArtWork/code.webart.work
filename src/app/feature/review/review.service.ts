@@ -43,7 +43,7 @@ export class ReviewService {
 
 		this._starting.add(pull.url);
 
-		const chosen = this._agents.agent(REVIEWER);
+		const chosen = await this._agents.find(REVIEWER);
 		// Another agent than the connected one reviews without a switch, on its own default model.
 		const other = chosen && chosen.url !== this._agent.connection()?.url ? new AgentClient(chosen) : null;
 		const client = other ?? (await this._start
