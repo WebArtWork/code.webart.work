@@ -71,3 +71,10 @@ export async function addProjectSession(owner: ProjectOwner, id: string, session
 
 	await updateDoc(doc(collection, id), { sessionIds: arrayUnion(sessionId), updatedAt: serverTimestamp() });
 }
+
+/** Deletes the project. Its sessions stay with the agents that ran them. */
+export async function deleteProject(owner: ProjectOwner, id: string): Promise<void> {
+	const [{ deleteDoc, doc }, collection] = await Promise.all([import('firebase/firestore'), _collection(owner)]);
+
+	await deleteDoc(doc(collection, id));
+}

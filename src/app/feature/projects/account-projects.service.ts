@@ -2,7 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { computed, effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { addProject, addProjectSession, watchProjects, type ProjectOwner } from './account-projects.api';
+import { addProject, addProjectSession, deleteProject, watchProjects, type ProjectOwner } from './account-projects.api';
 import { cleanProjectName, type AccountProject } from './account-projects.utils';
 
 const LOAD_ERROR = 'Projects could not be loaded. Check the connection and reload.';
@@ -86,6 +86,19 @@ export class AccountProjectsService {
 
 		if (uid) {
 			await addProjectSession(orgId ? { orgId } : { uid }, id, sessionId);
+		}
+	}
+
+	/** The account's own projects, and those of an organization it owns. */
+	canDelete(project: AccountProject): boolean {
+		return !project.orgId || this._organizations.organizations()?.find((item) => item.id === project.orgId)?.ownerUid === this._auth.account()?.uid;
+	}
+
+	async remove(project: AccountProject): Promise<void> {
+		const uid = this._auth.account()?.uid;
+
+		if (uid) {
+			await deleteProject(project.orgId ? { orgId: project.orgId } : { uid }, project.id);
 		}
 	}
 
