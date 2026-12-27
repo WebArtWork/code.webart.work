@@ -63,6 +63,17 @@ export const routes: Routes = [
 			import('./pages/projects/projects.component').then((m) => m.ProjectsComponent),
 		children: [
 			{
+				path: 'new-org',
+				data: { meta: { title: 'Нова організація', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/organization/organization-new.component').then((m) => m.OrganizationNewComponent),
+			},
+			{
+				path: 'new',
+				data: { meta: { title: 'Новий проєкт', robots: PRIVATE } },
+				loadComponent: () => import('./pages/projects/project-new.component').then((m) => m.ProjectNewComponent),
+			},
+			{
 				path: 'org/:orgId',
 				data: { meta: { title: 'Організація', robots: PRIVATE } },
 				loadComponent: () =>

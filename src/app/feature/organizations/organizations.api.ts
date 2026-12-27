@@ -75,10 +75,10 @@ export async function watchOrganizations(
 	);
 }
 
-export async function createOrganization(uid: string, email: string, name: string): Promise<void> {
+export async function createOrganization(uid: string, email: string, name: string): Promise<string> {
 	const [{ addDoc, serverTimestamp }, collection] = await Promise.all([import('firebase/firestore'), _collection()]);
 
-	await addDoc(collection, {
+	const added = await addDoc(collection, {
 		name,
 		ownerUid: uid,
 		ownerEmail: email,
@@ -86,6 +86,8 @@ export async function createOrganization(uid: string, email: string, name: strin
 		createdAt: serverTimestamp(),
 		updatedAt: serverTimestamp(),
 	});
+
+	return added.id;
 }
 
 export async function renameOrganization(id: string, name: string): Promise<void> {

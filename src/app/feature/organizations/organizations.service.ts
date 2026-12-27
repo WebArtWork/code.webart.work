@@ -31,11 +31,17 @@ export class OrganizationsService {
 		});
 	}
 
-	create(name: string): Promise<boolean> {
+	/** The new organization's id; empty when there is no name or it was not saved. */
+	async create(name: string): Promise<string> {
 		const account = this._auth.account();
 		const clean = cleanName(name);
+		let id = '';
 
-		return this._save(!!account?.email && !!clean, () => api.createOrganization(account!.uid, account!.email, clean));
+		await this._save(!!account?.email && !!clean, async () => {
+			id = await api.createOrganization(account!.uid, account!.email, clean);
+		});
+
+		return id;
 	}
 
 	rename(item: Organization, name: string): Promise<boolean> {
