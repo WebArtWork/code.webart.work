@@ -8,6 +8,8 @@ import type { SavedAgent } from '../../feature/saved-agents/saved-agents.interfa
 import { SavedAgentsService } from '../../feature/saved-agents/saved-agents.service';
 import { MachinesComponent } from '../../feature/relay/machines.component';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
+import { SharingComponent } from '../../feature/relay/sharing.component';
+import { isDesktopApp } from '../../feature/auth/desktop-google-auth';
 import { DeviceGuideComponent } from '../../feature/device/device-guide.component';
 import { DeviceComponent } from '../../feature/device/device.component';
 import { DeviceService } from '../../feature/device/device.service';
@@ -25,6 +27,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 		DeviceComponent,
 		DeviceGuideComponent,
 		MachinesComponent,
+		SharingComponent,
 		ButtonDirective,
 		InputComponent,
 		FormField,
@@ -42,6 +45,7 @@ export class ConnectComponent {
 	/** The guide is open: asked for, or a page that needs an agent sent the user here. */
 	protected readonly adding = signal(this._route.snapshot.queryParamMap.has('next'));
 	protected readonly host = inject(HostService);
+	protected readonly desktop = isDesktopApp();
 	protected readonly device = inject(DeviceService);
 	/** Agents this desktop app runs: connected without a token to paste. */
 	protected readonly localAgents = computed(() =>

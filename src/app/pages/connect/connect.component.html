@@ -64,6 +64,10 @@
 		<app-device (use)="useLocal({ name: $event.id, url: $event.url, token: $event.token })" />
 	}
 
+	@if (desktop) {
+		<app-sharing />
+	}
+
 	<app-machines />
 
 	@if (guide() || adding()) {

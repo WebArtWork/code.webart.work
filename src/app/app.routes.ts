@@ -54,7 +54,7 @@ export const routes: Routes = [
 	},
 	// The old addresses of the settings tabs; the query (?next=) is kept.
 	{ path: 'connect', pathMatch: 'full', redirectTo: 'settings/devices' },
-	{ path: 'remote', pathMatch: 'full', redirectTo: 'settings/remote' },
+	{ path: 'remote', pathMatch: 'full', redirectTo: 'settings/devices' },
 	{
 		path: 'projects',
 		data: { meta: { title: 'Проєкти', robots: PRIVATE } },
@@ -161,13 +161,7 @@ export const routes: Routes = [
 			},
 			// The Agent tab is gone: agents are chosen on their devices.
 			{ path: 'agent', redirectTo: 'devices' },
-			{
-				// Remote launch: share this device's agent, or work with the agent of another device.
-				path: 'remote',
-				data: { meta: { title: 'Віддалений запуск', robots: PRIVATE } },
-				loadComponent: () =>
-					import('./pages/remote/remote.component').then((m) => m.RemoteComponent),
-			},
+			{ path: 'remote', redirectTo: 'devices' },
 		],
 	},
 	{
