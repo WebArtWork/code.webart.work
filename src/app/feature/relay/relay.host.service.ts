@@ -35,7 +35,7 @@ export class RelayHostService {
 	/** Approvals a remote turn waits for, to answer at this computer. */
 	readonly pending = signal<PendingApproval[]>([]);
 
-	private readonly _deviceShares = computed(() => this._device.shares(this._agent.connection()?.url ?? ''));
+	private readonly _deviceShares = computed(() => this._device.shares(this._agent.connection()?.url ?? '', this._auth.account()?.email ?? ''));
 
 	constructor() {
 		if (!this._browser) {
@@ -46,7 +46,7 @@ export class RelayHostService {
 			const uid = this._auth.account()?.uid;
 			const client = this._agent.client();
 			const info = this._agent.info();
-			// The device in the background offers its agents itself: not twice.
+			// The device in the background offers its agents to this account itself: not twice.
 			const on = this.sharing() && !this._deviceShares();
 
 			this.allowRemoteApprovals();

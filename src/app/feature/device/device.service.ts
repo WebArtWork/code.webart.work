@@ -55,11 +55,11 @@ export class DeviceService {
 		await this._bridge('start');
 	}
 
-	/** True when the device itself offers this agent to the account's other devices. */
-	shares(url: string): boolean {
+	/** True when the device itself offers this agent to the other devices of this Google account. */
+	shares(url: string, email: string): boolean {
 		const state = this.state();
 
-		return !!state?.linked && [...state.accounts, ...state.agents].some((agent) => agent.url === url);
+		return !!state?.linked && !!email && state.linked.email.toLowerCase() === email.toLowerCase() && [...state.accounts, ...state.agents].some((agent) => agent.url === url);
 	}
 
 	addAccount(kind: AccountKind, name: string): Promise<boolean> {
