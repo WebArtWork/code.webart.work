@@ -153,12 +153,8 @@ export const routes: Routes = [
 				loadComponent: () =>
 					import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
 			},
-			{
-				path: 'agent',
-				data: { meta: { title: 'Агент', robots: PRIVATE } },
-				loadComponent: () =>
-					import('./pages/agent/agent.component').then((m) => m.AgentComponent),
-			},
+			// The Agent tab is gone: agents are chosen on their devices.
+			{ path: 'agent', redirectTo: 'devices' },
 			{
 				// Remote launch: share this device's agent, or work with the agent of another device.
 				path: 'remote',
