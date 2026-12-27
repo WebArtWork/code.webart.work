@@ -31,7 +31,7 @@
 		<ul class="mt-2 grid gap-1" role="list">
 			@for (project of projects(); track project.id) {
 				<li>
-					<a class="theme-interactive theme-focus flex min-h-11 items-center gap-3 rounded-xl px-2" [routerLink]="['/project', project.id]">
+					<a class="theme-interactive theme-focus flex min-h-11 items-center gap-3 rounded-xl px-2" [routerLink]="['/projects/project', project.id]">
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder</span>
 						<span class="min-w-0 flex-1 truncate">{{ project.name }}</span>
 					</a>

@@ -20,7 +20,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 const REFRESH_DELAY_MS = 800;
 
 /**
- * The account's projects and organizations, which need no agent. A second column shows an organization, or the form for a new organization or project.
+ * The account's projects and organizations, which need no agent. A second column shows an organization, a project, or the form for a new organization or project.
  * With an agent connected, its own projects and sessions (<ai-projects>) show below.
  */
 @Component({
@@ -72,8 +72,8 @@ const REFRESH_DELAY_MS = 800;
 				<ul class="grid gap-2" role="list">
 					@for (project of list; track project.id) {
 						@if (!project.orgId) {
-						<li class="app-card flex items-center gap-1 pr-2">
-							<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 items-center gap-3 px-4 py-3" [routerLink]="['/project', project.id]">
+						<li class="app-card flex items-center gap-1 overflow-hidden pr-2">
+							<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 items-center gap-3 px-4 py-3" [routerLink]="['/projects/project', project.id]" routerLinkActive="bg-[var(--c-bg-tertiary)]" ariaCurrentWhenActive="page">
 								<span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder</span>
 								<span class="min-w-0 flex-1 truncate font-medium text-[var(--c-text-strong)]">{{ project.name }}</span>
 							</a>

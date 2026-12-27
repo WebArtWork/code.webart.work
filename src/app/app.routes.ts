@@ -74,6 +74,11 @@ export const routes: Routes = [
 				loadComponent: () => import('./pages/projects/project-new.component').then((m) => m.ProjectNewComponent),
 			},
 			{
+				path: 'project/:projectId',
+				data: { meta: { title: 'Проєкт', robots: PRIVATE } },
+				loadComponent: () => import('./pages/projects/project-details.component').then((m) => m.ProjectDetailsComponent),
+			},
+			{
 				path: 'org/:orgId',
 				data: { meta: { title: 'Організація', robots: PRIVATE } },
 				loadComponent: () =>

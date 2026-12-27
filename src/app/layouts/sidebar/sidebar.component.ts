@@ -8,7 +8,7 @@ import { AuthService } from '../../feature/auth/auth.service';
 import { companyProfile } from '../../feature/company/company.data';
 import { HostService } from '../../feature/host/host.service';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
-import { projectPin, sidebarProjects, type AccountProject } from '../../feature/projects/account-projects.utils';
+import { projectPin, sidebarProjects } from '../../feature/projects/account-projects.utils';
 import { ReviewService } from '../../feature/review/review.service';
 import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
@@ -20,9 +20,6 @@ import { agentError } from '../../shared/agent-error/agent-error';
 
 /** How often the session list is read again while the app is open. */
 const REFRESH_MS = 20_000;
-/** The project of an address such as /project/abc/session/1; empty for other pages. */
-const projectIn = (url: string) => /^\/project\/([^/?#]+)/.exec(url)?.[1] ?? '';
-
 /**
  * The left column of the app: the logo (opens Projects), the account's projects, the agent's sessions by project,
  * and below them the account with the settings icon. A drawer on a narrow screen.
@@ -98,73 +95,13 @@ const projectIn = (url: string) => /^\/project\/([^/?#]+)/.exec(url)?.[1] ?? '';
 					@if (projects().length) {
 						<nav class="flex flex-col gap-0.5" [attr.aria-label]="'Projects' | tr">
 							@for (project of projects(); track project.id) {
-								<div class="relative flex items-center gap-1">
-									@if (renaming() === projectPin(project.id)) {
-										<form class="flex min-w-0 flex-1 items-center gap-1" (submit)="saveProjectName($event, project)">
-											<input
-												id="rename-{{ projectPin(project.id) }}"
-												class="min-h-10 min-w-0 flex-1 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-3 text-sm outline-none"
-												type="text"
-												maxlength="80"
-												[value]="project.name"
-												[attr.aria-label]="'Rename' | tr"
-												(keydown.escape)="renaming.set('')"
-											/>
-											<button class="side-icon theme-interactive theme-focus" [attr.aria-label]="'Rename' | tr" type="submit">
-												<span class="material-symbols-outlined text-[20px]" aria-hidden="true">check</span>
-											</button>
-										</form>
-									} @else {
-										<a class="side-link theme-interactive theme-focus min-w-0 flex-1" [routerLink]="['/project', project.id]" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
-											<span class="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">folder</span>
-											<span class="min-w-0 flex-1 truncate">{{ project.name }}</span>
-											@if (prefs.pinned().has(projectPin(project.id))) {
-												<span class="material-symbols-outlined shrink-0 text-[16px] text-[var(--c-text-muted)]" aria-hidden="true">push_pin</span>
-											}
-										</a>
-										<button
-											class="side-icon theme-interactive theme-focus"
-											[attr.aria-label]="('More actions' | tr) + ': ' + project.name"
-											[attr.aria-expanded]="menuFor() === projectPin(project.id)"
-											aria-haspopup="menu"
-											(click)="openMenu(projectPin(project.id))"
-											type="button"
-										>
-											<span class="material-symbols-outlined text-[20px]" aria-hidden="true">more_horiz</span>
-										</button>
-										@if (menuFor() === projectPin(project.id)) {
-											<button class="fixed inset-0 z-20 cursor-default" [attr.aria-label]="'Cancel' | tr" (click)="closeMenu()" type="button"></button>
-											<div class="absolute right-0 top-10 z-30 w-52 rounded-xl border border-[var(--c-border)] bg-[var(--c-bg-primary)] p-1 shadow-lg" role="menu" (keydown.escape)="closeMenu()">
-												@if (confirmDelete() === projectPin(project.id)) {
-													<p class="px-3 py-2 text-sm text-[var(--c-text-strong)]">{{ 'Delete project?' | tr }}</p>
-													<button class="side-link theme-interactive theme-focus w-full text-red-600" role="menuitem" [disabled]="deleting()" (click)="deleteProject(project)" type="button">
-														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
-														{{ 'Delete' | tr }}
-													</button>
-													<button class="side-link theme-interactive theme-focus w-full" role="menuitem" (click)="closeMenu()" type="button">
-														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-														{{ 'Cancel' | tr }}
-													</button>
-												} @else {
-													<button class="side-link theme-interactive theme-focus w-full" role="menuitem" (click)="startRename(projectPin(project.id))" type="button">
-														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit</span>
-														{{ 'Rename' | tr }}
-													</button>
-													<button class="side-link theme-interactive theme-focus w-full" role="menuitem" (click)="togglePinned(projectPin(project.id))" type="button">
-														<span class="material-symbols-outlined text-[20px]" aria-hidden="true">push_pin</span>
-														{{ (prefs.pinned().has(projectPin(project.id)) ? 'Unpin' : 'Pin') | tr }}
-													</button>
-													@if (accountProjects.canDelete(project)) {
-														<button class="side-link theme-interactive theme-focus w-full text-red-600" role="menuitem" (click)="confirmDelete.set(projectPin(project.id))" type="button">
-															<span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
-															{{ 'Delete' | tr }}
-														</button>
-													}
-												}
-											</div>
-										}
+								<a class="side-link theme-interactive theme-focus" [routerLink]="['/project', project.id]" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
+									<span class="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">folder</span>
+									<span class="min-w-0 flex-1 truncate">{{ project.name }}</span>
+									@if (prefs.pinned().has(projectPin(project.id))) {
+										<span class="material-symbols-outlined shrink-0 text-[16px] text-[var(--c-text-muted)]" aria-hidden="true">push_pin</span>
 									}
-								</div>
+								</a>
 							}
 						</nav>
 					}
@@ -303,15 +240,7 @@ export class SidebarComponent {
 	private readonly _reviewSessions = inject(ReviewService).sessionIds;
 	protected readonly accountProjects = inject(AccountProjectsService);
 	protected readonly projectPin = projectPin;
-	/** The project whose page is open; it is listed even when it is not among the ones shown. */
-	private readonly _openProject = signal(projectIn(this._router.url));
-	protected readonly projects = computed(() => {
-		const all = this.accountProjects.projects() ?? [];
-		const shown = sidebarProjects(all, this.prefs.pinned());
-		const open = all.find((item) => item.id === this._openProject());
-
-		return open && !shown.includes(open) ? [...shown, open] : shown;
-	});
+	protected readonly projects = computed(() => sidebarProjects(this.accountProjects.projects() ?? [], this.prefs.pinned()));
 	protected readonly prefs = inject(SessionPrefsService);
 	protected readonly pinnedKey = PINNED_KEY;
 	protected readonly host = inject(HostService);
@@ -348,7 +277,6 @@ export class SidebarComponent {
 
 		this._router.events.subscribe((event) => {
 			if (event instanceof NavigationEnd) {
-				this._openProject.set(projectIn(event.urlAfterRedirects));
 				this.shell.toggleDrawer(false);
 				void this.shell.refresh();
 			}
@@ -409,35 +337,6 @@ export class SidebarComponent {
 			this.error.set(agentError(error));
 		} finally {
 			this.renaming.set('');
-		}
-	}
-
-	protected async saveProjectName(event: Event, project: AccountProject) {
-		event.preventDefault();
-
-		const name = (event.target as HTMLFormElement).querySelector('input')?.value ?? '';
-
-		this.renaming.set('');
-		this.error.set('');
-
-		try {
-			await this.accountProjects.rename(project, name);
-		} catch (error) {
-			console.error(error);
-			this.error.set('Could not save the project. Try again.');
-		}
-	}
-
-	/** The page of a deleted project finds it gone and goes back to the list. */
-	protected async deleteProject(project: AccountProject) {
-		this.closeMenu();
-		this.error.set('');
-
-		try {
-			await this.accountProjects.remove(project);
-		} catch (error) {
-			console.error(error);
-			this.error.set('Could not delete the project. Try again.');
 		}
 	}
 
