@@ -474,5 +474,15 @@
 	"Could not delete the project. Try again.": "Не вдалося видалити проєкт. Спробуйте ще раз.",
 	"Open project": "Відкрити проєкт",
 	"No devices linked yet.": "Під’єднаних пристроїв ще немає.",
-	"Default": "Типова"
+	"Default": "Типова",
+	"New": "Нове",
+	"Planning": "Планування",
+	"In progress": "У роботі",
+	"In review": "На рев’ю",
+	"Testing": "Тестування",
+	"Done": "Завершено",
+	"Progress": "Поступ",
+	"State": "Стан",
+	"Could not load the progress of the issues.": "Не вдалося завантажити поступ завдань.",
+	"Could not save the progress. Try again.": "Не вдалося зберегти поступ. Спробуйте ще раз."
 }

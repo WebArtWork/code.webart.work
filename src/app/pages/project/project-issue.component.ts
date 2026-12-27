@@ -1,11 +1,17 @@
-import { Component, computed, input, numberAttribute, resource } from '@angular/core';
+import { Component, computed, inject, input, numberAttribute, resource } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { map, of } from 'rxjs';
 import { githubErrorText, issueDetails } from '../../feature/github/github.api';
+import { IssueProgressComponent } from '../../feature/issues/issue-progress.component';
+import { injectIssueStates } from '../../feature/issues/issue-states';
+import { issueKey } from '../../feature/issues/issue-state.utils';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { GithubColumnComponent } from './github-column.component';
 
 /** An issue in the project's second column: its labels, description and comments. */
 @Component({
-	imports: [GithubColumnComponent, TrPipe],
+	imports: [GithubColumnComponent, IssueProgressComponent, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<app-github-column
@@ -19,6 +25,12 @@ import { GithubColumnComponent } from './github-column.component';
 			[createdAt]="issue()?.createdAt ?? ''"
 			(refresh)="details.reload()"
 		>
+			@if (progress.error()) {
+				<p class="app-alert mt-3" role="alert">{{ progress.error() | tr }}</p>
+			}
+			@if (progress.states(); as states) {
+				<app-issue-progress class="mt-3" [state]="states[key()] ?? 'new'" (moved)="progress.save(key(), $event)" />
+			}
 			@if (issue(); as item) {
 				@if (item.labels.length) {
 					<p class="mt-2 flex flex-wrap gap-2">
@@ -52,6 +64,11 @@ export class ProjectIssueComponent {
 	readonly owner = input.required<string>();
 	readonly name = input.required<string>();
 	readonly number = input.required({ transform: numberAttribute });
+
+	/** The project of the page this column is in. */
+	private readonly _projectId = toSignal(inject(ActivatedRoute).parent?.paramMap.pipe(map((params) => params.get('id') ?? '')) ?? of(''), { initialValue: '' });
+	protected readonly progress = injectIssueStates(this._projectId);
+	protected readonly key = computed(() => issueKey(this.repository(), this.number()));
 
 	protected readonly repository = computed(() => `${this.owner()}/${this.name()}`);
 	protected readonly details = resource({
