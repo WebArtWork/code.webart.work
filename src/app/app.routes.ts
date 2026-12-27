@@ -45,6 +45,13 @@ export const routes: Routes = [
 				(m) => m.DesktopAuthComponent,
 			),
 	},
+	{
+		// Shows the code that links a server without a browser (waw-code-device link).
+		path: 'link-device',
+		data: { site: true, meta: { title: 'Під’єднати сервер', robots: PRIVATE } },
+		loadComponent: () =>
+			import('./pages/link-device/link-device.component').then((m) => m.LinkDeviceComponent),
+	},
 	// The old addresses of the settings tabs; the query (?next=) is kept.
 	{ path: 'connect', pathMatch: 'full', redirectTo: 'settings/devices' },
 	{ path: 'remote', pathMatch: 'full', redirectTo: 'settings/remote' },

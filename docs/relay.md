@@ -10,7 +10,7 @@ All under `agentApps/{appId}/users/{uid}/devices/{deviceId}`:
 
 | Path | Fields |
 | --- | --- |
-| `devices/{deviceId}` | `name`, `platform`, `agentName`, `allowRemoteApprovals`, `lastSeen` (server time, heartbeat each 30 s; online while younger than 90 s) |
+| `devices/{deviceId}` | `name`, `platform`, `agentName`, `allowRemoteApprovals`, `lastSeen` (server time, heartbeat each 30 s; online while younger than 90 s); optional `machineId` (the computer behind several agents) and `usage` (the account's limits as JSON, `parseUsage` in `feature/device/`), both written by `@wawjs/waw-code-device` |
 | `.../commands/{id}` | `type` (`message`, `approval`, `cancel`, `createSession`), `status` (`pending`, `running`, `done`, `error`), `sessionId`, `text`, `callId`, `decision`, `error`, `resultSessionId`, `createdAt`, `expireAt` |
 | `.../sessions/{sessionId}` | `title`, `updatedAt`, `expireAt` |
 | `.../sessions/{sessionId}/log/{entryId}` | `n` (order), `kind` (`user`, `event`), `type`, `text`, `json`, `expireAt` |
@@ -38,5 +38,5 @@ The queries need no composite index: `commands` filters on `status` only, `sessi
 
 `src/app/feature/relay/`: `relay.model.ts` (types, validation, log to transcript), `relay.bridge.ts`
 (host side, tested with `relay.memory-store.ts`), `relay.api.ts` (the Firestore store),
-`relay.host.service.ts` (this device as host), `relay.remote.service.ts` (the other devices). Screens:
+`relay.host.service.ts` (this device as host; it stays off while the background device offers the same agent), `relay.remote.service.ts` (the other devices). Screens:
 `/remote` and `/remote/:deviceId/:sessionId`.

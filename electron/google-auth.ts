@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { answerAttach, DESKTOP_ATTACH_URL } from './attach';
+import { answerDevice, DESKTOP_DEVICE_URL } from './device';
 import { deliverLanAddress, DESKTOP_LAN_URL } from './lan';
 
 /**
@@ -70,6 +71,8 @@ export function installDesktopGoogleAuth(window: BrowserWindow, appName: string)
 			deliverLanAddress(window);
 		} else if (url.startsWith(`${DESKTOP_ATTACH_URL}?`)) {
 			answerAttach(window, url);
+		} else if (url.startsWith(`${DESKTOP_DEVICE_URL}?`)) {
+			answerDevice(window, url);
 		} else if (/^(https?:|mailto:)/.test(url)) {
 			void shell.openExternal(url);
 		}

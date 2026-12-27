@@ -1,9 +1,11 @@
 import { isPlatformBrowser } from '@angular/common';
 import { computed, inject, PLATFORM_ID, Service, signal } from '@angular/core';
+import { AgentClient } from '@wawjs/ai-client';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { environment } from '../../../environments/environment';
 import { agentError } from '../../shared/agent-error/agent-error';
 import { ChoiceService } from '../choice/choice.service';
+import { ProjectAgentsService, REVIEWER } from '../choice/project-agents.service';
 import { pullRequestChanges, type PullRequest } from '../github/github.api';
 import { StartService } from '../start/start.service';
 import { reviewPrompt, reviewSessions, reviewVerdict, runReview, type Review } from './review.model';
@@ -16,6 +18,7 @@ import { reviewPrompt, reviewSessions, reviewVerdict, runReview, type Review } f
 export class ReviewService {
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _choice = inject(ChoiceService);
+	private readonly _agents = inject(ProjectAgentsService);
 	private readonly _start = inject(StartService);
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 	private readonly _key = `${environment.appId}.reviews`;
@@ -40,10 +43,15 @@ export class ReviewService {
 
 		this._starting.add(pull.url);
 
-		const client = await this._start
+		const chosen = await this._agents.find(REVIEWER);
+		// Another agent than the connected one reviews without a switch, on its own default model.
+		const other = chosen && chosen.url !== this._agent.connection()?.url ? new AgentClient(chosen) : null;
+		const client = other ?? (await this._start
 			.connect()
 			.then((connected) => (connected ? this._agent.client() : null))
-			.finally(() => this._starting.delete(pull.url));
+			.finally(() => this._starting.delete(pull.url)));
+
+		this._starting.delete(pull.url);
 
 		if (!client) {
 			return false;
@@ -59,7 +67,7 @@ export class ReviewService {
 
 				// The review belongs to the commit it reads, which may be newer than the list's.
 				review.headSha = headSha;
-				const model = this._choice.model();
+				const model = other ? '' : this._choice.model();
 				const session = await client.createSession(model ? { model } : {});
 
 				this._set(pull.url, { ...review, sessionId: session.id });

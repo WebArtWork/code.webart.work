@@ -4,6 +4,7 @@ import { form, FormField, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
 import { filter, map } from 'rxjs';
+import { AgentSelectComponent } from '../../feature/choice/agent-select.component';
 import { GithubMemoryService } from '../../feature/github/github-memory.service';
 import { openPullRequests, type PullRequest } from '../../feature/github/github.api';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
@@ -22,7 +23,7 @@ import { ProjectIssuesComponent } from './project-issues.component';
  * A second column comes with an open session, pull request or issue; a narrow screen shows one of the two.
  */
 @Component({
-	imports: [ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
+	imports: [AgentSelectComponent, ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<div
@@ -63,6 +64,7 @@ import { ProjectIssuesComponent } from './project-issues.component';
 				<section class="app-card mt-4 p-5">
 					<div class="flex items-center gap-2">
 						<h2 class="min-w-0 flex-1 text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Sessions' | tr }}</h2>
+						<app-agent-select [key]="item.id" [label]="'Agent for new sessions' | tr" />
 						<a class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [routerLink]="['/project', item.id, 'session']" [attr.aria-label]="'New session' | tr">
 							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
 						</a>
@@ -70,6 +72,9 @@ import { ProjectIssuesComponent } from './project-issues.component';
 					@for (session of sessions(); track session.id) {
 						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="['/project', item.id, 'session', session.id]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
 							<span class="min-w-0 flex-1 truncate">{{ session.title || ('Untitled session' | tr) }}</span>
+							@if (session.agent) {
+								<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ session.agent }}</span>
+							}
 						</a>
 					} @empty {
 						<p class="text-sm text-[var(--c-text)]">
@@ -181,11 +186,19 @@ export class ProjectComponent {
 		{ initialValue: !!this._route.snapshot.firstChild },
 	);
 	protected readonly project = computed(() => this.account.projects()?.find((item) => item.id === this.id()));
-	/** The project's sessions that the connected device knows. */
+	/** The project's sessions on the connected agent and on the other agents of this computer. */
 	protected readonly sessions = computed(() => {
 		const ids = new Set(this.project()?.sessionIds);
 
-		return this._shell.sessions().filter((item) => ids.has(item.id));
+		const connected = this._shell.sessions();
+		const known = new Set(connected.map((item) => item.id));
+
+		return [
+			...connected.map((item) => ({ ...item, agent: '' })),
+			...this._shell.others().filter(({ session }) => !known.has(session.id)).map(({ session, agent }) => ({ ...session, agent: agent.label })),
+		]
+			.filter((item) => ids.has(item.id))
+			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 	});
 	protected readonly repositories = computed(() => this._memory.repositories(this.id()));
 	private readonly _repositoryList = computed(() => this.repositories().join(' '));

@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { ChoiceService } from '../../feature/choice/choice.service';
+import { ProjectAgentsService } from '../../feature/choice/project-agents.service';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { StartService } from '../../feature/start/start.service';
@@ -36,6 +37,7 @@ export class ProjectSessionComponent {
 	private readonly _router = inject(Router);
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _choice = inject(ChoiceService);
+	private readonly _agents = inject(ProjectAgentsService);
 	private readonly _projects = inject(AccountProjectsService);
 	private readonly _shell = inject(ShellService);
 	private readonly _start = inject(StartService);
@@ -55,7 +57,15 @@ export class ProjectSessionComponent {
 
 	private async _open(): Promise<void> {
 		try {
-			const client = (await this._start.connect()) ? this._agent.client() : null;
+			const connected = await this._start.connect();
+			// The agent chosen for this project, when it is another one.
+			const chosen = await this._agents.find(this._id);
+
+			if (chosen && chosen.url !== this._agent.connection()?.url) {
+				await this._choice.useAgent(chosen);
+			}
+
+			const client = connected || chosen ? this._agent.client() : null;
 
 			if (this._left) {
 				return;

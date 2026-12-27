@@ -60,6 +60,10 @@
 		</section>
 	}
 
+	@if (device.available) {
+		<app-device (use)="useLocal({ name: $event.id, url: $event.url, token: $event.token })" />
+	}
+
 	@if (!adding()) {
 		<div>
 			<button wbutton icon="add" [isMultipleClicksAllowed]="true" (wClick)="adding.set(true)">

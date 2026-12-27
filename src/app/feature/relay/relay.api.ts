@@ -41,6 +41,8 @@ function toDevice(item: QueryDocumentSnapshot<DocumentData>): RelayDevice {
 		agentName: text(data['agentName']),
 		allowRemoteApprovals: data['allowRemoteApprovals'] === true,
 		lastSeen: millis(data['lastSeen']),
+		...(typeof data['machineId'] === 'string' ? { machineId: data['machineId'] } : {}),
+		...(typeof data['usage'] === 'string' ? { usage: data['usage'] } : {}),
 	};
 }
 
@@ -185,7 +187,7 @@ export function firestoreRelayStore(uid: string): RelayStore {
 				const batch = writeBatch(db);
 
 				for (const entry of entries.slice(start, start + BATCH)) {
-					batch.set(doc(list, newId('e')), defined({ ...entry, expireAt: expireAt() }));
+					batch.set(doc(list, `e${entry.n}`), defined({ ...entry, expireAt: expireAt() }));
 				}
 
 				await batch.commit();

@@ -2,6 +2,7 @@ import type { AgentClient, Event } from '@wawjs/ai-client';
 import {
 	coalesce,
 	FLUSH_MS,
+	LOG_TRIES,
 	HEARTBEAT_MS,
 	shrinkEvent,
 	type NewLogEntry,
@@ -42,6 +43,7 @@ export class RelayBridge {
 	private readonly _titled = new Set<string>();
 	private readonly _controllers = new Set<AbortController>();
 	private _heartbeat: ReturnType<typeof setInterval> | undefined;
+	private _retry: ReturnType<typeof setTimeout> | undefined;
 	private _stopWatching: (() => void) | undefined;
 	private _chain: Promise<void> = Promise.resolve();
 	private _last = 0;
@@ -58,21 +60,42 @@ export class RelayBridge {
 	async start(): Promise<void> {
 		this._stopped = false;
 		this._opts.onState?.('starting');
+		await this._open();
+	}
 
+	/** Lists the device and listens; tries again until it works, since the connection may be down at the start. */
+	private async _open(): Promise<void> {
 		try {
 			await this._announce();
+
+			if (this._stopped) {
+				return;
+			}
+
 			this._heartbeat = setInterval(
 				() => void this._announce().catch((error) => this._fail(error)),
 				this._opts.heartbeatMs ?? HEARTBEAT_MS,
 			);
-			this._stopWatching = await this._opts.store.watchCommands(
+			const stopWatching = await this._opts.store.watchCommands(
 				this._opts.device.id,
 				(commands, invalid) => this._onCommands(commands, invalid),
 				(error) => this._fail(error),
 			);
+
+			if (this._stopped) {
+				stopWatching();
+				return;
+			}
+
+			this._stopWatching = stopWatching;
 			this._opts.onState?.('on');
 		} catch (error) {
+			clearInterval(this._heartbeat);
 			this._fail(error);
+
+			if (!this._stopped) {
+				this._retry = setTimeout(() => void this._open(), this._opts.heartbeatMs ?? HEARTBEAT_MS);
+			}
 		}
 	}
 
@@ -80,6 +103,7 @@ export class RelayBridge {
 	async stop(): Promise<void> {
 		this._stopped = true;
 		clearInterval(this._heartbeat);
+		clearTimeout(this._retry);
 		this._stopWatching?.();
 		this._stopWatching = undefined;
 
@@ -170,6 +194,11 @@ export class RelayBridge {
 		try {
 			await store.updateCommand(device.id, command.id, { status: 'running' });
 
+			if (this._stopped) {
+				// Sharing ended while the update was on its way: nothing new starts.
+				throw new Error('Interrupted: sharing was turned off.');
+			}
+
 			switch (command.type) {
 				case 'createSession': {
 					const session = await client.createSession(
@@ -217,6 +246,21 @@ export class RelayBridge {
 		}
 	}
 
+	/** Writes to the log, a few times when the connection fails: entries have their number, so a repeat changes nothing. */
+	private async _append(sessionId: string, entries: NewLogEntry[]): Promise<void> {
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await this._opts.store.appendLog(this._opts.device.id, sessionId, entries);
+			} catch (error) {
+				if (attempt === LOG_TRIES || this._stopped) {
+					throw error;
+				}
+
+				await new Promise((resolve) => setTimeout(resolve, 2 ** attempt * (this._opts.flushMs ?? FLUSH_MS)));
+			}
+		}
+	}
+
 	/** Sends the prompt to the agent and writes the whole turn to the session's log. */
 	private async _turn(command: RelayCommand) {
 		const { store, client, device } = this._opts;
@@ -228,10 +272,14 @@ export class RelayBridge {
 
 		this._controllers.add(controller);
 
+		let lost: unknown;
 		const write = (entries: NewLogEntry[]) => {
 			this._chain = this._chain
-				.then(() => store.appendLog(device.id, sessionId, entries))
-				.catch((error) => this._fail(error));
+				.then(() => this._append(sessionId, entries))
+				.catch((error) => {
+					lost = error;
+					this._fail(error);
+				});
 
 			return this._chain;
 		};
@@ -261,6 +309,8 @@ export class RelayBridge {
 		let ended = false;
 
 		try {
+			controller.signal.throwIfAborted();
+
 			for await (const event of client.sendMessage(sessionId, text, controller.signal)) {
 				buffer.push(event);
 
@@ -315,6 +365,10 @@ export class RelayBridge {
 					}
 				}
 			});
+		}
+
+		if (lost && !this._stopped) {
+			throw new Error(`A part of the answer could not be sent here (${message(lost)}). It is complete on the computer.`);
 		}
 	}
 }

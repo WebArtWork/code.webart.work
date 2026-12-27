@@ -7,6 +7,8 @@ import { TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
 import type { SavedAgent } from '../../feature/saved-agents/saved-agents.interface';
 import { SavedAgentsService } from '../../feature/saved-agents/saved-agents.service';
+import { DeviceComponent } from '../../feature/device/device.component';
+import { DeviceService } from '../../feature/device/device.service';
 import { HostService } from '../../feature/host/host.service';
 import { environment } from '../../../environments/environment';
 import type { HostAgent } from '@wawjs/ai-host';
@@ -29,6 +31,7 @@ function isAddress(value: string): boolean {
 	imports: [
 		RouterLink,
 		AiConnectComponent,
+		DeviceComponent,
 		ButtonDirective,
 		InputComponent,
 		FormField,
@@ -48,6 +51,7 @@ export class ConnectComponent {
 	/** This app's origin: `waw-code --serve` allows http://localhost:4200, other origins need --cors. */
 	protected readonly origin = typeof location === 'undefined' ? '' : location.origin;
 	protected readonly host = inject(HostService);
+	protected readonly device = inject(DeviceService);
 	/** Agents this desktop app runs: connected without a token to paste. */
 	protected readonly localAgents = computed(() =>
 		(this.host.agents() ?? []).filter((item) => item.running),
@@ -93,7 +97,7 @@ export class ConnectComponent {
 		void this.host.start();
 	}
 
-	protected async useLocal(item: HostAgent): Promise<void> {
+	protected async useLocal(item: Pick<HostAgent, 'name' | 'url' | 'token'>): Promise<void> {
 		this.busyId.set(item.name);
 		this.itemError.set(null);
 		try {
