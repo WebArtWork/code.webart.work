@@ -8,7 +8,7 @@ import { AgentSelectComponent } from '../../feature/choice/agent-select.componen
 import { GithubMemoryService } from '../../feature/github/github-memory.service';
 import { openPullRequests, type PullRequest } from '../../feature/github/github.api';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
-import { projectPin, type AccountProject } from '../../feature/projects/account-projects.utils';
+import { projectPin } from '../../feature/projects/account-projects.utils';
 import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
 import type { RelaySessionInfo } from '../../feature/relay/relay.model';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
@@ -50,9 +50,6 @@ import { ProjectIssuesComponent } from './project-issues.component';
 					</div>
 				</form>
 			} @else if (project(); as item) {
-				@if (error()) {
-					<p class="app-alert mb-4" role="alert">{{ error() | tr }}</p>
-				}
 				<div class="flex items-center gap-2">
 					<h1 class="min-w-0 flex-1 truncate text-2xl font-semibold text-[var(--c-text-strong)]">{{ item.name }}</h1>
 					<button
@@ -64,16 +61,6 @@ import { ProjectIssuesComponent } from './project-issues.component';
 					>
 						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">push_pin</span>
 					</button>
-					@if (account.canDelete(item)) {
-						@if (deleting() === item.id) {
-							<button wbutton type="danger" [outlined]="true" (wClick)="remove(item)">{{ 'Delete for good' | tr }}</button>
-							<button wbutton type="secondary" [text]="true" (wClick)="deleting.set('')">{{ 'Cancel' | tr }}</button>
-						} @else {
-							<button class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [attr.aria-label]="'Delete' | tr" (click)="deleting.set(item.id)" type="button">
-								<span class="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
-							</button>
-						}
-					}
 				</div>
 
 				<section class="app-card mt-4 p-5">
@@ -292,22 +279,6 @@ export class ProjectComponent {
 				}
 			});
 		});
-	}
-
-	/** The project whose delete waits for a second press. */
-	protected readonly deleting = signal('');
-
-	/** The page then finds its project gone and goes back to the list. */
-	protected async remove(item: AccountProject): Promise<void> {
-		this.deleting.set('');
-		this.error.set('');
-
-		try {
-			await this.account.remove(item);
-		} catch (error) {
-			console.error(error);
-			this.error.set('Could not delete the project. Try again.');
-		}
 	}
 
 	protected async checkPulls(): Promise<void> {

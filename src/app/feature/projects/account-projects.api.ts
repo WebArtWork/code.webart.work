@@ -78,3 +78,9 @@ export async function deleteProject(owner: ProjectOwner, id: string): Promise<vo
 
 	await deleteDoc(doc(collection, id));
 }
+
+export async function renameProject(owner: ProjectOwner, id: string, name: string): Promise<void> {
+	const [{ doc, serverTimestamp, updateDoc }, collection] = await Promise.all([import('firebase/firestore'), _collection(owner)]);
+
+	await updateDoc(doc(collection, id), { name, updatedAt: serverTimestamp() });
+}

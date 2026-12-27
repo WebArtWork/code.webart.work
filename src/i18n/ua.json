@@ -469,5 +469,6 @@
 	"Members see a device listed here. They cannot use it.": "Учасники бачать пристрій у цьому списку. Користуватися ним вони не можуть.",
 	"No devices listed yet.": "Пристроїв у списку ще немає.",
 	"List": "Додати в список",
-	"Could not delete the project. Try again.": "Не вдалося видалити проєкт. Спробуйте ще раз."
+	"Could not delete the project. Try again.": "Не вдалося видалити проєкт. Спробуйте ще раз.",
+	"Delete project?": "Видалити проєкт?"
 }
