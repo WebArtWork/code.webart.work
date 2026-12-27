@@ -19,33 +19,11 @@ the starter's commits, and starter updates are merged in.
 computer), then **Use**. Choose the model for new sessions in Profile and settings. Installing needs
 [Node.js 24](https://nodejs.org) with npm on the computer.
 
-**Web app, or wawCode from a terminal**:
+**Web app**: sign in at https://code.webart.work with Google, add a device (Settings, Devices), pick a
+project and start a session. A device is added in the desktop app (**Connect to my account**) or with
+[`@wawjs/waw-code-device`](https://github.com/WebArtWork/waw-code-device). No address or token to type.
 
-1. Install wawCode (Node.js 24 or newer), then start it in the repository or workspace to work on:
-
-   ```bash
-   npm install -g @wawjs/waw-code
-   waw-code --serve      # http://127.0.0.1:53012 and a token
-   ```
-
-2. Open https://code.webart.work or the desktop app, or run it locally:
-
-   ```bash
-   npm install
-   npm start             # http://localhost:4200
-   ```
-
-3. Sign in with Google, paste the address and token, pick a project and start a session.
-
-`waw-code --serve` allows `http://localhost:4200`. For the site and the desktop app, allow their origins
-with `--cors` or `WAW_CODE_CORS_ORIGINS` (both take a comma-separated list):
-
-```bash
-waw-code --serve --cors https://code.webart.work,capacitor-electron://localhost
-```
-
-The token stays on your device. Theme, language and your agent addresses (never tokens) are saved to
-your Google account; projects and sessions are kept by wawCode itself.
+For UI work run `npm install`, then `npm start` (http://localhost:4200).
 
 ## What the app does
 
@@ -53,8 +31,7 @@ wawCode does the work and keeps the data; the app shows it.
 
 - **Landing page**: public and prerendered with its SEO tags, sitemap and social image.
 - **Sign in** with Google. Theme, language and your agent addresses follow you to every device.
-- **Connect**: enter the wawCode address and the token it printed, or pick a saved address. The app calls
-  `GET /v1/info` and shows the agent, its model and its tools.
+- **Devices**: the computers and servers linked to your account, with their agents and limits.
 - **Projects**: wawCode's projects and sessions. Create, rename and delete projects, start sessions,
   move sessions between projects.
 - **Session**: send a task and watch the turn stream in: reply text, tool calls, results, and an approval

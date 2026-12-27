@@ -55,11 +55,9 @@ installs nginx, the `ai-host` service and this web app (from `gh-pages`). Open `
 sign in with the host key it prints, install wawCode, give it `ANTHROPIC_API_KEY`, then connect the domain
 in the Domain section (an A record first). Chats then run on the server at `/agents/waw-code`.
 
-Web app, or wawCode from a terminal:
-
-1. In the repository or workspace to work on: `waw-code --serve`. It prints the address and token.
-2. `npm start` here, open http://localhost:4200, sign in with Google, paste the address and token.
-3. Pick or create a project, start a session in it, and give wawCode a task.
+Web app: sign in with Google, add a device under Settings, Devices (the desktop app's **Connect to my
+account**, or `waw-code-device link`), pick or create a project, start a session on the device and give
+it a task. There is no form for an agent's address and token.
 
 ## Quick Reference
 
@@ -81,7 +79,7 @@ Web app, or wawCode from a terminal:
 |---|---|---|---|
 | `/` | Landing: what the app does, how it works, Get started. | prerendered, indexed | none |
 | `/auth` | Sign in with Google (Firebase Auth popup; in the desktop app, the system browser). Goes back to `?next=` after sign-in. | prerendered, `noindex` | signed out |
-| `/settings/devices` (`/connect`) | A tab of Settings: the devices linked to the account, each with all its agents and their limits (`<app-machines>`). Without any device `<app-device-guide>` says what a device is and how to add one; later it opens with **Add a device** (or `?next=`). The guide has steps for Codex, Claude, Grok and the waw LLM models, and the address and token form is right under it. In the desktop app, the agents running on this computer first (Use, no token to paste); the form (device name, address and token; the name is what the saved list shows), then `<ai-connect>`'s agent card, plus the account's saved agent addresses: connect with this device's token or paste one, remove. | browser | signed in |
+| `/settings/devices` (`/connect`) | A tab of Settings: the devices linked to the account, each with all its agents and their limits (`<app-machines>`). Without any device `<app-device-guide>` says what a device is and how to add one; later it opens with **Add a device** (or `?next=`). The guide has steps for Codex, Claude, Grok and the waw LLM models. In the desktop app, the agents running on this computer first (Use, no token to paste). There is no address and token form: addresses saved earlier are still listed (connect with this device's token or paste one, remove). | browser | signed in |
 | `/desktop-auth` | Opened in the system browser by the desktop app: Google sign-in, then the tokens go back to the app's server on `127.0.0.1`. | browser, `noindex` | none |
 | `/link-device` | Links a server without a browser to the account: Google sign-in, then a code (the Google ID token, one hour) to paste into `waw-code-device link` there. | browser, `noindex` | none |
 | `/projects` | The account's projects (Firestore, no agent needed) as a list; with none it goes to `/create`. With an agent connected, `<ai-projects>` (the agent's projects and sessions) shows below. | browser | signed in |
@@ -214,8 +212,6 @@ check 375 px width (no horizontal scroll) and desktop.
 
 ## Known package gaps (worked around here)
 
-- `<ai-connect>` has no field for a device name and no input for the address, so the connect page has its
-  own form (and a small one for a saved address's token); `<ai-connect>` shows only the connected agent.
 - The `translate` directive of `@wawjs/ngx-translate` does nothing during prerender; the `tr` pipe is used
   on prerendered pages.
 
