@@ -21,6 +21,15 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 	host: { class: 'block min-h-0 flex-1 overflow-y-auto' },
 	template: `
 		<div class="app-page max-w-3xl">
+			@if (away()) {
+				<div class="app-card mb-4 p-5 sm:p-6" role="status">
+					<h1 class="text-xl font-semibold text-[var(--c-text-strong)]">{{ 'The agent of this project is offline' | tr }}</h1>
+					<p class="mt-2 text-sm">{{ 'Turn its device on, or choose another agent.' | tr }}</p>
+					@if (connected()) {
+						<button class="mt-4" wbutton type="secondary" [outlined]="true" (wClick)="startConnected()">{{ 'Use the connected agent' | tr }}</button>
+					}
+				</div>
+			}
 			@if (noDevice()) {
 				@if (online().length) {
 					<div class="app-card p-5 sm:p-6">
@@ -51,7 +60,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 						</ul>
 						<a class="mt-4" wbutton type="secondary" [outlined]="true" routerLink="/settings/devices">{{ 'Open the device settings' | tr }}</a>
 					</div>
-				} @else {
+				} @else if (!away()) {
 					<app-device-guide title="Add a device to start a session" [next]="here" />
 				}
 			} @else if (error()) {
@@ -85,6 +94,9 @@ export class ProjectSessionComponent {
 			.map((machine) => ({ ...machine, agents: machine.agents.filter((agent) => agent.online) })),
 	);
 	protected readonly noDevice = signal(false);
+	/** The project's agent is on another device that is not there now: nothing else is used without asking. */
+	protected readonly away = signal(false);
+	protected readonly connected = computed(() => !!this._agent.connection());
 	protected readonly error = signal('');
 
 	constructor() {
@@ -95,6 +107,7 @@ export class ProjectSessionComponent {
 	/** Starts the session on an agent of another device, and keeps that agent for the project. */
 	protected async startOn(deviceId: string): Promise<void> {
 		this.noDevice.set(false);
+		this.away.set(false);
 		this.error.set('');
 		this._agents.chooseRemote(this._id, deviceId);
 
@@ -112,6 +125,14 @@ export class ProjectSessionComponent {
 		}
 	}
 
+	/** Gives up the agent that is offline: the project works with the connected one from now on. */
+	protected async startConnected(): Promise<void> {
+		this.noDevice.set(false);
+		this.away.set(false);
+		this._agents.choose(this._id, '');
+		await this._open();
+	}
+
 	private async _open(): Promise<void> {
 		try {
 			const chosenDevice = this._agents.remote(this._id);
@@ -127,6 +148,10 @@ export class ProjectSessionComponent {
 					await this.startOn(chosenDevice);
 					return;
 				}
+
+				this.away.set(true);
+				this.noDevice.set(true);
+				return;
 			}
 
 			const connected = await this._start.connect();
