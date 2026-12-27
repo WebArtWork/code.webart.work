@@ -473,5 +473,6 @@
 	"List": "Додати в список",
 	"Could not delete the project. Try again.": "Не вдалося видалити проєкт. Спробуйте ще раз.",
 	"Open project": "Відкрити проєкт",
-	"No devices linked yet.": "Під’єднаних пристроїв ще немає."
+	"No devices linked yet.": "Під’єднаних пристроїв ще немає.",
+	"Default": "Типова"
 }

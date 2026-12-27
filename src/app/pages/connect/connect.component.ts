@@ -16,6 +16,7 @@ import { DeviceService } from '../../feature/device/device.service';
 import { HostService } from '../../feature/host/host.service';
 import type { HostAgent } from '@wawjs/ai-host';
 import { TrPipe } from '../../shared/translate/tr.pipe';
+import { ModelSelectComponent } from '../../feature/choice/model-select.component';
 import { agentError } from '../../shared/agent-error/agent-error';
 
 /**
@@ -28,6 +29,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 		DeviceComponent,
 		DeviceGuideComponent,
 		MachinesComponent,
+		ModelSelectComponent,
 		SharingComponent,
 		ButtonDirective,
 		InputComponent,
