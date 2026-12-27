@@ -7,6 +7,9 @@ import { TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
 import type { SavedAgent } from '../../feature/saved-agents/saved-agents.interface';
 import { SavedAgentsService } from '../../feature/saved-agents/saved-agents.service';
+import { MachinesComponent } from '../../feature/relay/machines.component';
+import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
+import { DeviceGuideComponent } from '../../feature/device/device-guide.component';
 import { DeviceComponent } from '../../feature/device/device.component';
 import { DeviceService } from '../../feature/device/device.service';
 import { HostService } from '../../feature/host/host.service';
@@ -32,6 +35,8 @@ function isAddress(value: string): boolean {
 		RouterLink,
 		AiConnectComponent,
 		DeviceComponent,
+		DeviceGuideComponent,
+		MachinesComponent,
 		ButtonDirective,
 		InputComponent,
 		FormField,
@@ -46,8 +51,10 @@ export class ConnectComponent {
 	private readonly _saved = inject(SavedAgentsService);
 
 	protected readonly agent = inject(AiAgentStore);
-	/** The address and token form is open: asked for, or a page that needs an agent sent the user here. */
+	/** The guide is open: asked for, or a page that needs an agent sent the user here. */
 	protected readonly adding = signal(this._route.snapshot.queryParamMap.has('next'));
+	/** The address and token form is open. */
+	protected readonly manual = signal(false);
 	/** This app's origin: `waw-code --serve` allows http://localhost:4200, other origins need --cors. */
 	protected readonly origin = typeof location === 'undefined' ? '' : location.origin;
 	protected readonly host = inject(HostService);
@@ -57,6 +64,19 @@ export class ConnectComponent {
 		(this.host.agents() ?? []).filter((item) => item.running),
 	);
 	protected readonly savedAgents = this._saved.agents;
+	private readonly _remote = inject(RelayRemoteService);
+	/** The account's devices are still loading: neither the guide nor the button yet. */
+	protected readonly waiting = computed(() => !this._remote.error() && this._remote.devices() === null);
+	/** No device of any kind yet, so the page says what one is. */
+	protected readonly guide = computed(
+		() =>
+			!this.waiting() &&
+			!this._remote.machines().length &&
+			!this.agent.connected() &&
+			!this.savedAgents()?.length &&
+			!this.localAgents().length &&
+			!this.device.state()?.accounts.length,
+	);
 	protected readonly savedError = this._saved.error;
 	/** The connect form starts from the address in use, again when it changes. */
 	private readonly _connectModel = linkedSignal({
@@ -131,6 +151,7 @@ export class ConnectComponent {
 				void this._saved.remember(saved, name.trim() || this._savedName(saved) || info.agent.name);
 				this.added.set(true);
 				this.adding.set(false);
+				this.manual.set(false);
 				this._goNext();
 			} catch (error) {
 				this.connectError.set(agentError(error));

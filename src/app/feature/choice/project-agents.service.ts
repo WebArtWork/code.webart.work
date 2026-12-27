@@ -7,6 +7,9 @@ import { type AgentOption, ChoiceService } from './choice.service';
 /** The key of the agent that reviews pull requests, beside the ids of projects. */
 export const REVIEWER = 'reviewer';
 
+/** Marks a chosen agent of another device; the device id follows. */
+const RELAY = 'relay:';
+
 /** Which agent each project's new sessions run on, and which one reviews; remembered on this device. */
 @Service()
 export class ProjectAgentsService {
@@ -29,6 +32,17 @@ export class ProjectAgentsService {
 		}
 
 		return this.agent(key);
+	}
+
+	/** The id of the other device whose agent was chosen, or ''. */
+	remote(key: string): string {
+		const chosen = this._chosen()[key] ?? '';
+
+		return chosen.startsWith(RELAY) ? chosen.slice(RELAY.length) : '';
+	}
+
+	chooseRemote(key: string, deviceId: string): void {
+		this.choose(key, RELAY + deviceId);
 	}
 
 	choose(key: string, url: string): void {

@@ -96,6 +96,13 @@ export const routes: Routes = [
 					import('./pages/session/session.component').then((m) => m.SessionComponent),
 			},
 			{
+				// A session on another device of the account.
+				path: 'remote/:deviceId/:sessionId',
+				data: { column: true, meta: { title: 'Віддалена сесія', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/remote/remote-session.component').then((m) => m.RemoteSessionComponent),
+			},
+			{
 				path: 'pull/:owner/:name/:number',
 				data: { meta: { title: 'Запит на злиття', robots: PRIVATE } },
 				loadComponent: () =>

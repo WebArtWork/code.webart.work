@@ -4,6 +4,7 @@ import {
 	commandOutcome,
 	defaultSharing,
 	defaultDeviceName,
+	groupMachines,
 	isId,
 	isOnline,
 	MAX_PROMPT,
@@ -158,5 +159,28 @@ describe('visibleItems', () => {
 		] as never;
 
 		expect(visibleItems(items)).toEqual(items);
+	});
+});
+
+describe('groupMachines', () => {
+	const device = (id: string, name: string, agentName: string, lastSeen: number, machineId?: string) => ({
+		id, name, agentName, lastSeen, platform: '', allowRemoteApprovals: false, ...(machineId ? { machineId } : {}),
+	});
+
+	it('puts the agents of one computer together, online ones first, without this device', () => {
+		const now = 1_000_000;
+		const machines = groupMachines(
+			[
+				device('own', 'Browser', 'wawCode', now),
+				device('old', 'Attic', 'wawCode', 1),
+				device('b', 'Server', 'Codex: Work', now, 'm1'),
+				device('a', 'Server', 'Claude: Me', now - ONLINE_MS, 'm1'),
+			],
+			'own',
+			now,
+		);
+
+		expect(machines.map((machine) => [machine.name, machine.online])).toEqual([['Server', true], ['Attic', false]]);
+		expect(machines[0].agents.map((agent) => [agent.agentName, agent.online])).toEqual([['Claude: Me', false], ['Codex: Work', true]]);
 	});
 });

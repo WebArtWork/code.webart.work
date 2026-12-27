@@ -108,6 +108,39 @@ export const expireAt = (now = Date.now()) => new Date(now + KEEP_DAYS * 86_400_
 export const isOnline = (device: Pick<RelayDevice, 'lastSeen'>, now = Date.now()) =>
 	device.lastSeen > 0 && now - device.lastSeen < ONLINE_MS;
 
+/** One computer or server with all the agents it offers. */
+export interface Machine {
+	id: string;
+	name: string;
+	online: boolean;
+	agents: (RelayDevice & { online: boolean })[];
+}
+
+/** The account's devices as computers, without the one `ownId` stands for; those online come first. */
+export function groupMachines(devices: readonly RelayDevice[], ownId: string, now = Date.now()): Machine[] {
+	const machines = new Map<string, Machine>();
+
+	for (const device of devices) {
+		if (device.id === ownId) {
+			continue;
+		}
+
+		const id = device.machineId || device.id;
+		const machine = machines.get(id) ?? { id, name: device.name, online: false, agents: [] };
+		const online = isOnline(device, now);
+
+		machine.agents.push({ ...device, online });
+		machine.online ||= online;
+		machines.set(id, machine);
+	}
+
+	for (const machine of machines.values()) {
+		machine.agents.sort((a, b) => a.agentName.localeCompare(b.agentName));
+	}
+
+	return [...machines.values()].sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
+}
+
 /** A readable default name for this device, such as "Windows computer". */
 export function defaultDeviceName(userAgent: string, isDesktopApp: boolean): string {
 	const system = /Windows/i.test(userAgent)

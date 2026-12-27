@@ -1,30 +1,59 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { ChoiceService } from '../../feature/choice/choice.service';
 import { ProjectAgentsService } from '../../feature/choice/project-agents.service';
+import { DeviceGuideComponent } from '../../feature/device/device-guide.component';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
+import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { StartService } from '../../feature/start/start.service';
 import { agentError } from '../../shared/agent-error/agent-error';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /**
- * A new session of a project, in its second column: created on the connected device and opened at once. Without a device,
- * the onboarding that leads to Settings, Devices, and back here.
+ * A new session of a project, in its second column: created on the chosen or connected agent and opened at once. Without one,
+ * the agents of the account's other devices to choose from, or how to add a first device.
  */
 @Component({
-	imports: [ButtonDirective, RouterLink, TrPipe],
+	imports: [ButtonDirective, DeviceGuideComponent, RouterLink, TrPipe],
+	host: { class: 'block min-h-0 flex-1 overflow-y-auto' },
 	template: `
 		<div class="app-page max-w-3xl">
 			@if (noDevice()) {
-				<div class="app-card p-8 text-center">
-					<span class="material-symbols-outlined text-[40px] text-[var(--c-text-muted)]" aria-hidden="true">devices</span>
-					<h1 class="mt-2 text-xl font-semibold text-[var(--c-text-strong)]">{{ 'Add a device to start a session' | tr }}</h1>
-					<p class="mt-2 text-sm text-[var(--c-text)]">{{ 'The agent works on a device: your computer or a server where wawCode runs.' | tr }}</p>
-					<a class="mt-4" wbutton icon="add" routerLink="/settings/devices" [queryParams]="{ next: here }">{{ 'Add a device' | tr }}</a>
-				</div>
+				@if (online().length) {
+					<div class="app-card p-5 sm:p-6">
+						<h1 class="text-xl font-semibold text-[var(--c-text-strong)]">{{ 'Which agent should work?' | tr }}</h1>
+						<p class="mt-2 text-sm">{{ 'The project remembers it. You can change it beside Sessions.' | tr }}</p>
+						@for (machine of online(); track machine.id) {
+							<h2 class="mt-4 text-sm font-semibold text-[var(--c-text-muted)]">{{ machine.name }}</h2>
+							<ul class="mt-2 grid gap-2" role="list">
+								@for (agent of machine.agents; track agent.id) {
+									<li>
+										<button class="theme-interactive theme-focus flex min-h-11 w-full items-center gap-2 rounded-xl border border-[var(--c-border)] px-3 text-left text-sm font-medium" (click)="startOn(agent.id)" type="button">
+											<span class="min-w-0 flex-1 truncate">{{ agent.agentName || ('Agent' | tr) }}</span>
+											<span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat</span>
+										</button>
+									</li>
+								}
+							</ul>
+						}
+					</div>
+				} @else if (remote.machines().length) {
+					<div class="app-card p-5 sm:p-6">
+						<h1 class="text-xl font-semibold text-[var(--c-text-strong)]">{{ 'Your devices are offline' | tr }}</h1>
+						<p class="mt-2 text-sm">{{ 'Turn one of them on. It shows up here by itself.' | tr }}</p>
+						<ul class="mt-3 grid gap-1 text-sm" role="list">
+							@for (machine of remote.machines(); track machine.id) {
+								<li>{{ machine.name }}</li>
+							}
+						</ul>
+						<a class="mt-4" wbutton type="secondary" [outlined]="true" routerLink="/settings/devices">{{ 'Open the device settings' | tr }}</a>
+					</div>
+				} @else {
+					<app-device-guide title="Add a device to start a session" [next]="here" />
+				}
 			} @else if (error()) {
 				<p class="app-alert" role="alert">{{ error() | tr }}</p>
 			} @else {
@@ -47,6 +76,14 @@ export class ProjectSessionComponent {
 	private _left = false;
 
 	protected readonly here = `/project/${this._id}/session`;
+	protected readonly remote = inject(RelayRemoteService);
+	/** Devices that can take a session now, with only the agents that are there. */
+	protected readonly online = computed(() =>
+		this.remote
+			.machines()
+			.filter((machine) => machine.online)
+			.map((machine) => ({ ...machine, agents: machine.agents.filter((agent) => agent.online) })),
+	);
 	protected readonly noDevice = signal(false);
 	protected readonly error = signal('');
 
@@ -55,8 +92,43 @@ export class ProjectSessionComponent {
 		void this._open();
 	}
 
+	/** Starts the session on an agent of another device, and keeps that agent for the project. */
+	protected async startOn(deviceId: string): Promise<void> {
+		this.noDevice.set(false);
+		this.error.set('');
+		this._agents.chooseRemote(this._id, deviceId);
+
+		try {
+			const sessionId = await this.remote.createSession(deviceId);
+
+			void this._projects.addSession(this._id, sessionId).catch((error) => console.error(error));
+
+			if (!this._left) {
+				await this._router.navigate(['/project', this._id, 'remote', deviceId, sessionId], { replaceUrl: true });
+			}
+		} catch (error) {
+			console.error(error);
+			this.error.set(error instanceof Error ? error.message : 'Failed.');
+		}
+	}
+
 	private async _open(): Promise<void> {
 		try {
+			const chosenDevice = this._agents.remote(this._id);
+
+			if (chosenDevice) {
+				await this.remote.ready();
+
+				if (this._left) {
+					return;
+				}
+
+				if (this.online().some((machine) => machine.agents.some((agent) => agent.id === chosenDevice))) {
+					await this.startOn(chosenDevice);
+					return;
+				}
+			}
+
 			const connected = await this._start.connect();
 			// The agent chosen for this project, when it is another one.
 			const chosen = await this._agents.find(this._id);
@@ -72,6 +144,7 @@ export class ProjectSessionComponent {
 			}
 
 			if (!client) {
+				await this.remote.ready();
 				this.noDevice.set(true);
 				return;
 			}

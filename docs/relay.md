@@ -39,4 +39,5 @@ The queries need no composite index: `commands` filters on `status` only, `sessi
 `src/app/feature/relay/`: `relay.model.ts` (types, validation, log to transcript), `relay.bridge.ts`
 (host side, tested with `relay.memory-store.ts`), `relay.api.ts` (the Firestore store),
 `relay.host.service.ts` (this device as host; it stays off while the background device offers the same agent), `relay.remote.service.ts` (the other devices). Screens:
-`/remote` and `/remote/:deviceId/:sessionId`.
+`/remote` and `/remote/:deviceId/:sessionId`, and in a project `/project/:id/remote/:deviceId/:sessionId`. A session on a device
+with `allowRemoteApprovals` has Approve and Deny buttons.
