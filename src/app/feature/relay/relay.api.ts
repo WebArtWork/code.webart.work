@@ -44,6 +44,7 @@ function toDevice(item: QueryDocumentSnapshot<DocumentData>): RelayDevice {
 		lastSeen: millis(data['lastSeen']),
 		...(typeof data['machineId'] === 'string' ? { machineId: data['machineId'] } : {}),
 		...(typeof data['usage'] === 'string' ? { usage: data['usage'] } : {}),
+		...(typeof data['maxPrompt'] === 'number' ? { maxPrompt: data['maxPrompt'] } : {}),
 	};
 }
 
@@ -74,6 +75,7 @@ export function firestoreRelayStore(uid: string): RelayStore {
 				agentName: device.agentName.slice(0, 80),
 				allowRemoteApprovals: device.allowRemoteApprovals,
 				lastSeen: serverTimestamp(),
+				...(device.maxPrompt ? { maxPrompt: device.maxPrompt } : {}),
 			};
 
 			if (!listed.has(device.id)) {

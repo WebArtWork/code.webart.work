@@ -7,12 +7,21 @@ import { agentError } from '../../shared/agent-error/agent-error';
 import { ChoiceService } from '../choice/choice.service';
 import { ProjectAgentsService, REVIEWER } from '../choice/project-agents.service';
 import { pullRequestChanges, type PullRequest } from '../github/github.api';
+import { OLD_MAX_PROMPT } from '../relay/relay.model';
+import { RelayRemoteService } from '../relay/relay.remote.service';
 import { StartService } from '../start/start.service';
+import { runRelayReview } from './relay-review';
 import { reviewPrompt, reviewSessions, reviewVerdict, runReview, type Review } from './review.model';
 
+/** Where one review runs: a new session, then the one turn in it. */
+interface Reviewer {
+	createSession(title: string): Promise<string>;
+	run(sessionId: string, prompt: string): Promise<string>;
+}
+
 /**
- * Code reviews of pull requests. Each is a session on the connected device, kept out of the session
- * lists; its status and answer are remembered on this device.
+ * Code reviews of pull requests. Each is a session on the chosen linked device or the connected agent,
+ * kept out of the session lists; its status and answer are remembered on this device.
  */
 @Service()
 export class ReviewService {
@@ -20,6 +29,7 @@ export class ReviewService {
 	private readonly _choice = inject(ChoiceService);
 	private readonly _agents = inject(ProjectAgentsService);
 	private readonly _start = inject(StartService);
+	private readonly _remote = inject(RelayRemoteService);
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 	private readonly _key = `${environment.appId}.reviews`;
 	/** By the pull request's address. */
@@ -35,7 +45,7 @@ export class ReviewService {
 		return this._reviews()[url];
 	}
 
-	/** Reviews the pull request. False when no device is connected. */
+	/** Reviews the pull request. False when there is no agent to review it. */
 	async start(pull: PullRequest): Promise<boolean> {
 		if (this._starting.has(pull.url) || this.review(pull.url)?.status === 'reviewing') {
 			return true;
@@ -43,17 +53,10 @@ export class ReviewService {
 
 		this._starting.add(pull.url);
 
-		const chosen = await this._agents.find(REVIEWER);
-		// Another agent than the connected one reviews without a switch, on its own default model.
-		const other = chosen && chosen.url !== this._agent.connection()?.url ? new AgentClient(chosen) : null;
-		const client = other ?? (await this._start
-			.connect()
-			.then((connected) => (connected ? this._agent.client() : null))
-			.finally(() => this._starting.delete(pull.url)));
+		const deviceId = this._agents.remote(REVIEWER);
+		const reviewer = await (deviceId ? this._onDevice(deviceId) : this._onAgent()).finally(() => this._starting.delete(pull.url));
 
-		this._starting.delete(pull.url);
-
-		if (!client) {
+		if (!reviewer) {
 			return false;
 		}
 
@@ -67,26 +70,75 @@ export class ReviewService {
 
 				// The review belongs to the commit it reads, which may be newer than the list's.
 				review.headSha = headSha;
-				const model = other ? '' : this._choice.model();
-				const session = await client.createSession(model ? { model } : {});
+				const sessionId = await reviewer.createSession(`Review ${pull.repository}#${pull.number}`);
 
-				this._set(pull.url, { ...review, sessionId: session.id });
-				await client.updateSession(session.id, { title: `Review ${pull.repository}#${pull.number}` }).catch(() => undefined);
+				this._set(pull.url, { ...review, sessionId });
 
-				const answer = await runReview(client, session.id, reviewPrompt(pull.title, diff));
+				const answer = await reviewer.run(sessionId, reviewPrompt(pull.title, diff));
 
-				this._set(pull.url, { ...review, sessionId: session.id, ...reviewVerdict(answer) });
+				this._set(pull.url, { ...review, sessionId, ...reviewVerdict(answer) });
 			} catch (error) {
 				this._set(pull.url, {
 					...review,
 					sessionId: this.review(pull.url)?.sessionId ?? '',
 					status: 'failed',
-					text: agentError(error),
+					text: deviceId && error instanceof Error ? error.message : agentError(error),
 				});
 			}
 		})();
 
 		return true;
+	}
+
+	/** A linked device chosen for reviews. It is never swapped for another one by itself. */
+	private async _onDevice(deviceId: string): Promise<Reviewer> {
+		await this._remote.ready();
+
+		const agent = this._remote
+			.machines()
+			.flatMap((machine) => machine.agents)
+			.find((item) => item.id === deviceId);
+
+		return {
+			createSession: async () => {
+				if (!agent?.online) {
+					throw new Error('The device chosen for reviews is offline.');
+				}
+
+				return this._remote.createSession(deviceId);
+			},
+			run: (sessionId, prompt) => {
+				if (prompt.length > (agent?.maxPrompt ?? OLD_MAX_PROMPT)) {
+					return Promise.reject(new Error('Update waw-code-device on that device to run reviews there.'));
+				}
+
+				return runRelayReview(this._remote.store(), deviceId, sessionId, prompt);
+			},
+		};
+	}
+
+	/** An agent this device reaches directly; null when there is none. */
+	private async _onAgent(): Promise<Reviewer | null> {
+		const chosen = await this._agents.find(REVIEWER);
+		// Another agent than the connected one reviews without a switch, on its own default model.
+		const other = chosen && chosen.url !== this._agent.connection()?.url ? new AgentClient(chosen) : null;
+		const client = other ?? ((await this._start.connect()) ? this._agent.client() : null);
+
+		if (!client) {
+			return null;
+		}
+
+		return {
+			createSession: async (title) => {
+				const model = other ? '' : this._choice.model();
+				const session = await client.createSession(model ? { model } : {});
+
+				await client.updateSession(session.id, { title }).catch(() => undefined);
+
+				return session.id;
+			},
+			run: (sessionId, prompt) => runReview(client, sessionId, prompt),
+		};
 	}
 
 	private _set(url: string, review: Review): void {

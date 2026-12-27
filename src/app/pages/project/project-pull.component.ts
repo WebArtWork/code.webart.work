@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { AgentSelectComponent } from '../../feature/choice/agent-select.component';
 import { REVIEWER } from '../../feature/choice/project-agents.service';
+import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { githubErrorText, pullRequestDetails, type PullRequest } from '../../feature/github/github.api';
 import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
 import { ReviewService } from '../../feature/review/review.service';
@@ -37,12 +38,14 @@ import { PullReviewsComponent } from './pull-reviews.component';
 						@if (status(); as current) {
 							<span class="app-badge" [class.app-badge--success]="current === 'passed'" role="status">{{ labels[current] | tr }}</span>
 						}
-						<app-agent-select [key]="reviewer" [label]="'Agent for reviews' | tr" />
+						<app-agent-select [key]="reviewer" [remote]="true" [label]="'Agent for reviews' | tr" />
 						<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="status() === 'reviewing'" (wClick)="codeReview(item)">
 							{{ (status() && status() !== 'reviewing' ? 'Review again' : 'Code review') | tr }}
 						</button>
 					</div>
-					@if (noDevice()) {
+					@if (noDevice() && hasDevices()) {
+						<p class="mt-2 text-sm">{{ 'Choose the agent for reviews above.' | tr }}</p>
+					} @else if (noDevice()) {
 						<p class="mt-2 text-sm">
 							{{ 'Add a device to run a review.' | tr }}
 							<a class="theme-focus underline" routerLink="/devices" [queryParams]="{ next: router.url }">{{ 'Add a device' | tr }}</a>
@@ -95,7 +98,9 @@ export class ProjectPullComponent {
 
 		return review && pull ? reviewStatus(review, pull.headSha) : null;
 	});
-	/** The review found no device. */
+	private readonly _remote = inject(RelayRemoteService);
+	protected readonly hasDevices = computed(() => this._remote.machines().some((machine) => machine.online));
+	/** The review found no agent. */
 	protected readonly noDevice = signal(false);
 
 	constructor() {

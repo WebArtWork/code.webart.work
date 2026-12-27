@@ -10,7 +10,7 @@ import { ProjectAgentsService } from './project-agents.service';
 	selector: 'app-agent-select',
 	imports: [TrPipe],
 	template: `
-		@if (choice.options().length + others().length > 1) {
+		@if (choice.options().length + others().length > (current() ? 1 : 0)) {
 			<select
 				class="theme-focus min-h-11 max-w-44 rounded-[var(--radius)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-2 text-sm text-[var(--c-text)]"
 				[attr.aria-label]="label()"

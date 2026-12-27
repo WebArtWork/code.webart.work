@@ -7,7 +7,7 @@ import { isDesktopApp } from '../auth/desktop-google-auth';
 import { DeviceService } from '../device/device.service';
 import { firestoreRelayStore } from './relay.api';
 import { RelayBridge } from './relay.bridge';
-import { cleanName, defaultDeviceName, defaultSharing, newId, type Decision, type PendingApproval } from './relay.model';
+import { cleanName, defaultDeviceName, defaultSharing, newId, type Decision, type PendingApproval, MAX_PROMPT } from './relay.model';
 
 export type HostState = 'off' | 'starting' | 'on' | 'error';
 
@@ -107,6 +107,7 @@ export class RelayHostService {
 				name: this.deviceName(),
 				platform: isDesktopApp() ? 'app' : 'browser',
 				agentName,
+				maxPrompt: MAX_PROMPT,
 			},
 			allowRemoteApprovals: () => this.allowRemoteApprovals(),
 			onPending: (list) => this.pending.set(list),

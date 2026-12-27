@@ -224,7 +224,8 @@ export class RelayBridge {
 					return;
 
 				case 'approval': {
-					if (!this._opts.allowRemoteApprovals()) {
+					// Refusing is always safe, so another device may do it; allowing needs the setting.
+					if (command.decision !== 'deny' && !this._opts.allowRemoteApprovals()) {
 						await store.updateCommand(device.id, command.id, {
 							status: 'error',
 							error: 'Approvals are answered on the computer that runs the agent.',
