@@ -82,11 +82,19 @@ export class AccountProjectsService {
 
 	async addSession(id: string, sessionId: string): Promise<void> {
 		const uid = this._auth.account()?.uid;
-		const orgId = this.projects()?.find((item) => item.id === id)?.orgId;
 
-		if (uid) {
-			await addProjectSession(orgId ? { orgId } : { uid }, id, sessionId);
+		if (!uid) {
+			return;
 		}
+
+		// Whose project it is decides where the session is written, so a project still loading is waited for.
+		const project = await this._find(id);
+
+		if (!project) {
+			throw new Error('The project of the session was not found.');
+		}
+
+		await addProjectSession(project.orgId ? { orgId: project.orgId } : { uid }, id, sessionId);
 	}
 
 	/** The account's own projects, and those of an organization it owns. */
@@ -108,6 +116,18 @@ export class AccountProjectsService {
 
 		if (uid) {
 			await deleteProject(project.orgId ? { orgId: project.orgId } : { uid }, project.id);
+		}
+	}
+
+	private async _find(id: string, tries = 100): Promise<AccountProject | undefined> {
+		for (;;) {
+			const project = this.projects()?.find((item) => item.id === id);
+
+			if (project || tries-- <= 0) {
+				return project;
+			}
+
+			await new Promise((done) => setTimeout(done, 100));
 		}
 	}
 

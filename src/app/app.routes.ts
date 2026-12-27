@@ -169,7 +169,9 @@ export const routes: Routes = [
 	// The Settings pages are gone; the query (?next=) is kept.
 	{ path: 'settings/organizations', redirectTo: 'projects' },
 	{ path: 'settings/devices', redirectTo: 'devices' },
-	{ path: 'settings', redirectTo: 'devices' },
+	{ path: 'settings/agent', redirectTo: 'devices' },
+	{ path: 'settings/remote', redirectTo: 'devices' },
+	{ path: 'settings', pathMatch: 'full', redirectTo: 'devices' },
 	{
 		path: 'profile',
 		data: { meta: { title: 'Профіль і налаштування', robots: PRIVATE } },
