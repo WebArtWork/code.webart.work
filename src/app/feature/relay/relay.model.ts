@@ -24,6 +24,8 @@ export const MAX_ENTRY_JSON = 200_000;
 export const MAX_NAME = 80;
 /** Text events are merged for this long before one write. */
 export const FLUSH_MS = 400;
+/** How often a log entry is tried before its turn counts as failed. */
+export const LOG_TRIES = 6;
 
 export type CommandType = 'message' | 'approval' | 'cancel' | 'createSession';
 export type CommandStatus = 'pending' | 'running' | 'done' | 'error';

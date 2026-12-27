@@ -2,6 +2,7 @@ import type { AgentClient, Event } from '@wawjs/ai-client';
 import {
 	coalesce,
 	FLUSH_MS,
+	LOG_TRIES,
 	HEARTBEAT_MS,
 	shrinkEvent,
 	type NewLogEntry,
@@ -245,6 +246,21 @@ export class RelayBridge {
 		}
 	}
 
+	/** Writes to the log, a few times when the connection fails: entries have their number, so a repeat changes nothing. */
+	private async _append(sessionId: string, entries: NewLogEntry[]): Promise<void> {
+		for (let attempt = 1; ; attempt++) {
+			try {
+				return await this._opts.store.appendLog(this._opts.device.id, sessionId, entries);
+			} catch (error) {
+				if (attempt === LOG_TRIES || this._stopped) {
+					throw error;
+				}
+
+				await new Promise((resolve) => setTimeout(resolve, 2 ** attempt * (this._opts.flushMs ?? FLUSH_MS)));
+			}
+		}
+	}
+
 	/** Sends the prompt to the agent and writes the whole turn to the session's log. */
 	private async _turn(command: RelayCommand) {
 		const { store, client, device } = this._opts;
@@ -256,10 +272,14 @@ export class RelayBridge {
 
 		this._controllers.add(controller);
 
+		let lost: unknown;
 		const write = (entries: NewLogEntry[]) => {
 			this._chain = this._chain
-				.then(() => store.appendLog(device.id, sessionId, entries))
-				.catch((error) => this._fail(error));
+				.then(() => this._append(sessionId, entries))
+				.catch((error) => {
+					lost = error;
+					this._fail(error);
+				});
 
 			return this._chain;
 		};
@@ -345,6 +365,10 @@ export class RelayBridge {
 					}
 				}
 			});
+		}
+
+		if (lost && !this._stopped) {
+			throw new Error(`A part of the answer could not be sent here (${message(lost)}). It is complete on the computer.`);
 		}
 	}
 }
