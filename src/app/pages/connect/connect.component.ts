@@ -7,6 +7,7 @@ import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
 import type { SavedAgent } from '../../feature/saved-agents/saved-agents.interface';
 import { SavedAgentsService } from '../../feature/saved-agents/saved-agents.service';
 import { MachinesComponent } from '../../feature/relay/machines.component';
+import { RelayHostService } from '../../feature/relay/relay.host.service';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { SharingComponent } from '../../feature/relay/sharing.component';
 import { isDesktopApp } from '../../feature/auth/desktop-google-auth';
@@ -49,7 +50,11 @@ export class ConnectComponent {
 	/** The guide is open: asked for, or a page that needs an agent sent the user here. */
 	protected readonly adding = signal(this._route.snapshot.queryParamMap.has('next'));
 	protected readonly host = inject(HostService);
-	protected readonly desktop = isDesktopApp();
+	/**
+	 * The sharing switches: in the desktop app, and in a browser that was left sharing its agent, so it
+	 * can be turned off. Read once, so they do not vanish while being changed.
+	 */
+	protected readonly canShare = inject(RelayHostService).sharing() || isDesktopApp();
 	protected readonly device = inject(DeviceService);
 	/** Agents this desktop app runs: connected without a token to paste. */
 	protected readonly localAgents = computed(() =>

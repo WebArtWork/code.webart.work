@@ -65,7 +65,7 @@
 		<app-device (use)="useLocal({ name: $event.id, url: $event.url, token: $event.token })" />
 	}
 
-	@if (desktop) {
+	@if (canShare) {
 		<app-sharing />
 	}
 
