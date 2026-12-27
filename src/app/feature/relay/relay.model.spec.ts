@@ -5,6 +5,7 @@ import {
 	defaultSharing,
 	defaultDeviceName,
 	groupMachines,
+	idParts,
 	isId,
 	isOnline,
 	MAX_PROMPT,
@@ -182,5 +183,17 @@ describe('groupMachines', () => {
 
 		expect(machines.map((machine) => [machine.name, machine.online])).toEqual([['Server', true], ['Attic', false]]);
 		expect(machines[0].agents.map((agent) => [agent.agentName, agent.online])).toEqual([['Claude: Me', false], ['Codex: Work', true]]);
+	});
+});
+
+describe('idParts', () => {
+	it('splits ids for queries and keeps the newest', () => {
+		const ids = Array.from({ length: 310 }, (_, index) => `s${index}`);
+
+		expect(idParts([])).toEqual([]);
+		expect(idParts(['a', 'a', 'b'])).toEqual([['a', 'b']]);
+		expect(idParts(ids)).toHaveLength(10);
+		expect(idParts(ids)[0][0]).toBe('s10');
+		expect(idParts(ids).at(-1)!.at(-1)).toBe('s309');
 	});
 });

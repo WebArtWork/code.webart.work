@@ -144,8 +144,9 @@ export class MemoryRelayStore implements RelayStore {
 		deviceId: string,
 		onChange: (sessions: RelaySessionInfo[]) => void,
 		_onError: Failure,
+		ids?: string[],
 	): Promise<Unsubscribe> {
-		return this._watch(() => onChange([...(this.sessions.get(deviceId)?.values() ?? [])]));
+		return this._watch(() => onChange([...(this.sessions.get(deviceId)?.values() ?? [])].filter((item) => !ids || ids.includes(item.id))));
 	}
 
 	async appendLog(deviceId: string, sessionId: string, entries: NewLogEntry[]): Promise<void> {

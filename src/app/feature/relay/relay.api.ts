@@ -4,6 +4,7 @@ import { getDb } from '../auth/firebase';
 import {
 	cleanName,
 	expireAt,
+	idParts,
 	newId,
 	parseCommand,
 	type LogEntry,
@@ -171,26 +172,38 @@ export function firestoreRelayStore(uid: string): RelayStore {
 			);
 		},
 
-		async watchSessions(deviceId, onChange, onError) {
-			const [{ limit, onSnapshot, orderBy, query }, list] = await Promise.all([
+		async watchSessions(deviceId, onChange, onError, ids) {
+			const [{ documentId, limit, onSnapshot, orderBy, query, where }, list] = await Promise.all([
 				import('firebase/firestore'),
 				under(deviceId, 'sessions'),
 			]);
+			const read = (item: QueryDocumentSnapshot<DocumentData>): RelaySessionInfo => ({
+				id: item.id,
+				title: text(item.data()['title']),
+				updatedAt: millis(item.data({ serverTimestamps: 'estimate' })['updatedAt']),
+			});
 
-			return onSnapshot(
-				query(list, orderBy('updatedAt', 'desc'), limit(SESSIONS)),
-				(snapshot) =>
-					onChange(
-						snapshot.docs.map(
-							(item): RelaySessionInfo => ({
-								id: item.id,
-								title: text(item.data()['title']),
-								updatedAt: millis(item.data({ serverTimestamps: 'estimate' })['updatedAt']),
-							}),
-						),
-					),
-				onError,
+			if (!ids) {
+				return onSnapshot(query(list, orderBy('updatedAt', 'desc'), limit(SESSIONS)), (snapshot) => onChange(snapshot.docs.map(read)), onError);
+			}
+
+			const parts = idParts(ids);
+			const found = parts.map((): RelaySessionInfo[] | null => null);
+			const stops = parts.map((part, index) =>
+				onSnapshot(
+					query(list, where(documentId(), 'in', part)),
+					(snapshot) => {
+						found[index] = snapshot.docs.map(read);
+
+						if (found.every((one) => one !== null)) {
+							onChange(found.flat() as RelaySessionInfo[]);
+						}
+					},
+					onError,
+				),
 			);
+
+			return () => stops.forEach((stop) => stop());
 		},
 
 		async appendLog(deviceId, sessionId, entries) {

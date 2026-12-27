@@ -53,10 +53,12 @@ export interface RelayStore {
 
 	/** Host: records a session the relay carries. A title is written only when given. */
 	upsertSession(deviceId: string, info: { id: string; title?: string }): Promise<void>;
+	/** The device's latest sessions, or with `ids` those of them that it still has, however old. */
 	watchSessions(
 		deviceId: string,
 		onChange: (sessions: RelaySessionInfo[]) => void,
 		onError: Failure,
+		ids?: string[],
 	): Promise<Unsubscribe>;
 
 	appendLog(deviceId: string, sessionId: string, entries: NewLogEntry[]): Promise<void>;

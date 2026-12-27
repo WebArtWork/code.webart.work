@@ -72,7 +72,7 @@ import { ProjectIssuesComponent } from './project-issues.component';
 						</a>
 					</div>
 					@for (session of sessions(); track session.id) {
-						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="['/project', item.id, session.deviceId ? 'remote/' + session.deviceId : 'session', session.id]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
+						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="session.deviceId ? ['/project', item.id, 'remote', session.deviceId, session.id] : ['/project', item.id, 'session', session.id]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
 							<span class="min-w-0 flex-1 truncate">{{ session.title || ('Untitled session' | tr) }}</span>
 							@if (session.agent) {
 								<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ session.agent }}</span>
@@ -214,6 +214,8 @@ export class ProjectComponent {
 			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 	});
 	protected readonly repositories = computed(() => this._memory.repositories(this.id()));
+	/** As text, so that other changes of the project do not load the sessions again. */
+	private readonly _sessionIds = computed(() => (this.project()?.sessionIds ?? []).join(' '));
 	private readonly _repositoryList = computed(() => this.repositories().join(' '));
 	/** Only the answer to the latest check is shown. */
 	private _check = 0;
@@ -242,6 +244,7 @@ export class ProjectComponent {
 
 		effect((onCleanup) => {
 			const ids = this._remoteIds().split(' ').filter(Boolean);
+			const wanted = this._sessionIds().split(' ').filter(Boolean);
 			let left = false;
 			const stops: (() => void)[] = [];
 
@@ -251,12 +254,10 @@ export class ProjectComponent {
 			});
 
 			untracked(() => {
-				this._remoteSessions.set({});
-
 				for (const id of ids) {
 					this._remote
 						.store()
-						.watchSessions(id, (list) => this._remoteSessions.update((all) => ({ ...all, [id]: list })), console.error)
+						.watchSessions(id, (list) => this._remoteSessions.update((all) => ({ ...all, [id]: list })), console.error, wanted)
 						.then((stop) => (left ? stop() : stops.push(stop)), console.error);
 				}
 			});
