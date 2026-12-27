@@ -41,7 +41,7 @@ export class ChoiceService {
 		return url ? pickModel(this._choices()[url], this.models()) : '';
 	});
 
-	/** Agents of this desktop app that run now, the Codex and Claude accounts of this computer, then the current connection when it is another one. */
+	/** Agents of this desktop app that run now, the Codex, Claude and Grok accounts of this computer, then the current connection when it is another one. */
 	readonly options = computed<AgentOption[]>(() => {
 		const local = (this._host.agents() ?? [])
 			.filter((agent) => agent.running)

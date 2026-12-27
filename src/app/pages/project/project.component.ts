@@ -10,6 +10,8 @@ import { openPullRequests, type PullRequest } from '../../feature/github/github.
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { projectPin } from '../../feature/projects/account-projects.utils';
 import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
+import type { RelaySessionInfo } from '../../feature/relay/relay.model';
+import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { ReviewService } from '../../feature/review/review.service';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
@@ -64,13 +66,13 @@ import { ProjectIssuesComponent } from './project-issues.component';
 				<section class="app-card mt-4 p-5">
 					<div class="flex items-center gap-2">
 						<h2 class="min-w-0 flex-1 text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Sessions' | tr }}</h2>
-						<app-agent-select [key]="item.id" [label]="'Agent for new sessions' | tr" />
+						<app-agent-select [key]="item.id" [remote]="true" [label]="'Agent for new sessions' | tr" />
 						<a class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [routerLink]="['/project', item.id, 'session']" [attr.aria-label]="'New session' | tr">
 							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
 						</a>
 					</div>
 					@for (session of sessions(); track session.id) {
-						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="['/project', item.id, 'session', session.id]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
+						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="session.deviceId ? ['/project', item.id, 'remote', session.deviceId, session.id] : ['/project', item.id, 'session', session.id]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
 							<span class="min-w-0 flex-1 truncate">{{ session.title || ('Untitled session' | tr) }}</span>
 							@if (session.agent) {
 								<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ session.agent }}</span>
@@ -186,7 +188,11 @@ export class ProjectComponent {
 		{ initialValue: !!this._route.snapshot.firstChild },
 	);
 	protected readonly project = computed(() => this.account.projects()?.find((item) => item.id === this.id()));
-	/** The project's sessions on the connected agent and on the other agents of this computer. */
+	private readonly _remote = inject(RelayRemoteService);
+	/** The agents of the other devices; text, so a heartbeat does not start the listeners again. */
+	private readonly _remoteIds = computed(() => (this.id() ? this._remote.machines().flatMap((machine) => machine.agents.map((agent) => agent.id)).sort().join(' ') : ''));
+	private readonly _remoteSessions = signal<Record<string, RelaySessionInfo[]>>({});
+	/** The project's sessions on the connected agent, on the other agents of this computer and on other devices. */
 	protected readonly sessions = computed(() => {
 		const ids = new Set(this.project()?.sessionIds);
 
@@ -194,13 +200,22 @@ export class ProjectComponent {
 		const known = new Set(connected.map((item) => item.id));
 
 		return [
-			...connected.map((item) => ({ ...item, agent: '' })),
-			...this._shell.others().filter(({ session }) => !known.has(session.id)).map(({ session, agent }) => ({ ...session, agent: agent.label })),
+			...connected.map((item) => ({ ...item, agent: '', deviceId: '' })),
+			...this._shell.others().filter(({ session }) => !known.has(session.id)).map(({ session, agent }) => ({ ...session, agent: agent.label, deviceId: '' })),
+			...this._remote.machines().flatMap((machine) =>
+				machine.agents.flatMap((agent) =>
+					(this._remoteSessions()[agent.id] ?? [])
+						.filter((item) => !known.has(item.id))
+						.map((item) => ({ id: item.id, title: item.title, updatedAt: new Date(item.updatedAt).toISOString(), agent: `${machine.name}: ${agent.agentName}`, deviceId: agent.id })),
+				),
+			),
 		]
-			.filter((item) => ids.has(item.id))
+			.filter((item, index, all) => ids.has(item.id) && all.findIndex((other) => other.id === item.id) === index)
 			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 	});
 	protected readonly repositories = computed(() => this._memory.repositories(this.id()));
+	/** As text, so that other changes of the project do not load the sessions again. */
+	private readonly _sessionIds = computed(() => (this.project()?.sessionIds ?? []).join(' '));
 	private readonly _repositoryList = computed(() => this.repositories().join(' '));
 	/** Only the answer to the latest check is shown. */
 	private _check = 0;
@@ -225,6 +240,27 @@ export class ProjectComponent {
 			if (gone) {
 				untracked(() => void this._router.navigate(['/projects'], { replaceUrl: true }));
 			}
+		});
+
+		effect((onCleanup) => {
+			const ids = this._remoteIds().split(' ').filter(Boolean);
+			const wanted = this._sessionIds().split(' ').filter(Boolean);
+			let left = false;
+			const stops: (() => void)[] = [];
+
+			onCleanup(() => {
+				left = true;
+				stops.forEach((stop) => stop());
+			});
+
+			untracked(() => {
+				for (const id of ids) {
+					this._remote
+						.store()
+						.watchSessions(id, (list) => this._remoteSessions.update((all) => ({ ...all, [id]: list })), console.error, wanted)
+						.then((stop) => (left ? stop() : stops.push(stop)), console.error);
+				}
+			});
 		});
 
 		// Opening a project, or changing its repositories, looks for its open pull requests.

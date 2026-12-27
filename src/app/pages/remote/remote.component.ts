@@ -215,36 +215,7 @@ export class RemoteComponent {
 		this.failure.set('');
 
 		try {
-			const store = this.remote.store();
-			const id = await store.sendCommand(device.id, { type: 'createSession' });
-			const sessionId = await new Promise<string>((resolve, reject) => {
-				const timer = setTimeout(() => reject(new Error('The device did not answer.')), 30_000);
-				let stop: (() => void) | undefined;
-				const end = () => {
-					clearTimeout(timer);
-					stop?.();
-				};
-
-				void store
-					.watchCommand(
-						device.id,
-						id,
-						(command) => {
-							if (command?.status === 'done' && command.resultSessionId) {
-								end();
-								resolve(command.resultSessionId);
-							} else if (command?.status === 'error') {
-								end();
-								reject(new Error(command.error ?? 'Failed.'));
-							}
-						},
-						(error) => {
-							end();
-							reject(error);
-						},
-					)
-					.then((unsubscribe) => (stop = unsubscribe));
-			});
+			const sessionId = await this.remote.createSession(device.id);
 
 			await this._router.navigate(['/remote', device.id, sessionId]);
 		} catch (error) {

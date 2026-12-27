@@ -4,6 +4,7 @@ import { getDb } from '../auth/firebase';
 import {
 	cleanName,
 	expireAt,
+	idParts,
 	newId,
 	parseCommand,
 	type LogEntry,
@@ -11,7 +12,7 @@ import {
 	type RelayDevice,
 	type RelaySessionInfo,
 } from './relay.model';
-import type { RelayStore } from './relay.store';
+import { DeviceRemoved, type RelayStore } from './relay.store';
 
 /** Most sessions and log entries a screen reads at once. */
 const SESSIONS = 50;
@@ -60,22 +61,39 @@ export function firestoreRelayStore(uid: string): RelayStore {
 		return collection(db, 'agentApps', environment.appId, 'users', uid, 'devices', deviceId, ...(path as [string]));
 	};
 
+	/** Devices this store has listed: a later heartbeat only updates them. */
+	const listed = new Set<string>();
+
 	return {
 		async announce(device) {
-			const [{ doc, serverTimestamp, setDoc }, list] = await Promise.all([import('firebase/firestore'), devices()]);
-
-			await setDoc(doc(list, device.id), {
+			const [{ doc, serverTimestamp, setDoc, updateDoc }, list] = await Promise.all([import('firebase/firestore'), devices()]);
+			const target = doc(list, device.id);
+			const data = {
 				name: cleanName(device.name),
 				platform: device.platform.slice(0, 40),
 				agentName: device.agentName.slice(0, 80),
 				allowRemoteApprovals: device.allowRemoteApprovals,
 				lastSeen: serverTimestamp(),
-			});
+			};
+
+			if (!listed.has(device.id)) {
+				await setDoc(target, data);
+				listed.add(device.id);
+				return;
+			}
+
+			try {
+				await updateDoc(target, data);
+			} catch (error) {
+				// An update of a missing document fails: that is how a removal elsewhere is noticed.
+				throw (error as { code?: string }).code === 'not-found' ? new DeviceRemoved() : error;
+			}
 		},
 
 		async removeDevice(deviceId) {
 			const [{ deleteDoc, doc }, list] = await Promise.all([import('firebase/firestore'), devices()]);
 
+			listed.delete(deviceId);
 			await deleteDoc(doc(list, deviceId));
 		},
 
@@ -154,26 +172,38 @@ export function firestoreRelayStore(uid: string): RelayStore {
 			);
 		},
 
-		async watchSessions(deviceId, onChange, onError) {
-			const [{ limit, onSnapshot, orderBy, query }, list] = await Promise.all([
+		async watchSessions(deviceId, onChange, onError, ids) {
+			const [{ documentId, limit, onSnapshot, orderBy, query, where }, list] = await Promise.all([
 				import('firebase/firestore'),
 				under(deviceId, 'sessions'),
 			]);
+			const read = (item: QueryDocumentSnapshot<DocumentData>): RelaySessionInfo => ({
+				id: item.id,
+				title: text(item.data()['title']),
+				updatedAt: millis(item.data({ serverTimestamps: 'estimate' })['updatedAt']),
+			});
 
-			return onSnapshot(
-				query(list, orderBy('updatedAt', 'desc'), limit(SESSIONS)),
-				(snapshot) =>
-					onChange(
-						snapshot.docs.map(
-							(item): RelaySessionInfo => ({
-								id: item.id,
-								title: text(item.data()['title']),
-								updatedAt: millis(item.data({ serverTimestamps: 'estimate' })['updatedAt']),
-							}),
-						),
-					),
-				onError,
+			if (!ids) {
+				return onSnapshot(query(list, orderBy('updatedAt', 'desc'), limit(SESSIONS)), (snapshot) => onChange(snapshot.docs.map(read)), onError);
+			}
+
+			const parts = idParts(ids);
+			const found = parts.map((): RelaySessionInfo[] | null => null);
+			const stops = parts.map((part, index) =>
+				onSnapshot(
+					query(list, where(documentId(), 'in', part)),
+					(snapshot) => {
+						found[index] = snapshot.docs.map(read);
+
+						if (found.every((one) => one !== null)) {
+							onChange(found.flat() as RelaySessionInfo[]);
+						}
+					},
+					onError,
+				),
 			);
+
+			return () => stops.forEach((stop) => stop());
 		},
 
 		async appendLog(deviceId, sessionId, entries) {
