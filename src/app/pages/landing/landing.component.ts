@@ -50,19 +50,19 @@ export class LandingComponent {
 	];
 	protected readonly steps: Point[] = [
 		{
-			icon: 'terminal',
-			title: 'Start wawCode',
-			text: 'Install @wawjs/waw-code and run waw-code --serve in the folder to work on. It prints its address and a token.',
-		},
-		{
 			icon: 'login',
 			title: 'Sign in',
 			text: 'Sign in with your Google account.',
 		},
 		{
+			icon: 'computer',
+			title: 'Add a device',
+			text: 'Install the wawCode app on your computer, add an account and press Connect to my account.',
+		},
+		{
 			icon: 'forum',
-			title: 'Connect and chat',
-			text: 'Paste the address and token, pick a project and send a message.',
+			title: 'Give it work',
+			text: 'Pick a project and a device and send a message.',
 		},
 	];
 }

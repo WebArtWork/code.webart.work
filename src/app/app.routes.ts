@@ -53,21 +53,41 @@ export const routes: Routes = [
 			import('./pages/link-device/link-device.component').then((m) => m.LinkDeviceComponent),
 	},
 	// The old addresses of the settings tabs; the query (?next=) is kept.
-	{ path: 'connect', pathMatch: 'full', redirectTo: 'settings/devices' },
-	{ path: 'remote', pathMatch: 'full', redirectTo: 'settings/remote' },
+	{ path: 'connect', pathMatch: 'full', redirectTo: 'devices' },
+	{ path: 'remote', pathMatch: 'full', redirectTo: 'devices' },
 	{
 		path: 'projects',
 		data: { meta: { title: 'Проєкти', robots: PRIVATE } },
 		canActivate: [signedInGuard],
 		loadComponent: () =>
 			import('./pages/projects/projects.component').then((m) => m.ProjectsComponent),
+		children: [
+			{
+				path: 'new-org',
+				data: { meta: { title: 'Нова організація', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/organization/organization-new.component').then((m) => m.OrganizationNewComponent),
+			},
+			{
+				path: 'new',
+				data: { meta: { title: 'Новий проєкт', robots: PRIVATE } },
+				loadComponent: () => import('./pages/projects/project-new.component').then((m) => m.ProjectNewComponent),
+			},
+			{
+				path: 'project/:projectId',
+				data: { meta: { title: 'Проєкт', robots: PRIVATE } },
+				loadComponent: () => import('./pages/projects/project-details.component').then((m) => m.ProjectDetailsComponent),
+			},
+			{
+				path: 'org/:orgId',
+				data: { meta: { title: 'Організація', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/organization/organization.component').then((m) => m.OrganizationComponent),
+			},
+		],
 	},
-	{
-		path: 'create',
-		data: { meta: { title: 'Новий проєкт', robots: PRIVATE } },
-		canActivate: [signedInGuard],
-		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
-	},
+	// The old address of the form; the query (?org=) is kept.
+	{ path: 'create', pathMatch: 'full', redirectTo: 'projects/new' },
 	{
 		path: 'project/:id/repository',
 		data: { meta: { title: 'Додати репозиторій', robots: PRIVATE } },
@@ -141,33 +161,17 @@ export const routes: Routes = [
 			import('./pages/remote/remote-session.component').then((m) => m.RemoteSessionComponent),
 	},
 	{
-		path: 'settings',
+		path: 'devices',
+		data: { meta: { title: 'Пристрої', robots: PRIVATE } },
 		canActivate: [signedInGuard],
-		loadComponent: () =>
-			import('./pages/settings/settings.component').then((m) => m.SettingsComponent),
-		children: [
-			{ path: '', pathMatch: 'full', redirectTo: 'devices' },
-			{
-				path: 'devices',
-				data: { meta: { title: 'Пристрої', robots: PRIVATE } },
-				loadComponent: () =>
-					import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
-			},
-			{
-				path: 'agent',
-				data: { meta: { title: 'Агент', robots: PRIVATE } },
-				loadComponent: () =>
-					import('./pages/agent/agent.component').then((m) => m.AgentComponent),
-			},
-			{
-				// Remote launch: share this device's agent, or work with the agent of another device.
-				path: 'remote',
-				data: { meta: { title: 'Віддалений запуск', robots: PRIVATE } },
-				loadComponent: () =>
-					import('./pages/remote/remote.component').then((m) => m.RemoteComponent),
-			},
-		],
+		loadComponent: () => import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
 	},
+	// The Settings pages are gone; the query (?next=) is kept.
+	{ path: 'settings/organizations', redirectTo: 'projects' },
+	{ path: 'settings/devices', redirectTo: 'devices' },
+	{ path: 'settings/agent', redirectTo: 'devices' },
+	{ path: 'settings/remote', redirectTo: 'devices' },
+	{ path: 'settings', pathMatch: 'full', redirectTo: 'devices' },
 	{
 		path: 'profile',
 		data: { meta: { title: 'Профіль і налаштування', robots: PRIVATE } },

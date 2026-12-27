@@ -1,8 +1,6 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { form, FormField, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
 import { filter, map } from 'rxjs';
 import { AgentSelectComponent } from '../../feature/choice/agent-select.component';
 import { GithubMemoryService } from '../../feature/github/github-memory.service';
@@ -21,16 +19,16 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 import { ProjectIssuesComponent } from './project-issues.component';
 
 /**
- * /create asks for a name; /project/:id lists the project's sessions, pull requests, issues and repositories.
+ * /project/:id lists the project's sessions, pull requests, issues and repositories.
  * A second column comes with an open session, pull request or issue; a narrow screen shows one of the two.
  */
 @Component({
-	imports: [AgentSelectComponent, ButtonDirective, InputComponent, FormField, ProjectIssuesComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
+	imports: [AgentSelectComponent, ProjectIssuesComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<div
 			class="min-w-0 overflow-y-auto"
-			[class]="!id() ? 'app-page max-w-3xl' : columnOpen() ? 'w-full px-4 py-6 lg:w-[var(--lists-width)] lg:min-w-64' : 'w-full px-4 py-6'"
+			[class]="columnOpen() ? 'w-full px-4 py-6 lg:w-[var(--lists-width)] lg:min-w-64' : 'w-full px-4 py-6'"
 			[class.max-lg:hidden]="columnOpen()"
 			[style.--lists-width]="split.value() + '%'"
 		>
@@ -38,18 +36,7 @@ import { ProjectIssuesComponent } from './project-issues.component';
 				<p class="app-alert mb-4" role="alert">{{ account.error() | tr }}</p>
 			}
 
-			@if (!id()) {
-				<h1 class="sr-only">{{ 'New project' | tr }}</h1>
-				<form class="app-card grid gap-3 p-6" novalidate (submit)="create($event)">
-					<winput label="Project name" name="project-name" autocomplete="off" [required]="true" [formField]="projectForm.name" />
-					@if (error()) {
-						<p class="text-sm text-red-600" role="alert">{{ error() | tr }}</p>
-					}
-					<div>
-						<button wbutton [loading]="saving()">{{ 'Create project' | tr }}</button>
-					</div>
-				</form>
-			} @else if (project(); as item) {
+			@if (project(); as item) {
 				<div class="flex items-center gap-2">
 					<h1 class="min-w-0 flex-1 truncate text-2xl font-semibold text-[var(--c-text-strong)]">{{ item.name }}</h1>
 					<button
@@ -173,7 +160,7 @@ export class ProjectComponent {
 	protected readonly prefs = inject(SessionPrefsService);
 	protected readonly projectPin = projectPin;
 	private readonly _route = inject(ActivatedRoute);
-	/** Empty at /create. A signal, as the router keeps this page when another project is opened. */
+	/** A signal, as the router keeps this page when another project is opened. */
 	protected readonly id = toSignal(this._route.paramMap.pipe(map((params) => params.get('id') ?? '')), {
 		initialValue: this._route.snapshot.paramMap.get('id') ?? '',
 	});
@@ -226,12 +213,6 @@ export class ProjectComponent {
 	protected readonly reviews = inject(ReviewService);
 	protected readonly reviewStatus = reviewStatus;
 	protected readonly reviewLabels = REVIEW_LABELS;
-	protected readonly saving = signal(false);
-	protected readonly error = signal('');
-	private readonly _model = signal({ name: '' });
-	protected readonly projectForm = form(this._model, (path) => {
-		required(path.name, { message: 'Enter a name.' });
-	});
 
 	constructor() {
 		effect(() => {
@@ -296,26 +277,5 @@ export class ProjectComponent {
 
 	protected removeRepository(repository: string): void {
 		this._memory.removeRepository(this.id(), repository);
-	}
-
-	protected async create(event: Event): Promise<void> {
-		event.preventDefault();
-		await submit(this.projectForm, async () => {
-			this.saving.set(true);
-			this.error.set('');
-			try {
-				const id = await this.account.create(this._model().name);
-
-				if (id) {
-					await this._router.navigate(['/project', id], { replaceUrl: true });
-				}
-			} catch (error) {
-				console.error(error);
-				this.error.set('Could not save the project. Try again.');
-			} finally {
-				this.saving.set(false);
-			}
-			return undefined;
-		});
 	}
 }

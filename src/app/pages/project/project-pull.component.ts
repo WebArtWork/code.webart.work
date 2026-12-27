@@ -45,7 +45,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 					@if (noDevice()) {
 						<p class="mt-2 text-sm">
 							{{ 'Add a device to run a review.' | tr }}
-							<a class="theme-focus underline" routerLink="/settings/devices" [queryParams]="{ next: router.url }">{{ 'Add a device' | tr }}</a>
+							<a class="theme-focus underline" routerLink="/devices" [queryParams]="{ next: router.url }">{{ 'Add a device' | tr }}</a>
 						</p>
 					}
 					@if (review()?.text; as text) {

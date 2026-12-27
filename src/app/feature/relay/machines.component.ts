@@ -1,15 +1,16 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { parseUsage } from '../device/device.model';
 import { UsageComponent } from '../device/usage.component';
 import { TrPipe } from '../../shared/translate/tr.pipe';
-import type { Machine } from './relay.model';
+import type { Machine, RelaySessionInfo } from './relay.model';
 import { RelayRemoteService } from './relay.remote.service';
 
 /** The devices linked to the account, each with all its agents and their limits. */
 @Component({
 	selector: 'app-machines',
-	imports: [ButtonDirective, TrPipe, UsageComponent],
+	imports: [ButtonDirective, RouterLink, TrPipe, UsageComponent],
 	host: { '[class]': "machines().length ? 'grid gap-4' : 'hidden'" },
 	template: `
 		@for (machine of machines(); track machine.id) {
@@ -25,6 +26,22 @@ import { RelayRemoteService } from './relay.remote.service';
 							<p class="font-medium text-[var(--c-text-strong)]">{{ agent.agentName || ('Agent' | tr) }}</p>
 							@if (agent.limits; as limits) {
 								<app-usage class="mt-2 block" [usage]="limits" />
+							}
+							@if (withSessions()) {
+								<button class="theme-interactive theme-focus mt-1 inline-flex min-h-11 items-center text-sm underline" type="button" [attr.aria-expanded]="open() === agent.id" (click)="toggle(agent.id)">
+									{{ 'Sessions' | tr }}
+								</button>
+								@if (open() === agent.id) {
+									<ul class="grid gap-1" role="list">
+										@for (session of sessions(); track session.id) {
+											<li>
+												<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="['/remote', agent.id, session.id]">{{ session.title || session.id }}</a>
+											</li>
+										} @empty {
+											<li class="text-sm">{{ 'No sessions yet.' | tr }}</li>
+										}
+									</ul>
+								}
 							}
 						</li>
 					}
@@ -42,12 +59,52 @@ import { RelayRemoteService } from './relay.remote.service';
 export class MachinesComponent {
 	private readonly _remote = inject(RelayRemoteService);
 
+	/** Each agent can open its list of sessions, also those of no project. */
+	readonly withSessions = input(false);
+	/** The agent whose sessions show. */
+	protected readonly open = signal('');
+	protected readonly sessions = signal<RelaySessionInfo[]>([]);
+	private _stop: (() => void) | null = null;
+
 	protected readonly machines = computed(() =>
 		this._remote.machines().map((machine) => ({ ...machine, agents: machine.agents.map((agent) => ({ ...agent, limits: parseUsage(agent.usage) })) })),
 	);
 	/** The device whose Remove was pressed once; a second press removes it. */
 	protected readonly removing = signal('');
 	protected readonly failed = signal('');
+
+	constructor() {
+		inject(DestroyRef).onDestroy(() => this._close());
+	}
+
+	protected toggle(agentId: string): void {
+		const opening = this.open() !== agentId;
+
+		this._close();
+
+		if (!opening) {
+			return;
+		}
+
+		this.open.set(agentId);
+		void this._remote
+			.store()
+			.watchSessions(agentId, (list) => this.open() === agentId && this.sessions.set(list), console.error)
+			.then((stop) => {
+				if (this.open() === agentId && !this._stop) {
+					this._stop = stop;
+				} else {
+					stop();
+				}
+			}, console.error);
+	}
+
+	private _close(): void {
+		this._stop?.();
+		this._stop = null;
+		this.open.set('');
+		this.sessions.set([]);
+	}
 
 	protected async remove(machine: Machine): Promise<void> {
 		this.failed.set('');

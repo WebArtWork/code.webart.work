@@ -3,10 +3,11 @@ import { Router } from '@angular/router';
 import { LanguageService, TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
 import { AvatarComponent, ButtonDirective, ThemeService } from '@wawjs/ngx-ui';
 import { AuthService } from '../../feature/auth/auth.service';
+import { DevicesSectionComponent } from '../../feature/relay/devices-section.component';
 import { SettingsService } from '../../feature/settings/settings.service';
 
 @Component({
-	imports: [AvatarComponent, ButtonDirective, TranslateDirective],
+	imports: [AvatarComponent, ButtonDirective, DevicesSectionComponent, TranslateDirective],
 	templateUrl: './profile.component.html',
 })
 export class ProfileComponent {

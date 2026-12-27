@@ -21,7 +21,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 		}
 		<div class="flex flex-col gap-4" [class]="column() ? 'min-h-0 flex-1 overflow-y-auto px-4 pt-6' : 'app-page max-w-4xl'">
 			@if (!column()) {
-				<a class="text-sm underline" routerLink="/remote">{{ 'Remote launch' | tr }}</a>
+				<a class="text-sm underline" routerLink="/projects">{{ 'Projects' | tr }}</a>
 			}
 
 			<div class="flex flex-col gap-3" aria-live="polite">

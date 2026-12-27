@@ -1,46 +1,42 @@
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import { form, FormField, required, submit, validate } from '@angular/forms/signals';
+import { Component, computed, inject, signal } from '@angular/core';
+import { form, FormField, required, submit } from '@angular/forms/signals';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { normalizeUrl } from '@wawjs/ai-client';
-import { AiAgentStore, AiConnectComponent } from '@wawjs/ai-ngx';
+import { AiAgentStore } from '@wawjs/ai-ngx';
 import { TranslateDirective, TranslateService } from '@wawjs/ngx-translate';
 import { ButtonDirective, InputComponent } from '@wawjs/ngx-ui';
 import type { SavedAgent } from '../../feature/saved-agents/saved-agents.interface';
 import { SavedAgentsService } from '../../feature/saved-agents/saved-agents.service';
 import { MachinesComponent } from '../../feature/relay/machines.component';
+import { RelayHostService } from '../../feature/relay/relay.host.service';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
+import { SharingComponent } from '../../feature/relay/sharing.component';
+import { isDesktopApp } from '../../feature/auth/desktop-google-auth';
 import { DeviceGuideComponent } from '../../feature/device/device-guide.component';
 import { DeviceComponent } from '../../feature/device/device.component';
 import { DeviceService } from '../../feature/device/device.service';
 import { HostService } from '../../feature/host/host.service';
-import { environment } from '../../../environments/environment';
 import type { HostAgent } from '@wawjs/ai-host';
+import { TrPipe } from '../../shared/translate/tr.pipe';
+import { ModelSelectComponent } from '../../feature/choice/model-select.component';
 import { agentError } from '../../shared/agent-error/agent-error';
 
-/** A full http(s) address, or a path on this site. */
-function isAddress(value: string): boolean {
-	try {
-		return !!normalizeUrl(value);
-	} catch {
-		return false;
-	}
-}
-
 /**
- * Connect to an agent under a device name, or pick an address saved to the account. Addresses are saved
- * without tokens: on a device that has no token for an address, the user pastes it once.
+ * The account's devices, the agents this desktop app runs, and the agent addresses saved to the account.
+ * Addresses are saved without tokens: on a device that has no token for an address, the user pastes it once.
  */
 @Component({
 	imports: [
 		RouterLink,
-		AiConnectComponent,
 		DeviceComponent,
 		DeviceGuideComponent,
 		MachinesComponent,
+		ModelSelectComponent,
+		SharingComponent,
 		ButtonDirective,
 		InputComponent,
 		FormField,
 		TranslateDirective,
+		TrPipe,
 	],
 	templateUrl: './connect.component.html',
 })
@@ -53,9 +49,12 @@ export class ConnectComponent {
 	protected readonly agent = inject(AiAgentStore);
 	/** The guide is open: asked for, or a page that needs an agent sent the user here. */
 	protected readonly adding = signal(this._route.snapshot.queryParamMap.has('next'));
-	/** This app's origin: `waw-code --serve` allows http://localhost:4200, other origins need --cors. */
-	protected readonly origin = typeof location === 'undefined' ? '' : location.origin;
 	protected readonly host = inject(HostService);
+	/**
+	 * The sharing switches: in the desktop app, and in a browser that was left sharing its agent, so it
+	 * can be turned off. Read once, so they do not vanish while being changed.
+	 */
+	protected readonly canShare = inject(RelayHostService).sharing() || isDesktopApp();
 	protected readonly device = inject(DeviceService);
 	/** Agents this desktop app runs: connected without a token to paste. */
 	protected readonly localAgents = computed(() =>
@@ -76,29 +75,6 @@ export class ConnectComponent {
 			!this.device.state()?.accounts.length,
 	);
 	protected readonly savedError = this._saved.error;
-	/** The connect form starts from the address in use, again when it changes. */
-	private readonly _connectModel = linkedSignal({
-		source: () => ({ connection: this.agent.connection(), connected: this.agent.connected() }),
-		// While an agent is connected, the form is for another device, so it starts clean.
-		computation: ({ connection, connected }) => ({
-			name: '',
-			url: (!connected && connection?.url) || environment.defaultAgentUrl,
-			token: (!connected && connection?.token) || '',
-		}),
-	});
-	/** A device was added here: the form gives way to the agent's card. */
-	protected readonly added = signal(false);
-	protected readonly connectForm = form(this._connectModel, (path) => {
-		required(path.url, { message: 'Enter the agent address.' });
-		validate(path.url, ({ value }) =>
-			value() && !isAddress(value())
-				? { kind: 'url', message: 'Use a full address, such as http://127.0.0.1:53011.' }
-				: undefined,
-		);
-		required(path.token, { message: 'Paste the token the agent printed.' });
-	});
-	protected readonly connecting = signal(false);
-	protected readonly connectError = signal('');
 	/** The saved agent whose token field is open, and the one being connected. */
 	protected readonly tokenFor = signal<string | null>(null);
 	protected readonly busyId = signal<string | null>(null);
@@ -133,38 +109,6 @@ export class ConnectComponent {
 
 	protected isCurrent(item: SavedAgent): boolean {
 		return this.agent.connected() && this.agent.connection()?.url === item.url;
-	}
-
-	protected async connect(event: Event): Promise<void> {
-		event.preventDefault();
-		await submit(this.connectForm, async () => {
-			const { name, url, token } = this._connectModel();
-
-			this.connecting.set(true);
-			this.connectError.set('');
-			try {
-				const info = await this.agent.connect({ url, token });
-				const saved = this.agent.connection()?.url ?? url;
-
-				void this._saved.remember(saved, name.trim() || this._savedName(saved) || info.agent.name);
-				this.added.set(true);
-				this.adding.set(false);
-				this._goNext();
-			} catch (error) {
-				this.connectError.set(agentError(error));
-			} finally {
-				this.connecting.set(false);
-			}
-			return undefined;
-		});
-	}
-
-	protected forget(): void {
-		this.agent.forget();
-	}
-
-	protected openProjects(): void {
-		void this._router.navigate(['/projects']);
 	}
 
 	/** Uses the token this device keeps for the address, or asks for one. */
@@ -216,11 +160,6 @@ export class ConnectComponent {
 		} finally {
 			this.busyId.set(null);
 		}
-	}
-
-	/** The name this address was saved with, so connecting again without one keeps it. */
-	private _savedName(url: string): string {
-		return this.savedAgents()?.find((item) => item.url === url)?.name ?? '';
 	}
 
 	/** Arrived from a deep link (the connected guard adds ?next=): go back to it. */

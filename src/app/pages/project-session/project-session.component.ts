@@ -58,7 +58,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 								<li>{{ machine.name }}</li>
 							}
 						</ul>
-						<a class="mt-4" wbutton type="secondary" [outlined]="true" routerLink="/settings/devices">{{ 'Open the device settings' | tr }}</a>
+						<a class="mt-4" wbutton type="secondary" [outlined]="true" routerLink="/devices">{{ 'Open devices' | tr }}</a>
 					</div>
 				} @else if (!away()) {
 					<app-device-guide title="Add a device to start a session" [next]="here" />
