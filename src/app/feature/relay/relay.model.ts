@@ -387,9 +387,9 @@ export const WINDOWS_DOWNLOAD_URL =
 export const defaultSharing = (saved: string, isDesktopApp: boolean): boolean =>
 	saved === '1' || (saved === '' && isDesktopApp);
 
-/** Ids for `in` queries, which take 30 at most. Sessions leave the relay after 7 days, so the newest 300 are enough. */
+/** Ids for `in` queries, which take 30 at most. */
 export function idParts(ids: string[], size = 30): string[][] {
-	const newest = [...new Set(ids)].slice(-300);
+	const all = [...new Set(ids)];
 
-	return Array.from({ length: Math.ceil(newest.length / size) }, (_, index) => newest.slice(index * size, (index + 1) * size));
+	return Array.from({ length: Math.ceil(all.length / size) }, (_, index) => all.slice(index * size, (index + 1) * size));
 }

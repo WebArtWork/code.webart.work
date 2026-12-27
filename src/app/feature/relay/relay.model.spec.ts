@@ -187,13 +187,12 @@ describe('groupMachines', () => {
 });
 
 describe('idParts', () => {
-	it('splits ids for queries and keeps the newest', () => {
+	it('splits ids for queries and keeps all of them', () => {
 		const ids = Array.from({ length: 310 }, (_, index) => `s${index}`);
 
 		expect(idParts([])).toEqual([]);
 		expect(idParts(['a', 'a', 'b'])).toEqual([['a', 'b']]);
-		expect(idParts(ids)).toHaveLength(10);
-		expect(idParts(ids)[0][0]).toBe('s10');
-		expect(idParts(ids).at(-1)!.at(-1)).toBe('s309');
+		expect(idParts(ids)).toHaveLength(11);
+		expect(idParts(ids).flat()).toEqual(ids);
 	});
 });
