@@ -153,6 +153,12 @@ export const routes: Routes = [
 				loadComponent: () =>
 					import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
 			},
+			{
+				path: 'organizations',
+				data: { meta: { title: 'Організації', robots: PRIVATE } },
+				loadComponent: () =>
+					import('./pages/organizations/organizations.component').then((m) => m.OrganizationsComponent),
+			},
 			// The Agent tab is gone: agents are chosen on their devices.
 			{ path: 'agent', redirectTo: 'devices' },
 			{

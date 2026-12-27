@@ -455,5 +455,18 @@
 	"Approve": "Схвалити",
 	"Install the wawCode app on your computer, add an account and press Connect to my account.": "Встановіть застосунок wawCode на комп’ютер, додайте обліковий запис і натисніть «Під’єднати до мого акаунта».",
 	"Give it work": "Дайте завдання",
-	"Pick a project and a device and send a message.": "Виберіть проєкт і пристрій та надішліть повідомлення."
+	"Pick a project and a device and send a message.": "Виберіть проєкт і пристрій та надішліть повідомлення.",
+	"Organization name": "Назва організації",
+	"Create organization": "Створити організацію",
+	"Loading": "Завантаження",
+	"Delete for good": "Видалити назавжди",
+	"Leave": "Вийти",
+	"Members": "Учасники",
+	"Owner": "Власник",
+	"Member email": "Пошта учасника",
+	"Add member": "Додати учасника",
+	"Enter a valid email.": "Вкажіть правильну пошту.",
+	"No organizations yet.": "Організацій ще немає.",
+	"Organizations could not be loaded. Check the connection and reload.": "Не вдалося завантажити організації. Перевірте з’єднання й перезавантажте сторінку.",
+	"The change was not saved. Try again.": "Зміну не збережено. Спробуйте ще раз."
 }
