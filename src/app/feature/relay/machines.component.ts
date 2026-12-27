@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { parseUsage } from '../device/device.model';
 import { UsageComponent } from '../device/usage.component';
+import { ReviewService } from '../review/review.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import type { Machine, RelaySessionInfo } from './relay.model';
 import { RelayRemoteService } from './relay.remote.service';
@@ -33,7 +34,7 @@ import { RelayRemoteService } from './relay.remote.service';
 								</button>
 								@if (open() === agent.id) {
 									<ul class="grid gap-1" role="list">
-										@for (session of sessions(); track session.id) {
+										@for (session of listed(); track session.id) {
 											<li>
 												<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="['/remote', agent.id, session.id]">{{ session.title || session.id }}</a>
 											</li>
@@ -65,6 +66,9 @@ export class MachinesComponent {
 	protected readonly open = signal('');
 	protected readonly sessions = signal<RelaySessionInfo[]>([]);
 	private _stop: (() => void) | null = null;
+	private readonly _reviews = inject(ReviewService);
+	/** A review's own session is not a conversation, so it is left out. */
+	protected readonly listed = computed(() => this.sessions().filter((session) => !this._reviews.sessionIds().has(session.id)));
 
 	protected readonly machines = computed(() =>
 		this._remote.machines().map((machine) => ({ ...machine, agents: machine.agents.map((agent) => ({ ...agent, limits: parseUsage(agent.usage) })) })),

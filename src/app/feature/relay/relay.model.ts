@@ -17,8 +17,8 @@ export const ONLINE_MS = 90_000;
 export const HEARTBEAT_MS = 30_000;
 /** Commands and log entries are kept this long; set a Firestore TTL policy on `expireAt`. */
 export const KEEP_DAYS = 7;
-/** A prompt is cut to this many characters. */
-export const MAX_PROMPT = 8000;
+/** A prompt is cut to this many characters: room for a pull request's diff. */
+export const MAX_PROMPT = 70_000;
 /** A log entry stays far below the 1 MiB limit of a Firestore document. */
 export const MAX_ENTRY_JSON = 200_000;
 export const MAX_NAME = 80;
@@ -41,6 +41,8 @@ export interface RelayDevice {
 	lastSeen: number;
 	/** The same for all agents of one computer (@wawjs/waw-code-device). */
 	machineId?: string;
+	/** The longest prompt the device takes; also says it lets another device refuse an approval. */
+	maxPrompt?: number;
 	/** The limits of the account behind the agent, as JSON (`parseUsage`). */
 	usage?: string;
 }

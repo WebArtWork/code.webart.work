@@ -474,5 +474,20 @@
 	"Could not delete the project. Try again.": "Не вдалося видалити проєкт. Спробуйте ще раз.",
 	"Open project": "Відкрити проєкт",
 	"No devices linked yet.": "Під’єднаних пристроїв ще немає.",
-	"Default": "Типова"
+	"Default": "Типова",
+	"New": "Нове",
+	"Planning": "Планування",
+	"In progress": "У роботі",
+	"In review": "На рев’ю",
+	"Testing": "Тестування",
+	"Done": "Завершено",
+	"Progress": "Поступ",
+	"State": "Стан",
+	"Could not load the progress of the issues.": "Не вдалося завантажити поступ завдань.",
+	"Could not save the progress. Try again.": "Не вдалося зберегти поступ. Спробуйте ще раз.",
+	"Choose the agent for reviews above.": "Виберіть вище агента для рев’ю.",
+	"The device chosen for reviews is offline.": "Пристрій, вибраний для рев’ю, не в мережі.",
+	"Update waw-code-device on that device to run reviews there.": "Оновіть waw-code-device на тому пристрої, щоб запускати там рев’ю.",
+	"The device did not finish the review.": "Пристрій не завершив рев’ю.",
+	"The device did not answer.": "Пристрій не відповів."
 }

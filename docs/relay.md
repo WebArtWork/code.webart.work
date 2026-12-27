@@ -41,3 +41,10 @@ The queries need no composite index: `commands` filters on `status` only, `sessi
 `relay.host.service.ts` (this device as host; it stays off while the background device offers the same agent), `relay.remote.service.ts` (the other devices). Screens:
 the sharing switches on the Devices tab (desktop app), `/remote/:deviceId/:sessionId`, and in a project `/project/:id/remote/:deviceId/:sessionId`. A session on a device
 with `allowRemoteApprovals` has Approve and Deny buttons.
+
+## Code reviews on a linked device
+
+A review is a `createSession` command and one `message` command with the diff. It needs a device that
+announces `maxPrompt` (70,000); an older one is told to update. A device with
+`maxPrompt` also carries out an `approval` command that denies, with remote approvals off, so a review
+refuses everything the agent asks for. Allowing still needs the setting on the device.
