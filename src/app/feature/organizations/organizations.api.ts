@@ -1,6 +1,6 @@
 import { environment } from '../../../environments/environment';
 import { getDb } from '../auth/firebase';
-import { toOrganization, type Organization } from './organizations.utils';
+import { toOrganization, toOrganizationDevice, type Organization, type OrganizationDevice } from './organizations.utils';
 
 /** Organizations are shared by their members, so they are not under one account's document. */
 const _collection = async () => {
@@ -14,6 +14,45 @@ const _doc = async (id: string) => {
 
 	return doc(collection, id);
 };
+
+const _devices = async (orgId: string) => {
+	const [{ collection }, ref] = await Promise.all([import('firebase/firestore'), _doc(orgId)]);
+
+	return collection(ref, 'devices');
+};
+
+export async function watchDevices(
+	orgId: string,
+	onChange: (devices: OrganizationDevice[]) => void,
+	onError: (error: unknown) => void,
+): Promise<() => void> {
+	const [{ onSnapshot }, collection] = await Promise.all([import('firebase/firestore'), _devices(orgId)]);
+
+	return onSnapshot(
+		collection,
+		(snapshot) =>
+			onChange(
+				snapshot.docs
+					.map((item) => toOrganizationDevice(item.id, item.data()))
+					.filter((item): item is OrganizationDevice => item !== null)
+					.sort((a, b) => a.name.localeCompare(b.name)),
+			),
+		onError,
+	);
+}
+
+export async function shareDevice(orgId: string, device: OrganizationDevice): Promise<void> {
+	const [{ doc, serverTimestamp, setDoc }, collection] = await Promise.all([import('firebase/firestore'), _devices(orgId)]);
+	const { id, ...data } = device;
+
+	await setDoc(doc(collection, id), { ...data, updatedAt: serverTimestamp() });
+}
+
+export async function unshareDevice(orgId: string, id: string): Promise<void> {
+	const [{ deleteDoc, doc }, collection] = await Promise.all([import('firebase/firestore'), _devices(orgId)]);
+
+	await deleteDoc(doc(collection, id));
+}
 
 /** Listens to the organizations this email is a member of. Returns the function that stops listening. */
 export async function watchOrganizations(

@@ -304,7 +304,7 @@ export class ProjectComponent {
 			this.saving.set(true);
 			this.error.set('');
 			try {
-				const id = await this.account.create(this._model().name);
+				const id = await this.account.create(this._model().name, this._route.snapshot.queryParamMap.get('org') ?? '');
 
 				if (id) {
 					await this._router.navigate(['/project', id], { replaceUrl: true });

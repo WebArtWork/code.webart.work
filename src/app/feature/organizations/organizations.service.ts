@@ -2,7 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
 import * as api from './organizations.api';
-import { cleanEmail, cleanName, MEMBER_LIMIT, type Organization } from './organizations.utils';
+import { cleanEmail, cleanName, MEMBER_LIMIT, type Organization, type OrganizationDevice } from './organizations.utils';
 
 const LOAD_ERROR = 'Organizations could not be loaded. Check the connection and reload.';
 const SAVE_ERROR = 'The change was not saved. Try again.';
@@ -56,6 +56,31 @@ export class OrganizationsService {
 
 	remove(item: Organization): Promise<boolean> {
 		return this._save(true, () => api.deleteOrganization(item.id));
+	}
+
+	watchDevices(orgId: string, onChange: (devices: OrganizationDevice[]) => void): Promise<() => void> {
+		return api.watchDevices(orgId, onChange, (error) => {
+			console.error(error);
+			this.error.set(LOAD_ERROR);
+		});
+	}
+
+	shareDevice(item: Organization, machine: { id: string; name: string; agents: string[] }): Promise<boolean> {
+		const account = this._auth.account();
+
+		return this._save(!!account?.email, () =>
+			api.shareDevice(item.id, {
+				id: `${account!.uid}_${machine.id}`,
+				name: machine.name.slice(0, 80),
+				agents: machine.agents.slice(0, 20),
+				ownerUid: account!.uid,
+				ownerEmail: account!.email,
+			}),
+		);
+	}
+
+	unshareDevice(item: Organization, id: string): Promise<boolean> {
+		return this._save(true, () => api.unshareDevice(item.id, id));
 	}
 
 	private async _save(valid: boolean, write: () => Promise<void>): Promise<boolean> {

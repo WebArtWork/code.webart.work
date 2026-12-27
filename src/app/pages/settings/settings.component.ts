@@ -2,14 +2,13 @@ import { Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
-/** Settings as tabs: devices and organizations, each shown under the tab bar. */
+/** Settings as tabs: devices, each shown under the tab bar. */
 @Component({
 	imports: [RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
 	template: `
 		<div class="app-page head">
 			<nav class="flex gap-1 border-b border-[var(--c-border)]" [attr.aria-label]="'Settings' | tr">
 				<a class="tab theme-interactive theme-focus" routerLink="devices" routerLinkActive="tab--active" ariaCurrentWhenActive="page" queryParamsHandling="preserve">{{ 'Devices' | tr }}</a>
-				<a class="tab theme-interactive theme-focus" routerLink="organizations" routerLinkActive="tab--active" ariaCurrentWhenActive="page">{{ 'Organizations' | tr }}</a>
 			</nav>
 		</div>
 		<router-outlet />

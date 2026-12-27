@@ -5,6 +5,10 @@ export interface AccountProject {
 	name: string;
 	/** The sessions started from this project, on any device. */
 	sessionIds: string[];
+	/** The organization that shares it; a project without one is the account's own. */
+	orgId?: string;
+	/** When it last changed, to order the account's and the organizations' projects together. */
+	at?: number;
 }
 
 /** The name as it is saved: trimmed and cut to what the rules allow. Empty means there is no name. */

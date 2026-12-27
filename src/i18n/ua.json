@@ -463,5 +463,10 @@
 	"No organizations yet.": "Організацій ще немає.",
 	"Organizations could not be loaded. Check the connection and reload.": "Не вдалося завантажити організації. Перевірте з’єднання й перезавантажте сторінку.",
 	"The change was not saved. Try again.": "Зміну не збережено. Спробуйте ще раз.",
-	"Sharing this computer": "Спільний доступ до цього комп’ютера"
+	"Sharing this computer": "Спільний доступ до цього комп’ютера",
+	"New organization": "Нова організація",
+	"No projects yet.": "Проєктів ще немає.",
+	"Members see a device listed here. They cannot use it.": "Учасники бачать пристрій у цьому списку. Користуватися ним вони не можуть.",
+	"No devices listed yet.": "Пристроїв у списку ще немає.",
+	"List": "Додати в список"
 }

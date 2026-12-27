@@ -30,3 +30,22 @@ export function toOrganization(id: string, data: Record<string, unknown>): Organ
 
 	return { id, name, ownerUid, ownerEmail, members: members.filter((item): item is string => typeof item === 'string') };
 }
+
+/** A device a member lists in an organization, for the others to see. It gives them no access. */
+export interface OrganizationDevice {
+	id: string;
+	name: string;
+	agents: string[];
+	ownerUid: string;
+	ownerEmail: string;
+}
+
+export function toOrganizationDevice(id: string, data: Record<string, unknown>): OrganizationDevice | null {
+	const { name, agents, ownerUid, ownerEmail } = data;
+
+	if (typeof name !== 'string' || typeof ownerUid !== 'string' || typeof ownerEmail !== 'string' || !Array.isArray(agents)) {
+		return null;
+	}
+
+	return { id, name, ownerUid, ownerEmail, agents: agents.filter((item): item is string => typeof item === 'string') };
+}
