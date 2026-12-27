@@ -37,6 +37,13 @@ export class AccountProjectsService {
 		return uid && clean ? addProject(uid, clean) : '';
 	}
 
+	/** Where a session opens: in its project's second column, or on its own page. */
+	sessionLink(sessionId: string): string[] {
+		const project = this._projects()?.find((item) => item.sessionIds.includes(sessionId));
+
+		return project ? ['/project', project.id, 'session', sessionId] : ['/session', sessionId];
+	}
+
 	async addSession(id: string, sessionId: string): Promise<void> {
 		const uid = this._auth.account()?.uid;
 

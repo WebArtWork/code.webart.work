@@ -33,7 +33,7 @@ const REFRESH_DELAY_MS = 800;
 				<ul class="grid gap-2" role="list">
 					@for (project of list; track project.id) {
 						<li class="app-card flex items-center gap-1 pr-2">
-							<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 items-center gap-3 px-4 py-3" [routerLink]="['/profile', project.id]">
+							<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 items-center gap-3 px-4 py-3" [routerLink]="['/project', project.id]">
 								<span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder</span>
 								<span class="min-w-0 flex-1 truncate font-medium text-[var(--c-text-strong)]">{{ project.name }}</span>
 							</a>
@@ -109,6 +109,6 @@ export class ProjectsComponent {
 	}
 
 	protected openSession(id: string): void {
-		void this._router.navigate(['/session', id]);
+		void this._router.navigate(this.account.sessionLink(id));
 	}
 }

@@ -13,6 +13,8 @@ import { ReviewService } from '../../feature/review/review.service';
 import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
+import { resizableSize } from '../../shared/resizer/resizable-size';
+import { ResizerComponent } from '../../shared/resizer/resizer.component';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { agentError } from '../../shared/agent-error/agent-error';
 
@@ -24,7 +26,7 @@ const REFRESH_MS = 20_000;
  */
 @Component({
 	selector: 'app-sidebar',
-	imports: [RouterLink, RouterLinkActive, AvatarComponent, TrPipe],
+	imports: [RouterLink, RouterLinkActive, AvatarComponent, ResizerComponent, TrPipe],
 	host: { '(document:keydown.escape)': 'shell.toggleDrawer(false)' },
 	template: `
 		@if (shell.drawer()) {
@@ -37,7 +39,8 @@ const REFRESH_MS = 20_000;
 		}
 
 		<aside
-			class="side fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] -translate-x-full flex-col border-r border-[var(--c-border)] bg-[var(--c-bg-secondary)] transition-transform lg:static lg:z-auto lg:max-w-none lg:translate-x-0"
+			class="side fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] -translate-x-full flex-col border-r border-[var(--c-border)] bg-[var(--c-bg-secondary)] transition-transform lg:relative lg:z-10 lg:w-[var(--side-width)] lg:max-w-[40vw] lg:shrink-0 lg:translate-x-0 lg:border-r-0"
+			[style.--side-width]="width.value() + 'px'"
 			[class.translate-x-0]="shell.drawer()"
 			[attr.aria-label]="'Main navigation' | tr"
 		>
@@ -92,7 +95,7 @@ const REFRESH_MS = 20_000;
 					@if (projects().length) {
 						<nav class="flex flex-col gap-0.5" [attr.aria-label]="'Projects' | tr">
 							@for (project of projects(); track project.id) {
-								<a class="side-link theme-interactive theme-focus" [routerLink]="['/profile', project.id]" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
+								<a class="side-link theme-interactive theme-focus" [routerLink]="['/project', project.id]" routerLinkActive="side-link--active" ariaCurrentWhenActive="page">
 									<span class="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">folder</span>
 									<span class="min-w-0 flex-1 truncate">{{ project.name }}</span>
 									@if (prefs.pinned().has(projectPin(project.id))) {
@@ -125,7 +128,7 @@ const REFRESH_MS = 20_000;
 									} @else {
 										<a
 											class="side-session theme-interactive theme-focus min-w-0 flex-1"
-											[routerLink]="['/session', item.id]"
+											[routerLink]="accountProjects.sessionLink(item.id)"
 											routerLinkActive="side-session--active"
 											ariaCurrentWhenActive="page"
 										>
@@ -220,6 +223,7 @@ const REFRESH_MS = 20_000;
 					</a>
 				</div>
 			</div>
+			<app-resizer class="!absolute inset-y-0 right-0 hidden lg:block" [size]="width" [attr.aria-label]="'Resize the sidebar' | tr" />
 		</aside>
 	`,
 	styleUrl: './sidebar.component.scss',
@@ -230,11 +234,13 @@ export class SidebarComponent {
 	private readonly _languages = inject(LanguageService);
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
+	/** In pixels; the drawer on a narrow screen keeps its own width. */
+	protected readonly width = resizableSize('sidebar', { initial: 288, min: 200, max: 480 });
 	protected readonly shell = inject(ShellService);
 	private readonly _reviewSessions = inject(ReviewService).sessionIds;
-	private readonly _projects = inject(AccountProjectsService).projects;
+	protected readonly accountProjects = inject(AccountProjectsService);
 	protected readonly projectPin = projectPin;
-	protected readonly projects = computed(() => sidebarProjects(this._projects() ?? [], this.prefs.pinned()));
+	protected readonly projects = computed(() => sidebarProjects(this.accountProjects.projects() ?? [], this.prefs.pinned()));
 	protected readonly prefs = inject(SessionPrefsService);
 	protected readonly pinnedKey = PINNED_KEY;
 	protected readonly host = inject(HostService);
@@ -349,8 +355,10 @@ export class SidebarComponent {
 			this.prefs.forget(id);
 
 			// Leave the page of a session that no longer exists.
-			if (this._router.url.startsWith(`/session/${id}`)) {
-				await this._router.navigate(['/projects']);
+			if (this._router.url.split(/[?#]/)[0].endsWith(`/session/${id}`)) {
+				const link = this.accountProjects.sessionLink(id);
+
+				await this._router.navigate(link[0] === '/project' ? link.slice(0, 2) : ['/projects']);
 			}
 
 			await this.shell.refresh();
