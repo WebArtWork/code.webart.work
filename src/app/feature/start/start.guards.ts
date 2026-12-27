@@ -1,7 +1,7 @@
 import { Injector, inject, runInInjectionContext } from '@angular/core';
 import { CanActivateFn, GuardResult, Router } from '@angular/router';
 import { firstValueFrom, isObservable } from 'rxjs';
-import { aiConnectedGuard } from '@wawjs/ai-ngx';
+import { aiConnectedGuard, AiAgentStore } from '@wawjs/ai-ngx';
 import { AuthService } from '../auth/auth.service';
 import { isDesktopApp } from '../auth/desktop-google-auth';
 import { StartService } from './start.service';
@@ -13,7 +13,15 @@ import { StartService } from './start.service';
 export const agentGuard: CanActivateFn = async (route, state) => {
 	const injector = inject(Injector);
 
-	if (await inject(StartService).connect()) {
+	const start = inject(StartService);
+	const connected = await start.connect();
+	const sessionId = route.paramMap.get('id');
+
+	if (sessionId) {
+		await start.openSession(sessionId).catch(() => undefined);
+	}
+
+	if (connected || injector.get(AiAgentStore).connected()) {
 		return true;
 	}
 

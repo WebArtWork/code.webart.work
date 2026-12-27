@@ -2,6 +2,8 @@ import { inject, Service } from '@angular/core';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ChoiceService } from '../choice/choice.service';
 import { HostService } from '../host/host.service';
+import { DeviceService } from '../device/device.service';
+import { ShellService } from '../shell/shell.service';
 import { SETUP_AGENT } from '../setup/setup.model';
 import { chatToOpen, retry } from './start.model';
 
@@ -15,6 +17,8 @@ export class StartService {
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _host = inject(HostService);
 	private readonly _choice = inject(ChoiceService);
+	private readonly _device = inject(DeviceService);
+	private readonly _shell = inject(ShellService);
 
 	/**
 	 * True when an agent is connected: the saved connection, or, in the desktop app, wawCode of this
@@ -72,6 +76,30 @@ export class StartService {
 				START_DELAY_MS,
 			),
 		);
+	}
+
+	/** Switches to the agent that has this session, when it is another one of this computer. */
+	async openSession(sessionId: string): Promise<void> {
+		if (this._shell.has(sessionId)) {
+			return;
+		}
+
+		if (this._device.available) {
+			// At start the accounts of this computer are not known yet.
+			await this._device.find();
+		}
+
+		const find = () => this._shell.others().find((item) => item.session.id === sessionId);
+
+		if (!find()) {
+			await this._shell.refreshOthers();
+		}
+
+		const agent = find()?.agent;
+
+		if (agent && agent.url !== this._agent.connection()?.url) {
+			await this._choice.useAgent(agent);
+		}
 	}
 
 	/** The path of the chat to open now, or null when the agent does not answer. */

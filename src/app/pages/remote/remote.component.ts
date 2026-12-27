@@ -1,6 +1,8 @@
-import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { isDesktopApp } from '../../feature/auth/desktop-google-auth';
+import { parseUsage } from '../../feature/device/device.model';
+import { UsageComponent } from '../../feature/device/usage.component';
 import { RelayHostService } from '../../feature/relay/relay.host.service';
 import { DESKTOP_DOWNLOAD_URL, type RelayDevice, type RelaySessionInfo } from '../../feature/relay/relay.model';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
@@ -11,7 +13,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
  * and work with its agent. Everything travels through the account's own Firestore documents.
  */
 @Component({
-	imports: [RouterLink, TrPipe],
+	imports: [RouterLink, TrPipe, UsageComponent],
 	template: `
 		<div class="app-page max-w-4xl">
 			<h1 class="text-2xl font-semibold text-[var(--c-text-strong)]">{{ 'Remote launch' | tr }}</h1>
@@ -128,6 +130,10 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 								</button>
 							</div>
 
+							@if (device.limits; as limits) {
+								<app-usage class="mt-3 block" [usage]="limits" />
+							}
+
 							@if (selected()?.id === device.id) {
 								<div class="mt-3 flex flex-col gap-2">
 									<button
@@ -178,7 +184,14 @@ export class RemoteComponent {
 	protected readonly creating = signal(false);
 	protected readonly failure = signal('');
 
-	protected readonly others = () => this.remote.online().filter((d) => d.id !== this.host.deviceId());
+	/** Agents of one computer stay together. */
+	protected readonly others = computed(() =>
+		this.remote
+			.online()
+			.filter((device) => device.id !== this.host.deviceId())
+			.map((device) => ({ ...device, limits: parseUsage(device.usage) }))
+			.sort((a, b) => (a.machineId ?? a.id).localeCompare(b.machineId ?? b.id) || a.agentName.localeCompare(b.agentName)),
+	);
 
 	constructor() {
 		this._destroy.onDestroy(() => this._stopSessions?.());

@@ -3,6 +3,7 @@ import { computed, effect, inject, PLATFORM_ID, Service, signal } from '@angular
 import type { ModelList } from '@wawjs/ai-client';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { environment } from '../../../environments/environment';
+import { DeviceService } from '../device/device.service';
 import { HostService } from '../host/host.service';
 import { pickModel, readChoices, type ModelChoices } from './choice.utils';
 import { agentError } from '../../shared/agent-error/agent-error';
@@ -25,6 +26,7 @@ export interface AgentOption {
 export class ChoiceService {
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _host = inject(HostService);
+	private readonly _device = inject(DeviceService);
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 	private readonly _key = `${environment.appId}.models`;
 	private readonly _choices = signal<ModelChoices>(this._isBrowser ? readChoices(this._key) : {});
@@ -39,7 +41,7 @@ export class ChoiceService {
 		return url ? pickModel(this._choices()[url], this.models()) : '';
 	});
 
-	/** Agents of this desktop app that run now, then the current connection when it is another one. */
+	/** Agents of this desktop app that run now, the Codex and Claude accounts of this computer, then the current connection when it is another one. */
 	readonly options = computed<AgentOption[]>(() => {
 		const local = (this._host.agents() ?? [])
 			.filter((agent) => agent.running)
@@ -49,6 +51,9 @@ export class ChoiceService {
 				label: agent.title,
 				local: true,
 			}));
+		for (const { url, token, title } of [...this._device.ready(), ...(this._device.state()?.agents ?? []).filter((agent) => agent.running)]) {
+			local.push({ url, token, label: title, local: true });
+		}
 		const current = this._agent.connection();
 		const info = this._agent.info();
 		if (current && !local.some((option) => option.url === current.url)) {

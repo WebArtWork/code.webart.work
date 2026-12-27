@@ -232,6 +232,40 @@ describe('the relay host bridge', () => {
 		await bridge.stop();
 	});
 
+	it('starts nothing when sharing ends while a command is still being taken', async () => {
+		const store = new MemoryRelayStore();
+		const { client, calls } = fakeClient((sessionId) => simpleTurn(sessionId));
+		const update = store.updateCommand.bind(store);
+		const statuses: unknown[] = [];
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+
+		store.updateCommand = async (deviceId, id, change) => {
+			statuses.push(change.status);
+
+			if (change.status === 'running') {
+				await held;
+			}
+
+			await update(deviceId, id, change);
+		};
+
+		const bridge = new RelayBridge({
+			store,
+			client,
+			device: { id: DEVICE, name: 'Home', platform: 'Windows app', agentName: 'waw-code' },
+			allowRemoteApprovals: () => false,
+		});
+
+		await bridge.start();
+		await store.sendCommand(DEVICE, { type: 'message', sessionId: 's_one', text: 'go' });
+		await until(() => statuses.includes('running'));
+		await bridge.stop();
+		release();
+		await until(() => statuses.includes('error'));
+		expect(calls).toEqual([]);
+	});
+
 	it('cancels a turn', async () => {
 		const { store, bridge, calls } = await setup();
 		const id = await store.sendCommand(DEVICE, { type: 'cancel', sessionId: 's_one' });
