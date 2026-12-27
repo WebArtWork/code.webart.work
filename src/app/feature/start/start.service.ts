@@ -80,7 +80,7 @@ export class StartService {
 
 	/** Switches to the agent that has this session, when it is another one of this computer. */
 	async openSession(sessionId: string): Promise<void> {
-		if (this._shell.sessions().some((item) => item.id === sessionId)) {
+		if (this._shell.has(sessionId)) {
 			return;
 		}
 
@@ -97,7 +97,7 @@ export class StartService {
 
 		const agent = find()?.agent;
 
-		if (agent) {
+		if (agent && agent.url !== this._agent.connection()?.url) {
 			await this._choice.useAgent(agent);
 		}
 	}

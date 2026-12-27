@@ -16,6 +16,8 @@ export interface OtherSession {
 @Service()
 export class ShellService {
 	private readonly _choice = inject(ChoiceService);
+	/** The address of the agent that `sessions` came from. */
+	private _listed?: string;
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 	private readonly _panelKey = `${environment.appId}.panel`;
@@ -46,6 +48,11 @@ export class ShellService {
 		await Promise.all([this._refreshConnected(), this.refreshOthers()]);
 	}
 
+	/** True when the connected agent has this session. Right after a switch the list may still be the earlier agent's. */
+	has(sessionId: string): boolean {
+		return this._listed === this._agent.connection()?.url && this.sessions().some((item) => item.id === sessionId);
+	}
+
 	async refreshOthers(): Promise<void> {
 		const connected = this._agent.connection()?.url;
 		const lists = await Promise.all(
@@ -69,6 +76,7 @@ export class ShellService {
 
 	private async _refreshConnected(): Promise<void> {
 		const client = this._agent.client();
+		const url = this._agent.connection()?.url;
 
 		if (!client) {
 			this.sessions.set([]);
@@ -80,6 +88,12 @@ export class ShellService {
 		try {
 			const [sessions, projects] = await Promise.all([client.listSessions(), client.listProjects()]);
 
+			if (client !== this._agent.client()) {
+				// Another agent was connected meanwhile: this is not its list.
+				return;
+			}
+
+			this._listed = url;
 			this.sessions.set(sessions.sessions);
 			this.projects.set(projects.projects);
 			this.loaded.set(true);
