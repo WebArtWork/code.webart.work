@@ -53,19 +53,19 @@ import { deviceCommands, GUIDE_AGENTS, type DevicePlace, type GuideAgent } from 
 				@case ('computer') {
 					@if (desktop) {
 						<ol class="guide-steps">
-							<li>{{ 'Press Install the device in Settings, Devices. It runs in the background, also when this app is closed.' | tr }}</li>
+							<li>{{ 'Press Install the device on the Devices page. It runs in the background, also when this app is closed.' | tr }}</li>
 							@for (step of agent().steps; track step) {
 								<li>{{ step | tr }}</li>
 							}
 							<li>{{ 'To use this computer from your phone too, press Connect to my account.' | tr }}</li>
 						</ol>
 						@if (!inSettings()) {
-							<a class="mt-4" wbutton icon="settings" routerLink="/settings/devices" [queryParams]="{ next: next() }">{{ 'Open the device settings' | tr }}</a>
+							<a class="mt-4" wbutton icon="devices" routerLink="/devices" [queryParams]="{ next: next() }">{{ 'Open devices' | tr }}</a>
 						}
 					} @else {
 						<ol class="guide-steps">
 							<li>{{ 'Install the wawCode app on that computer and sign in with the same Google account.' | tr }}</li>
-							<li>{{ 'In the app, open Settings, Devices and press Install the device. It needs Node.js 24 or newer.' | tr }}</li>
+							<li>{{ 'In the app, open Devices from your profile and press Install the device. It needs Node.js 24 or newer.' | tr }}</li>
 							@for (step of agent().steps; track step) {
 								<li>{{ step | tr }}</li>
 							}

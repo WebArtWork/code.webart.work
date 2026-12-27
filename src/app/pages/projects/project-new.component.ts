@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { PROJECT_NAME_MAX } from '../../feature/projects/account-projects.utils';
@@ -24,6 +24,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 })
 export class ProjectNewComponent {
 	private readonly _router = inject(Router);
+	private readonly _route = inject(ActivatedRoute);
 	private readonly _projects = inject(AccountProjectsService);
 	protected readonly error = signal('');
 	protected readonly limit = PROJECT_NAME_MAX;
@@ -40,10 +41,11 @@ export class ProjectNewComponent {
 		this.error.set('');
 
 		try {
-			const id = await this._projects.create(name);
+			// With ?org= the project is the organization's.
+			const id = await this._projects.create(name, this._route.snapshot.queryParamMap.get('org') ?? '');
 
 			if (id) {
-				await this._router.navigate(['/project', id]);
+				await this._router.navigate(['/projects/project', id], { replaceUrl: true });
 			}
 		} catch (error) {
 			console.error(error);

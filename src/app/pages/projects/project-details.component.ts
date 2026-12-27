@@ -5,12 +5,13 @@ import { ButtonDirective } from '@wawjs/ngx-ui';
 import { map } from 'rxjs';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { PROJECT_NAME_MAX, projectPin, type AccountProject } from '../../feature/projects/account-projects.utils';
+import { DevicesSectionComponent } from '../../feature/relay/devices-section.component';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /** A project in the second column of Projects: pin, rename, delete and the way to its page. */
 @Component({
-	imports: [ButtonDirective, RouterLink, TrPipe],
+	imports: [ButtonDirective, DevicesSectionComponent, RouterLink, TrPipe],
 	host: { class: 'block min-h-0 flex-1 overflow-y-auto' },
 	template: `
 		<div class="px-4 py-6">
@@ -49,6 +50,9 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 					</div>
 				}
 				<a class="mt-4" wbutton icon="arrow_forward" iconPos="right" [routerLink]="['/project', item.id]">{{ 'Open project' | tr }}</a>
+				@if (!item.orgId) {
+					<app-devices-section class="mt-8" [next]="'/projects/project/' + item.id" />
+				}
 			} @else {
 				<p class="text-sm">{{ 'Loading…' | tr }}</p>
 			}

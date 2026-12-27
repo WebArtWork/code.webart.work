@@ -15,6 +15,7 @@ import { DeviceComponent } from '../../feature/device/device.component';
 import { DeviceService } from '../../feature/device/device.service';
 import { HostService } from '../../feature/host/host.service';
 import type { HostAgent } from '@wawjs/ai-host';
+import { TrPipe } from '../../shared/translate/tr.pipe';
 import { agentError } from '../../shared/agent-error/agent-error';
 
 /**
@@ -32,6 +33,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 		InputComponent,
 		FormField,
 		TranslateDirective,
+		TrPipe,
 	],
 	templateUrl: './connect.component.html',
 })

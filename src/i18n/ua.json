@@ -75,6 +75,8 @@
 	"Create project": "Створити проєкт",
 	"Project name": "Назва проєкту",
 	"Add a device": "Додати пристрій",
+	"How to add a device": "Як додати пристрій",
+	"Hide how to add a device": "Сховати, як додати пристрій",
 	"Devices": "Пристрої",
 	"Profile and settings of": "Профіль і налаштування:",
 	"Connected agent": "Підключений агент",
@@ -420,11 +422,11 @@
 	"My computer": "Мій комп’ютер",
 	"Linux server": "Сервер Linux",
 	"Only the terminal": "Лише термінал",
-	"Press Install the device in Settings, Devices. It runs in the background, also when this app is closed.": "Натисніть «Установити пристрій» у Налаштуваннях, Пристрої. Він працює у фоні, навіть коли застосунок закрито.",
+	"Press Install the device on the Devices page. It runs in the background, also when this app is closed.": "Натисніть «Установити пристрій» на сторінці «Пристрої». Він працює у фоні, навіть коли застосунок закрито.",
 	"To use this computer from your phone too, press Connect to my account.": "Щоб користуватися цим комп’ютером і з телефона, натисніть «Під’єднати до мого акаунта».",
-	"Open the device settings": "Відкрити налаштування пристроїв",
+	"Open devices": "Відкрити пристрої",
 	"Install the wawCode app on that computer and sign in with the same Google account.": "Установіть на тому комп’ютері застосунок wawCode та увійдіть з тим самим акаунтом Google.",
-	"In the app, open Settings, Devices and press Install the device. It needs Node.js 24 or newer.": "У застосунку відкрийте Налаштування, Пристрої та натисніть «Установити пристрій». Потрібен Node.js 24 або новіший.",
+	"In the app, open Devices from your profile and press Install the device. It needs Node.js 24 or newer.": "У застосунку відкрийте «Пристрої» у своєму профілі та натисніть «Установити пристрій». Потрібен Node.js 24 або новіший.",
 	"Press Connect to my account. The computer then shows up here by itself.": "Натисніть «Під’єднати до мого акаунта». Комп’ютер з’явиться тут сам.",
 	"macOS and Linux": "macOS і Linux",
 	"For Ubuntu or Debian. Run these on the server, one after another. The server needs no screen: you sign in from here.": "Для Ubuntu або Debian. Виконайте це на сервері, команду за командою. Екран серверу не потрібен: ви входите звідси.",
@@ -470,5 +472,6 @@
 	"No devices listed yet.": "Пристроїв у списку ще немає.",
 	"List": "Додати в список",
 	"Could not delete the project. Try again.": "Не вдалося видалити проєкт. Спробуйте ще раз.",
-	"Open project": "Відкрити проєкт"
+	"Open project": "Відкрити проєкт",
+	"No devices linked yet.": "Під’єднаних пристроїв ще немає."
 }

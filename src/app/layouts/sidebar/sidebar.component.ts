@@ -22,7 +22,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 const REFRESH_MS = 20_000;
 /**
  * The left column of the app: the logo (opens Projects), the account's projects, the agent's sessions by project,
- * and below them the account with the settings icon. A drawer on a narrow screen.
+ * and below them the account. A drawer on a narrow screen.
  */
 @Component({
 	selector: 'app-sidebar',
@@ -218,9 +218,6 @@ const REFRESH_MS = 20_000;
 							{{ 'Profile' | tr }}
 						</a>
 					}
-					<a class="side-icon theme-interactive theme-focus" routerLink="/settings" routerLinkActive="side-link--active" ariaCurrentWhenActive="page" [attr.aria-label]="'Settings' | tr">
-						<span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
-					</a>
 				</div>
 			</div>
 			<app-resizer class="!absolute inset-y-0 right-0 hidden lg:block" [size]="width" [attr.aria-label]="'Resize the sidebar' | tr" />

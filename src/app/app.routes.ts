@@ -53,8 +53,8 @@ export const routes: Routes = [
 			import('./pages/link-device/link-device.component').then((m) => m.LinkDeviceComponent),
 	},
 	// The old addresses of the settings tabs; the query (?next=) is kept.
-	{ path: 'connect', pathMatch: 'full', redirectTo: 'settings/devices' },
-	{ path: 'remote', pathMatch: 'full', redirectTo: 'settings/devices' },
+	{ path: 'connect', pathMatch: 'full', redirectTo: 'devices' },
+	{ path: 'remote', pathMatch: 'full', redirectTo: 'devices' },
 	{
 		path: 'projects',
 		data: { meta: { title: 'Проєкти', robots: PRIVATE } },
@@ -86,12 +86,8 @@ export const routes: Routes = [
 			},
 		],
 	},
-	{
-		path: 'create',
-		data: { meta: { title: 'Новий проєкт', robots: PRIVATE } },
-		canActivate: [signedInGuard],
-		loadComponent: () => import('./pages/project/project.component').then((m) => m.ProjectComponent),
-	},
+	// The old address of the form; the query (?org=) is kept.
+	{ path: 'create', pathMatch: 'full', redirectTo: 'projects/new' },
 	{
 		path: 'project/:id/repository',
 		data: { meta: { title: 'Додати репозиторій', robots: PRIVATE } },
@@ -165,25 +161,15 @@ export const routes: Routes = [
 			import('./pages/remote/remote-session.component').then((m) => m.RemoteSessionComponent),
 	},
 	{
-		path: 'settings',
+		path: 'devices',
+		data: { meta: { title: 'Пристрої', robots: PRIVATE } },
 		canActivate: [signedInGuard],
-		loadComponent: () =>
-			import('./pages/settings/settings.component').then((m) => m.SettingsComponent),
-		children: [
-			{ path: '', pathMatch: 'full', redirectTo: 'devices' },
-			{
-				path: 'devices',
-				data: { meta: { title: 'Пристрої', robots: PRIVATE } },
-				loadComponent: () =>
-					import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
-			},
-			// Organizations moved to the Projects page.
-			{ path: 'organizations', redirectTo: '/projects' },
-			// The Agent tab is gone: agents are chosen on their devices.
-			{ path: 'agent', redirectTo: 'devices' },
-			{ path: 'remote', redirectTo: 'devices' },
-		],
+		loadComponent: () => import('./pages/connect/connect.component').then((m) => m.ConnectComponent),
 	},
+	// The Settings pages are gone; the query (?next=) is kept.
+	{ path: 'settings/organizations', redirectTo: 'projects' },
+	{ path: 'settings/devices', redirectTo: 'devices' },
+	{ path: 'settings', redirectTo: 'devices' },
 	{
 		path: 'profile',
 		data: { meta: { title: 'Профіль і налаштування', robots: PRIVATE } },

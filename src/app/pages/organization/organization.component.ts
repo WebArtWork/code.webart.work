@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { map } from 'rxjs';
 import { AuthService } from '../../feature/auth/auth.service';
+import { DeviceGuideComponent } from '../../feature/device/device-guide.component';
 import { OrganizationsService } from '../../feature/organizations/organizations.service';
 import { cleanEmail, NAME_LIMIT, type OrganizationDevice } from '../../feature/organizations/organizations.utils';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
@@ -12,7 +13,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /** An organization, in the second column of Projects: its projects, members and devices. */
 @Component({
-	imports: [ButtonDirective, RouterLink, TrPipe],
+	imports: [ButtonDirective, DeviceGuideComponent, RouterLink, TrPipe],
 	host: { class: 'block min-h-0 flex-1 overflow-y-auto' },
 	templateUrl: './organization.component.html',
 })
@@ -34,16 +35,25 @@ export class OrganizationComponent {
 	protected readonly email = computed(() => this._auth.account()?.email ?? '');
 	protected readonly owner = computed(() => this.organization()?.ownerUid === this.uid());
 	protected readonly projects = computed(() => (this._projects.projects() ?? []).filter((item) => item.orgId === this.id()));
-	protected readonly devices = signal<OrganizationDevice[]>([]);
+	/** The devices listed in the organization; null while loading. */
+	protected readonly devices = signal<OrganizationDevice[] | null>(null);
 	/** The account's own linked devices that are not in this organization yet. */
 	protected readonly others = computed(() => {
-		const listed = new Set(this.devices().map((item) => item.id));
+		const listed = new Set((this.devices() ?? []).map((item) => item.id));
 
 		return this._remote
 			.machines()
 			.filter((machine) => !listed.has(`${this.uid()}_${machine.id}`))
 			.map((machine) => ({ id: machine.id, name: machine.name, agents: machine.agents.map((agent) => agent.agentName).filter(Boolean) }));
 	});
+	/** The account's own devices are still loading. */
+	protected readonly waiting = computed(() => !this._remote.error() && this._remote.devices() === null);
+	/** Nothing is listed and the account has no device to list, so the guide shows by itself. */
+	protected readonly firstDevice = computed(() => !this.waiting() && this.devices()?.length === 0 && !this.others().length);
+	/** The guide opened again by hand, when there are devices already. */
+	protected readonly guideOpen = signal(false);
+	/** Where the devices page goes back to. */
+	protected readonly here = computed(() => `/projects/org/${this.id()}`);
 	protected readonly renaming = signal(false);
 	protected readonly deleting = signal(false);
 	protected readonly badEmail = signal(false);
@@ -67,7 +77,8 @@ export class OrganizationComponent {
 			});
 
 			untracked(() => {
-				this.devices.set([]);
+				this.devices.set(null);
+				this.guideOpen.set(false);
 				this.renaming.set(false);
 				this.deleting.set(false);
 				this.badEmail.set(false);

@@ -6,10 +6,8 @@ import { filter, map } from 'rxjs';
 import { ChoiceService } from '../../feature/choice/choice.service';
 import { OrganizationsService } from '../../feature/organizations/organizations.service';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
-import { projectPin } from '../../feature/projects/account-projects.utils';
 import { ReviewService } from '../../feature/review/review.service';
 import { withoutSessions } from '../../feature/review/review.model';
-import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { StartService } from '../../feature/start/start.service';
 import { resizableSize } from '../../shared/resizer/resizable-size';
@@ -72,20 +70,12 @@ const REFRESH_DELAY_MS = 800;
 				<ul class="grid gap-2" role="list">
 					@for (project of list; track project.id) {
 						@if (!project.orgId) {
-						<li class="app-card flex items-center gap-1 overflow-hidden pr-2">
-							<a class="theme-interactive theme-focus flex min-h-11 min-w-0 flex-1 items-center gap-3 px-4 py-3" [routerLink]="['/projects/project', project.id]" routerLinkActive="bg-[var(--c-bg-tertiary)]" ariaCurrentWhenActive="page">
+						<li class="app-card overflow-hidden">
+							<a class="theme-interactive theme-focus flex min-h-11 items-center gap-3 px-4 py-3" [routerLink]="['/projects/project', project.id]" routerLinkActive="bg-[var(--c-bg-tertiary)]" ariaCurrentWhenActive="page">
 								<span class="material-symbols-outlined text-[20px]" aria-hidden="true">folder</span>
 								<span class="min-w-0 flex-1 truncate font-medium text-[var(--c-text-strong)]">{{ project.name }}</span>
+								<span class="material-symbols-outlined text-[20px]" aria-hidden="true">chevron_right</span>
 							</a>
-							<button
-								class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full"
-								[class.text-[var(--c-accent)]]="prefs.pinned().has(projectPin(project.id))"
-								[attr.aria-label]="(prefs.pinned().has(projectPin(project.id)) ? 'Unpin' : 'Pin') | tr"
-								(click)="prefs.togglePinned(projectPin(project.id))"
-								type="button"
-							>
-								<span class="material-symbols-outlined text-[20px]" aria-hidden="true">push_pin</span>
-							</button>
 						</li>
 						}
 					}
@@ -150,8 +140,6 @@ export class ProjectsComponent {
 		),
 		{ initialValue: !!this._route.snapshot.firstChild },
 	);
-	protected readonly prefs = inject(SessionPrefsService);
-	protected readonly projectPin = projectPin;
 	private readonly _reviewSessions = inject(ReviewService).sessionIds;
 	/** The agent's client, with code review sessions left out of its list. */
 	protected readonly client = computed(() => {
