@@ -26,7 +26,7 @@ export class AttachService {
 	/** The messages of the open session. */
 	private _sent: Sent[] = [];
 	private readonly _previews = new Map<string, Promise<string | undefined>>();
-	/** Not for the Codex and Claude accounts: only wawCode reads the attachments of a message. */
+	/** Not for the Codex, Claude and Grok accounts: only wawCode reads the attachments of a message. */
 	readonly available = computed(() => {
 		const url = this._agent.connection()?.url ?? '';
 

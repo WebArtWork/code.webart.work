@@ -110,6 +110,8 @@ export class RelayHostService {
 			},
 			allowRemoteApprovals: () => this.allowRemoteApprovals(),
 			onPending: (list) => this.pending.set(list),
+			// Removed on another device: it stays off the list until sharing is turned on here again.
+			onRemoved: () => run === this._run && this.setSharing(false),
 			onState: (state, message) => {
 				if (run === this._run) {
 					this.state.set(state);

@@ -11,7 +11,7 @@ import {
 	type RelayDevice,
 	type RelaySessionInfo,
 } from './relay.model';
-import type { RelayStore } from './relay.store';
+import { DeviceRemoved, type RelayStore } from './relay.store';
 
 /** Most sessions and log entries a screen reads at once. */
 const SESSIONS = 50;
@@ -60,22 +60,39 @@ export function firestoreRelayStore(uid: string): RelayStore {
 		return collection(db, 'agentApps', environment.appId, 'users', uid, 'devices', deviceId, ...(path as [string]));
 	};
 
+	/** Devices this store has listed: a later heartbeat only updates them. */
+	const listed = new Set<string>();
+
 	return {
 		async announce(device) {
-			const [{ doc, serverTimestamp, setDoc }, list] = await Promise.all([import('firebase/firestore'), devices()]);
-
-			await setDoc(doc(list, device.id), {
+			const [{ doc, serverTimestamp, setDoc, updateDoc }, list] = await Promise.all([import('firebase/firestore'), devices()]);
+			const target = doc(list, device.id);
+			const data = {
 				name: cleanName(device.name),
 				platform: device.platform.slice(0, 40),
 				agentName: device.agentName.slice(0, 80),
 				allowRemoteApprovals: device.allowRemoteApprovals,
 				lastSeen: serverTimestamp(),
-			});
+			};
+
+			if (!listed.has(device.id)) {
+				await setDoc(target, data);
+				listed.add(device.id);
+				return;
+			}
+
+			try {
+				await updateDoc(target, data);
+			} catch (error) {
+				// An update of a missing document fails: that is how a removal elsewhere is noticed.
+				throw (error as { code?: string }).code === 'not-found' ? new DeviceRemoved() : error;
+			}
 		},
 
 		async removeDevice(deviceId) {
 			const [{ deleteDoc, doc }, list] = await Promise.all([import('firebase/firestore'), devices()]);
 
+			listed.delete(deviceId);
 			await deleteDoc(doc(list, deviceId));
 		},
 

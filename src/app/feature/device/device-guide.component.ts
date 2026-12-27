@@ -1,10 +1,10 @@
-import { Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { DESKTOP_DOWNLOAD_URL, WINDOWS_DOWNLOAD_URL } from '../relay/relay.model';
 import { DeviceService } from './device.service';
-import { DEVICE_COMMANDS, type DevicePlace } from './device-guide.model';
+import { deviceCommands, GUIDE_AGENTS, type DevicePlace, type GuideAgent } from './device-guide.model';
 
 /** What a device is and how to add one: for a person without devices, and behind Add a device after that. */
 @Component({
@@ -15,7 +15,7 @@ import { DEVICE_COMMANDS, type DevicePlace } from './device-guide.model';
 		<section class="app-card p-5 sm:p-6" aria-labelledby="guide-title">
 			<h2 id="guide-title" class="text-xl font-semibold text-[var(--c-text-strong)]">{{ title() | tr }}</h2>
 			<p class="mt-2 text-sm">{{ 'A device is a computer or a server where your agents work. The projects and the sign-ins stay on it, and you use it from here or from your phone.' | tr }}</p>
-			<p class="mt-2 text-sm">{{ 'One device can have many agents: several Codex and Claude accounts, and wawCode with an API key or a local model. You choose the agent for each project.' | tr }}</p>
+			<p class="mt-2 text-sm">{{ 'One device can have many agents: several Codex, Claude and Grok accounts, and wawCode with an API key or a local model. You choose the agent for each project.' | tr }}</p>
 
 			<h3 class="mt-5 font-semibold text-[var(--c-text-strong)]">{{ 'What do you want to add?' | tr }}</h3>
 			<div class="mt-2 flex flex-wrap gap-2">
@@ -33,12 +33,30 @@ import { DEVICE_COMMANDS, type DevicePlace } from './device-guide.model';
 				}
 			</div>
 
+			<h3 class="mt-5 font-semibold text-[var(--c-text-strong)]">{{ 'Which agent first?' | tr }}</h3>
+			<div class="mt-2 flex flex-wrap gap-2">
+				@for (item of agents; track item.id) {
+					<button
+						class="theme-interactive theme-focus inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium"
+						[class]="agent().id === item.id ? 'border-[var(--c-accent)] bg-[var(--c-bg-tertiary)] text-[var(--c-text-strong)]' : 'border-[var(--c-border)]'"
+						[attr.aria-pressed]="agent().id === item.id"
+						(click)="agent.set(item)"
+						type="button"
+					>
+						{{ item.label | tr }}
+					</button>
+				}
+			</div>
+			<p class="app-hint mt-2">{{ agent().needs | tr }}</p>
+
 			@switch (place()) {
 				@case ('computer') {
 					@if (desktop) {
 						<ol class="guide-steps">
 							<li>{{ 'Press Install the device in Settings, Devices. It runs in the background, also when this app is closed.' | tr }}</li>
-							<li>{{ 'Add a Codex or Claude account there and sign in.' | tr }}</li>
+							@for (step of agent().steps; track step) {
+								<li>{{ step | tr }}</li>
+							}
 							<li>{{ 'To use this computer from your phone too, press Connect to my account.' | tr }}</li>
 						</ol>
 						@if (!inSettings()) {
@@ -48,7 +66,9 @@ import { DEVICE_COMMANDS, type DevicePlace } from './device-guide.model';
 						<ol class="guide-steps">
 							<li>{{ 'Install the wawCode app on that computer and sign in with the same Google account.' | tr }}</li>
 							<li>{{ 'In the app, open Settings, Devices and press Install the device. It needs Node.js 24 or newer.' | tr }}</li>
-							<li>{{ 'Add a Codex or Claude account there and sign in.' | tr }}</li>
+							@for (step of agent().steps; track step) {
+								<li>{{ step | tr }}</li>
+							}
 							<li>{{ 'Press Connect to my account. The computer then shows up here by itself.' | tr }}</li>
 						</ol>
 						<div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -65,7 +85,7 @@ import { DEVICE_COMMANDS, type DevicePlace } from './device-guide.model';
 				}
 			}
 
-			@if (commands[place()]; as list) {
+			@if (commands(); as list) {
 				<ol class="mt-3 grid gap-3" role="list">
 					@for (item of list; track item.command) {
 						<li>
@@ -84,7 +104,7 @@ import { DEVICE_COMMANDS, type DevicePlace } from './device-guide.model';
 						</li>
 					}
 				</ol>
-				<p class="app-hint mt-3">{{ 'After the link step the device shows up here by itself. For Claude, use claude instead of codex. Add as many accounts as you need.' | tr }}</p>
+				<p class="app-hint mt-3">{{ 'After the link step the device shows up here by itself. Add more agents and accounts at any time, in the same way.' | tr }}</p>
 			}
 		</section>
 	`,
@@ -111,7 +131,9 @@ export class DeviceGuideComponent {
 	protected readonly desktop = inject(DeviceService).available;
 	protected readonly windowsUrl = WINDOWS_DOWNLOAD_URL;
 	protected readonly downloadsUrl = DESKTOP_DOWNLOAD_URL;
-	protected readonly commands = DEVICE_COMMANDS;
+	protected readonly agents = GUIDE_AGENTS;
+	protected readonly agent = signal<GuideAgent>(GUIDE_AGENTS[0]);
+	protected readonly commands = computed(() => deviceCommands(this.place(), this.agent().id));
 	protected readonly places: { id: DevicePlace; icon: string; label: string }[] = [
 		{ id: 'computer', icon: 'computer', label: this.desktop ? 'This computer' : 'My computer' },
 		{ id: 'server', icon: 'dns', label: 'Linux server' },

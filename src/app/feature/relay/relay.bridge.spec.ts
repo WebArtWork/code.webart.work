@@ -95,6 +95,28 @@ describe('the relay host bridge', () => {
 		expect(store.devices.has(DEVICE)).toBe(false);
 	});
 
+	it('says when another device removed this one, and does not list it again', async () => {
+		const store = new MemoryRelayStore();
+		let removed = 0;
+		const bridge = new RelayBridge({
+			store,
+			client: fakeClient(simpleTurn).client,
+			device: { id: DEVICE, name: 'Home', platform: 'Windows app', agentName: 'waw-code' },
+			allowRemoteApprovals: () => false,
+			onRemoved: () => removed++,
+			heartbeatMs: 5,
+		});
+
+		await bridge.start();
+		await store.removeDevice(DEVICE);
+		await until(() => removed > 0);
+		await new Promise((resolve) => setTimeout(resolve, 40));
+
+		expect(removed).toBe(1);
+		expect(store.devices.has(DEVICE)).toBe(false);
+		await bridge.stop();
+	});
+
 	it('creates a session and runs a prompt from another device; the log tells the story', async () => {
 		const { store, bridge, calls } = await setup();
 		const created = await store.sendCommand(DEVICE, { type: 'createSession' });

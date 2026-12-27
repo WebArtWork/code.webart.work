@@ -9,7 +9,7 @@ import {
 	type RelayDevice,
 	type RelaySessionInfo,
 } from './relay.model';
-import type { DeviceRecord, Failure, RelayStore, Unsubscribe } from './relay.store';
+import { DeviceRemoved, type DeviceRecord, type Failure, type RelayStore, type Unsubscribe } from './relay.store';
 
 type Raw = Record<string, unknown>;
 
@@ -24,6 +24,7 @@ export class MemoryRelayStore implements RelayStore {
 	readonly logs = new Map<string, LogEntry[]>();
 	now = () => Date.now();
 	private readonly _watchers = new Set<() => void>();
+	private readonly _listed = new Set<string>();
 
 	private _changed() {
 		for (const watcher of [...this._watchers]) {
@@ -39,6 +40,11 @@ export class MemoryRelayStore implements RelayStore {
 	}
 
 	async announce(device: DeviceRecord): Promise<void> {
+		if (this._listed.has(device.id) && !this.devices.has(device.id)) {
+			throw new DeviceRemoved();
+		}
+
+		this._listed.add(device.id);
 		this.devices.set(device.id, { ...device, name: cleanName(device.name), lastSeen: this.now() });
 		this._changed();
 	}

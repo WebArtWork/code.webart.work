@@ -1,5 +1,13 @@
 /** The state of @wawjs/waw-code-device, from its API on this computer (`GET /device/v1/state`). */
-export type AccountKind = 'codex' | 'claude';
+export type AccountKind = 'codex' | 'claude' | 'grok';
+
+export const KIND_LABELS: Record<AccountKind, string> = { codex: 'Codex', claude: 'Claude', grok: 'Grok' };
+
+/** What the device can add. The first version did not say it, and one newer than this app may know more. */
+export function accountKinds(state: Pick<DeviceState, 'accountKinds'>): AccountKind[] {
+	return (state.accountKinds ?? ['codex', 'claude']).filter((kind) => Object.hasOwn(KIND_LABELS, kind));
+}
+
 export type AccountState = 'installing' | 'starting' | 'signed_out' | 'ready' | 'sign_in_again' | 'error';
 
 export interface UsageWindow {
@@ -58,6 +66,8 @@ export interface DeviceState {
 	linked?: { email: string };
 	linkError?: string;
 	relayError?: string;
+	/** Missing in the first version, 0.1.0. */
+	accountKinds?: AccountKind[];
 	accounts: DeviceAccount[];
 	agents: { name: string; title: string; url: string; token: string; running: boolean }[];
 	models: { running: boolean; models: DeviceModel[] };

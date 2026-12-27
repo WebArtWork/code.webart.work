@@ -18,7 +18,7 @@ interface Found {
 export type DevicePhase = 'looking' | 'missing' | 'stopped' | 'running';
 
 /**
- * This computer as a wawCode device (@wawjs/waw-code-device): its Codex and Claude accounts, their limits and local
+ * This computer as a wawCode device (@wawjs/waw-code-device): its Codex, Claude and Grok accounts, their limits and local
  * models. Only in the desktop app, which finds and installs it; the rest goes to the device's API on 127.0.0.1.
  */
 @Service()
@@ -71,7 +71,7 @@ export class DeviceService {
 		return this._do(account.id, async () => {
 			const step = await this._call<{ url: string }>('POST', `${this._path(account)}/login`, { method: 'browser' });
 
-			// Claude Code opens the page by itself.
+			// Claude Code and Grok open the page by themselves.
 			if (account.kind === 'codex') {
 				this.openPage(step.url);
 			}

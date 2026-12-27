@@ -1,17 +1,17 @@
 import { Component, inject, output, signal } from '@angular/core';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { TrPipe } from '../../shared/translate/tr.pipe';
-import { STATE_LABELS, type AccountKind, type DeviceAccount } from './device.model';
+import { accountKinds, KIND_LABELS, STATE_LABELS, type AccountKind, type DeviceAccount } from './device.model';
 import { DeviceService } from './device.service';
 import { UsageComponent } from './usage.component';
 
-/** This computer as a device: Codex and Claude accounts with their sign-in and limits, local models and the link to other devices. */
+/** This computer as a device: Codex, Claude and Grok accounts with their sign-in and limits, local models and the link to other devices. */
 @Component({
 	selector: 'app-device',
 	imports: [ButtonDirective, TrPipe, UsageComponent],
 	template: `
 		<section class="app-card p-5 sm:p-6" aria-labelledby="device-title">
-			<h2 id="device-title" class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Codex and Claude on this computer' | tr }}</h2>
+			<h2 id="device-title" class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Accounts on this computer' | tr }}</h2>
 
 			@if (device.error(); as problem) {
 				<div class="app-alert mt-3" role="alert">
@@ -32,7 +32,7 @@ import { UsageComponent } from './usage.component';
 					<p class="mt-3 text-sm">{{ 'Loading…' | tr }}</p>
 				}
 				@case ('missing') {
-					<p class="mt-3 text-sm">{{ 'Use your ChatGPT and Claude subscriptions here, several accounts of each. This installs the wawCode device, a small program that runs in the background.' | tr }}</p>
+					<p class="mt-3 text-sm">{{ 'Use your ChatGPT, Claude and Grok subscriptions here, several accounts of each. This installs the wawCode device, a small program that runs in the background.' | tr }}</p>
 					<button class="mt-4" wbutton icon="download" [loading]="device.busy() === 'install'" (wClick)="device.install()">{{ 'Install the device' | tr }}</button>
 				}
 				@case ('stopped') {
@@ -69,6 +69,9 @@ import { UsageComponent } from './usage.component';
 										{{ 'Finish the sign-in in your browser.' | tr }}
 										<button class="theme-focus underline" type="button" (click)="device.openPage(login.url)">{{ 'Open the page again' | tr }}</button>
 									</p>
+									@if (login.code) {
+										<p>{{ 'Enter this code on the page:' | tr }} <strong class="mono select-all text-base text-[var(--c-text-strong)]">{{ login.code }}</strong></p>
+									}
 									@if (login.needsCode) {
 										<form class="flex flex-wrap gap-2" (submit)="sendCode($event, account)">
 											<input
@@ -93,7 +96,10 @@ import { UsageComponent } from './usage.component';
 									@switch (account.state) {
 										@case ('ready') {
 											<button wbutton icon="chat" (wClick)="use.emit(account)">{{ 'Use' | tr }}</button>
-											<button wbutton type="secondary" [text]="true" [loading]="device.busy() === account.id" (wClick)="device.refreshUsage(account)">{{ 'Refresh usage' | tr }}</button>
+											<!-- Grok gives its limits only on its own screen. -->
+											@if (account.kind !== 'grok') {
+												<button wbutton type="secondary" [text]="true" [loading]="device.busy() === account.id" (wClick)="device.refreshUsage(account)">{{ 'Refresh usage' | tr }}</button>
+											}
 											<button wbutton type="secondary" [text]="true" (wClick)="device.login(account)">{{ 'Sign in again' | tr }}</button>
 											<button wbutton type="secondary" [text]="true" (wClick)="device.logout(account)">{{ 'Sign out' | tr }}</button>
 										}
@@ -129,8 +135,9 @@ import { UsageComponent } from './usage.component';
 						[attr.aria-label]="'Name of the new account' | tr"
 						[placeholder]="'Name, such as Work (optional)' | tr"
 					/>
-					<button wbutton icon="add" [isMultipleClicksAllowed]="true" [loading]="device.busy() === 'codex'" (wClick)="add('codex', name)">Codex</button>
-					<button wbutton icon="add" [isMultipleClicksAllowed]="true" [loading]="device.busy() === 'claude'" (wClick)="add('claude', name)">Claude</button>
+					@for (kind of kinds(state); track kind) {
+						<button wbutton icon="add" [isMultipleClicksAllowed]="true" [loading]="device.busy() === kind" (wClick)="add(kind, name)">{{ kindLabels[kind] }}</button>
+					}
 				</div>
 				<p class="app-hint mt-2">{{ 'Sign-ins stay on this computer. Claude subscriptions are for your own use. wawCode never switches accounts by itself.' | tr }}</p>
 
@@ -182,6 +189,8 @@ import { UsageComponent } from './usage.component';
 export class DeviceComponent {
 	protected readonly device = inject(DeviceService);
 	protected readonly labels = STATE_LABELS;
+	protected readonly kindLabels = KIND_LABELS;
+	protected readonly kinds = accountKinds;
 	/** The account whose Remove was pressed once; a second press removes it. */
 	protected readonly removing = signal('');
 	/** Work with this account now. */

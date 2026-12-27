@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { compactInput } from '@wawjs/ai-client';
 import { commandOutcome, isOnline, MAX_PROMPT, transcriptFromLog, turnRunning, visibleItems, type LogEntry } from '../../feature/relay/relay.model';
@@ -121,7 +121,6 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 })
 export class RemoteSessionComponent {
 	private readonly _remote = inject(RelayRemoteService);
-	private _stop: (() => void) | null = null;
 	private readonly _commandStops = new Set<() => void>();
 
 	/** Route parameters, bound by withComponentInputBinding. */
@@ -163,14 +162,26 @@ export class RemoteSessionComponent {
 
 	constructor() {
 		inject(DestroyRef).onDestroy(() => {
-			this._stop?.();
-
-			for (const stop of this._commandStops) {
-				stop();
-			}
+			this._dropCommands();
 		});
 
-		void Promise.resolve().then(() => this._watch());
+		// Another session of the same kind of address keeps this component, so everything follows the address.
+		effect((onCleanup) => {
+			const deviceId = this.deviceId();
+			const sessionId = this.sessionId();
+
+			untracked(() => {
+				this._dropCommands();
+				this.entries.set([]);
+				this.loaded.set(false);
+				this.answered.set(new Set());
+				this.draft.set('');
+				this.sending.set(false);
+				this.failure.set('');
+				this.notice.set('');
+				onCleanup(this._watch(deviceId, sessionId));
+			});
+		});
 	}
 
 	protected async send(event: Event) {
@@ -202,32 +213,55 @@ export class RemoteSessionComponent {
 		this.answered.update((ids) => new Set([...ids].filter((id) => id !== callId)));
 	}
 
+	/** Stops following the commands of the session that was open. */
+	private _dropCommands() {
+		for (const stop of this._commandStops) {
+			stop();
+		}
+
+		this._commandStops.clear();
+	}
+
 	private async _command(
 		command: Parameters<ReturnType<RelayRemoteService['store']>['sendCommand']>[1],
 		done?: () => void,
 	): Promise<boolean> {
+		const deviceId = this.deviceId();
+		const sessionId = this.sessionId();
+		/** Another session may be open by the time the device answers. */
+		const here = () => this.deviceId() === deviceId && this.sessionId() === sessionId;
+
 		this.sending.set(true);
 		this.failure.set('');
 
 		try {
-			const id = await this._remote.store().sendCommand(this.deviceId(), command);
+			const id = await this._remote.store().sendCommand(deviceId, command);
+
+			if (!here()) {
+				return true;
+			}
 
 			done?.();
-			await this._follow(id, () => command.callId && this._ask(command.callId));
+			await this._follow(deviceId, id, here, () => command.callId && this._ask(command.callId));
 
 			return true;
 		} catch (error) {
 			console.error(error);
-			this.failure.set('Could not send. Try again.');
+
+			if (here()) {
+				this.failure.set('Could not send. Try again.');
+			}
 
 			return false;
 		} finally {
-			this.sending.set(false);
+			if (here()) {
+				this.sending.set(false);
+			}
 		}
 	}
 
 	/** Watches one command until the host has answered it, so a refusal or an error shows up here. */
-	private async _follow(id: string, failed: () => void) {
+	private async _follow(deviceId: string, id: string, here: () => boolean, failed: () => void) {
 		this.notice.set('Sent. Waiting for the device.');
 
 		let stop: (() => void) | undefined;
@@ -242,9 +276,13 @@ export class RemoteSessionComponent {
 		};
 
 		stop = await this._remote.store().watchCommand(
-			this.deviceId(),
+			deviceId,
 			id,
 			(command) => {
+				if (!here()) {
+					return release();
+				}
+
 				const outcome = commandOutcome(command);
 
 				this.notice.set(outcome.notice);
@@ -260,34 +298,51 @@ export class RemoteSessionComponent {
 			},
 			(error) => {
 				console.error(error);
-				this.notice.set('');
+
+				if (here()) {
+					this.notice.set('');
+				}
 			},
 		);
 
-		if (finished) {
+		if (finished || !here()) {
 			stop();
 		} else {
 			this._commandStops.add(stop);
 		}
 	}
 
-	private async _watch() {
-		try {
-			this._stop = await this._remote.store().watchLog(
-				this.deviceId(),
-				this.sessionId(),
-				(entries) => {
-					this.entries.set(entries);
-					this.loaded.set(true);
-				},
-				(error) => {
-					console.error(error);
-					this.failure.set('Could not read this session.');
-				},
-			);
-		} catch (error) {
+	/** Shows the log of one session until the returned function is called. */
+	private _watch(deviceId: string, sessionId: string): () => void {
+		let stop: (() => void) | undefined;
+		let over = false;
+		const fail = (error: unknown) => {
 			console.error(error);
-			this.failure.set('Could not read this session.');
-		}
+
+			if (!over) {
+				this.failure.set('Could not read this session.');
+			}
+		};
+
+		this._remote
+			.store()
+			.watchLog(
+				deviceId,
+				sessionId,
+				(entries) => {
+					if (!over) {
+						this.entries.set(entries);
+						this.loaded.set(true);
+					}
+				},
+				fail,
+			)
+			.then((unsubscribe) => (over ? unsubscribe() : (stop = unsubscribe)))
+			.catch(fail);
+
+		return () => {
+			over = true;
+			stop?.();
+		};
 	}
 }

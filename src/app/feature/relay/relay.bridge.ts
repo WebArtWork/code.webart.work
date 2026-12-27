@@ -9,7 +9,7 @@ import {
 	type PendingApproval,
 	type RelayCommand,
 } from './relay.model';
-import type { DeviceRecord, RelayStore } from './relay.store';
+import { DeviceRemoved, type DeviceRecord, type RelayStore } from './relay.store';
 
 /** The part of the agent client the bridge uses. */
 export type BridgeClient = Pick<AgentClient, 'createSession' | 'sendMessage' | 'approve' | 'cancel'>;
@@ -22,6 +22,8 @@ export interface BridgeOptions {
 	/** This device as the other devices see it. `allowRemoteApprovals` is read again at each use. */
 	device: Omit<DeviceRecord, 'allowRemoteApprovals'>;
 	allowRemoteApprovals: () => boolean;
+	/** Another device of the account took this one off the list. */
+	onRemoved?: () => void;
 	/** The approvals waiting for a person at this computer. */
 	onPending?: (pending: PendingApproval[]) => void;
 	onState?: (state: BridgeState, message?: string) => void;
@@ -93,7 +95,7 @@ export class RelayBridge {
 			clearInterval(this._heartbeat);
 			this._fail(error);
 
-			if (!this._stopped) {
+			if (!this._stopped && !(error instanceof DeviceRemoved)) {
 				this._retry = setTimeout(() => void this._open(), this._opts.heartbeatMs ?? HEARTBEAT_MS);
 			}
 		}
@@ -145,6 +147,12 @@ export class RelayBridge {
 	}
 
 	private _fail(error: unknown) {
+		if (error instanceof DeviceRemoved) {
+			clearInterval(this._heartbeat);
+			this._opts.onRemoved?.();
+			return;
+		}
+
 		console.error(error);
 		this._opts.onState?.('error', message(error));
 	}

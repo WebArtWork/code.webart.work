@@ -13,12 +13,19 @@ export type Failure = (error: unknown) => void;
 /** What a host announces about itself (the store adds the heartbeat time). */
 export type DeviceRecord = Omit<RelayDevice, 'lastSeen'>;
 
+/** The device was taken off the list by another device of the account. */
+export class DeviceRemoved extends Error {
+	constructor() {
+		super('This device was removed from the account.');
+	}
+}
+
 /**
  * Where the relay keeps its data. Firestore is the real one (`relay.api.ts`); the tests use a memory
  * one. Everything is scoped to the signed-in account when the store is created.
  */
 export interface RelayStore {
-	/** Lists the device and stamps the heartbeat. */
+	/** Lists the device and stamps the heartbeat. Throws DeviceRemoved when another device removed it since. */
 	announce(device: DeviceRecord): Promise<void>;
 	removeDevice(deviceId: string): Promise<void>;
 	watchDevices(onChange: (devices: RelayDevice[]) => void, onError: Failure): Promise<Unsubscribe>;
