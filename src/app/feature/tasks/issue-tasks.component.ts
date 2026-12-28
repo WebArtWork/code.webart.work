@@ -6,7 +6,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 import { AgentSelectComponent } from '../choice/agent-select.component';
 import { ChoiceService } from '../choice/choice.service';
 import { ProjectAgentsService } from '../choice/project-agents.service';
-import { GithubMemoryService } from '../github/github-memory.service';
+import { ProjectRepositoriesService } from '../projects/project-repositories.service';
 import { openPullRequests, type PullRequest } from '../github/github.api';
 import { RelayRemoteService } from '../relay/relay.remote.service';
 import { deliveryKey, planKey, readPlan, writePlan, type PlanSession } from './plan-memory';
@@ -162,7 +162,7 @@ export class IssueTasksComponent {
 	private readonly _launcher = inject(SessionLauncher);
 	private readonly _agents = inject(ProjectAgentsService);
 	private readonly _choice = inject(ChoiceService);
-	private readonly _memory = inject(GithubMemoryService);
+	private readonly _repositories = inject(ProjectRepositoriesService);
 	private readonly _remote = inject(RelayRemoteService);
 	private readonly _workers = inject(WorkerService);
 
@@ -343,7 +343,7 @@ export class IssueTasksComponent {
 		this.problem.set('');
 		this.pulls.set(null);
 
-		const { items, failed } = await openPullRequests(this._memory.repositories(this.projectId()));
+		const { items, failed } = await openPullRequests(this._repositories.list(this.projectId()));
 
 		if (this.linking() !== task.id) {
 			return;

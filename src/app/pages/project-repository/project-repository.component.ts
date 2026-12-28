@@ -2,6 +2,8 @@ import { Component, computed, DestroyRef, effect, inject, signal, untracked } fr
 import { ActivatedRoute } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { GithubMemoryService } from '../../feature/github/github-memory.service';
+import { AccountProjectsService } from '../../feature/projects/account-projects.service';
+import { ProjectRepositoriesService } from '../../feature/projects/project-repositories.service';
 import { findAccount, GithubError, searchRepositories, type Repository } from '../../feature/github/github.api';
 import { parseAccount, parseRepository } from '../../feature/github/github.utils';
 import { TrPipe } from '../../shared/translate/tr.pipe';
@@ -17,6 +19,12 @@ const SEARCH_DELAY_MS = 500;
 			<h1 class="sr-only">{{ 'Add repository' | tr }}</h1>
 
 			<section class="app-card flex min-w-0 flex-col gap-4 p-5">
+				@if (ofOrganization()) {
+					<p class="text-sm">{{ 'All members of the organization see the repositories of this project.' | tr }}</p>
+				}
+				@if (saved.error()) {
+					<p class="text-sm text-red-600" role="alert">{{ saved.error() | tr }}</p>
+				}
 				<div>
 					<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Organizations' | tr }}</h2>
 					<ul class="mt-2" role="list">
@@ -107,6 +115,9 @@ export class ProjectRepositoryComponent {
 	private _search = 0;
 
 	protected readonly memory = inject(GithubMemoryService);
+	protected readonly saved = inject(ProjectRepositoriesService);
+	private readonly _projects = inject(AccountProjectsService);
+	protected readonly ofOrganization = computed(() => !!this._projects.projects()?.find((item) => item.id === this._id)?.orgId);
 	protected readonly text = signal('');
 	protected readonly found = signal<Repository[]>([]);
 	protected readonly searching = signal(false);
@@ -114,7 +125,7 @@ export class ProjectRepositoryComponent {
 	protected readonly adding = signal(false);
 	protected readonly accountError = signal('');
 	protected readonly linkMessage = signal('');
-	protected readonly added = computed(() => new Set(this.memory.repositories(this._id).map((item) => item.toLowerCase())));
+	protected readonly added = computed(() => new Set(this.saved.list(this._id).map((item) => item.toLowerCase())));
 	private readonly _accounts = computed(() => this.memory.accounts().join(' '));
 
 	constructor() {
@@ -156,7 +167,7 @@ export class ProjectRepositoryComponent {
 		}
 	}
 
-	protected addLink(event: Event, input: HTMLInputElement): void {
+	protected async addLink(event: Event, input: HTMLInputElement): Promise<void> {
 		event.preventDefault();
 
 		const repository = parseRepository(input.value);
@@ -166,13 +177,16 @@ export class ProjectRepositoryComponent {
 			return;
 		}
 
-		this.add(repository);
-		this.linkMessage.set('Added');
-		input.value = '';
+		this.linkMessage.set('');
+
+		if (await this.saved.add(this._id, repository)) {
+			this.linkMessage.set('Added');
+			input.value = '';
+		}
 	}
 
 	protected add(repository: string): void {
-		this.memory.addRepository(this._id, repository);
+		void this.saved.add(this._id, repository);
 	}
 
 	private _plan(accounts: string[], text: string): void {

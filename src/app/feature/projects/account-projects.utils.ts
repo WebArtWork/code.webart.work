@@ -1,3 +1,5 @@
+import { parseRepository } from '../github/github.utils';
+
 export const PROJECT_NAME_MAX = 80;
 
 export interface AccountProject {
@@ -5,6 +7,8 @@ export interface AccountProject {
 	name: string;
 	/** The sessions started from this project, on any device. */
 	sessionIds: string[];
+	/** Its GitHub repositories, as "owner/name". */
+	repositories: string[];
 	/** The organization that shares it; a project without one is the account's own. */
 	orgId?: string;
 	/** When it last changed, to order the account's and the organizations' projects together. */
@@ -18,13 +22,18 @@ export function cleanProjectName(name: string): string {
 
 /** Reads a saved project document; null when it has no name. */
 export function toAccountProject(id: string, data: unknown): AccountProject | null {
-	const { name, sessionIds } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+	const { name, sessionIds, repositories } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
 
 	if (typeof name !== 'string' || !name) {
 		return null;
 	}
 
-	return { id, name, sessionIds: Array.isArray(sessionIds) ? sessionIds.filter((item) => typeof item === 'string') : [] };
+	return {
+		id,
+		name,
+		sessionIds: Array.isArray(sessionIds) ? sessionIds.filter((item) => typeof item === 'string') : [],
+		repositories: Array.isArray(repositories) ? repositories.filter((item) => typeof item === 'string' && !!item && parseRepository(item) === item) : [],
+	};
 }
 
 /** How many projects the sidebar shows before it leaves some out. */

@@ -8,8 +8,8 @@ interface Memory {
 }
 
 /**
- * The organizations and profiles added by name, and each project's repositories. Kept on this device
- * only: the account's database rules have no place for them yet (webart.work, firestore.rules).
+ * The organizations and profiles added by name, kept on this device. Also the repositories that an earlier version
+ * kept here, until `ProjectRepositoriesService` has copied them into their project.
  */
 @Service()
 export class GithubMemoryService {
@@ -35,18 +35,17 @@ export class GithubMemoryService {
 		this._write({ ...this._memory(), accounts: this.accounts().filter((item) => item !== name) });
 	}
 
-	addRepository(projectId: string, repository: string): void {
-		if (!this.repositories(projectId).some((item) => item.toLowerCase() === repository.toLowerCase())) {
-			this._setRepositories(projectId, [...this.repositories(projectId), repository]);
-		}
-	}
-
 	removeRepository(projectId: string, repository: string): void {
-		this._setRepositories(projectId, this.repositories(projectId).filter((item) => item !== repository));
+		this.forgetRepositories(projectId, [repository]);
 	}
 
-	private _setRepositories(projectId: string, list: string[]): void {
-		this._write({ ...this._memory(), repositories: { ...this._memory().repositories, [projectId]: list } });
+	forgetRepositories(projectId: string, gone: readonly string[]): void {
+		const { [projectId]: list = [], ...others } = this._memory().repositories;
+		const left = list.filter((item) => !gone.includes(item));
+
+		if (left.length !== list.length) {
+			this._write({ ...this._memory(), repositories: { ...others, ...(left.length ? { [projectId]: left } : {}) } });
+		}
 	}
 
 	private _read(): Memory {
