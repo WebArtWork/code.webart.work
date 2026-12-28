@@ -4,11 +4,12 @@ import { compactInput } from '@wawjs/ai-client';
 import { commandOutcome, isOnline, MAX_PROMPT, transcriptFromLog, turnRunning, visibleItems, type LogEntry } from '../../feature/relay/relay.model';
 import { MAX_SHARED_PROMPT, parseSharedId } from '../../feature/relay/relay.shared';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
+import { ReplyDirective } from '../../feature/reply/reply.view';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /** A session that runs on another device: its log arrives live, a prompt goes back as a command. */
 @Component({
-	imports: [RouterLink, TrPipe],
+	imports: [ReplyDirective, RouterLink, TrPipe],
 	host: { '[class]': "column() ? 'flex min-h-0 flex-1 flex-col' : ''" },
 	template: `
 		@if (column()) {
@@ -34,9 +35,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 							</p>
 						}
 						@case ('text') {
-							<p class="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-[var(--c-bg-secondary)] px-4 py-2">
-								{{ item.text }}
-							</p>
+							<div class="max-w-[85%] rounded-2xl bg-[var(--c-bg-secondary)] px-4 py-2" [appReply]="item.text"></div>
 						}
 						@case ('tool') {
 							<div class="rounded-xl border border-[var(--c-border)] px-3 py-2 text-sm">
