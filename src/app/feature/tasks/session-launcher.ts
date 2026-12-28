@@ -75,6 +75,9 @@ export class SessionLauncher {
 
 	private async _here(projectId: string, key: string, title: string, prompt: string): Promise<Launched> {
 		const connected = await this._start.connect();
+
+		// Without a choice too: which computer and account the connected agent is.
+		await this._agents.known();
 		const chosen = this._agents.chosen(key);
 		const option = await this._agents.find(key);
 
@@ -88,6 +91,8 @@ export class SessionLauncher {
 
 		const client = connected || option ? this._agent.client() : null;
 		const url = this._agent.connection()?.url;
+		// Read with the client: another agent may be connected while the session is made.
+		const info = this._agent.info();
 
 		if (!client || !url) {
 			throw new Error(NO_AGENT);
@@ -95,7 +100,6 @@ export class SessionLauncher {
 
 		const model = this._choice.model();
 		const session = await client.createSession(model ? { model } : {});
-		const info = this._agent.info();
 
 		await client.updateSession(session.id, { title }).catch(() => undefined);
 

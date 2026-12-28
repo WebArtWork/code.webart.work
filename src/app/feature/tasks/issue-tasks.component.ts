@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { agentError } from '../../shared/agent-error/agent-error';
@@ -10,7 +10,7 @@ import { GithubMemoryService } from '../github/github-memory.service';
 import { openPullRequests, type PullRequest } from '../github/github.api';
 import { RelayRemoteService } from '../relay/relay.remote.service';
 import { planKey, readPlan, writePlan, type PlanSession } from './plan-memory';
-import { SessionLauncher } from './session-launcher';
+import { SessionLauncher, type Launched } from './session-launcher';
 import { cleanDraft, parsePlan, planPrompt, TASK_LIMIT, TASK_STATE_LABELS, TASK_STATES, TASK_TEXT_MAX, TASK_TITLE_MAX, taskPrompt, type AgentTask, type IssueText, type TaskDraft, type TaskState } from './task.model';
 import { injectTasks } from './tasks';
 import type { Worker } from './worker';
@@ -44,7 +44,7 @@ const choiceKey = (task: AgentTask) => `task:${task.id}`;
 		}
 
 		@if (drafts(); as list) {
-			<div class="mt-4 grid gap-3">
+			<fieldset class="mt-4 grid min-w-0 gap-3" [disabled]="busy() === 'save'">
 				@for (draft of list; track draft) {
 					<fieldset class="grid gap-2 rounded-xl border border-[var(--c-border)] p-3">
 						<div class="flex gap-2">
@@ -63,7 +63,7 @@ const choiceKey = (task: AgentTask) => `task:${task.id}`;
 					}
 					<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" (wClick)="drafts.set(null)">{{ 'Cancel' | tr }}</button>
 				</div>
-			</div>
+			</fieldset>
 		}
 
 		<ul class="mt-3 grid gap-3" role="list">
@@ -90,6 +90,9 @@ const choiceKey = (task: AgentTask) => `task:${task.id}`;
 					}
 					@if (task.worker; as worker) {
 						<p class="mt-2 break-words text-[var(--c-text-muted)]">{{ 'Done by' | tr }}: {{ worker.agent }}{{ worker.model && worker.model !== worker.agent ? ', ' + worker.model : '' }}, {{ worker.device }}</p>
+						@if (unsent()?.id === task.id) {
+							<button class="mt-2" wbutton size="small" [isMultipleClicksAllowed]="true" [disabled]="busy() !== ''" (wClick)="resend(task)">{{ 'Send the task again' | tr }}</button>
+						}
 						<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
 							@if (sessionLink(task, worker); as link) {
 								<a class="theme-focus underline" [routerLink]="link">{{ 'Open the session' | tr }}</a>
@@ -155,6 +158,7 @@ export class IssueTasksComponent {
 	readonly known = input.required<boolean>();
 
 	private readonly _router = inject(Router);
+	private readonly _destroy = inject(DestroyRef);
 	private readonly _launcher = inject(SessionLauncher);
 	private readonly _agents = inject(ProjectAgentsService);
 	private readonly _choice = inject(ChoiceService);
@@ -181,6 +185,8 @@ export class IssueTasksComponent {
 	protected readonly removing = signal('');
 	/** The task that is getting its pull request. */
 	protected readonly linking = signal('');
+	/** A started task whose text did not reach its agent. */
+	protected readonly unsent = signal<{ id: string; session: Launched } | null>(null);
 	protected readonly pulls = signal<PullRequest[] | null>(null);
 	private readonly _planKey = computed(() => planKey(this.projectId(), this.issueKey()));
 
@@ -195,6 +201,7 @@ export class IssueTasksComponent {
 				}
 
 				this.drafts.set(null);
+				this.unsent.set(null);
 				this.pulls.set(null);
 				this.planned.set(readPlan(key));
 			});
@@ -273,12 +280,23 @@ export class IssueTasksComponent {
 			}
 
 			this._agents.forget(choiceKey(task));
-			await session.begin();
-
-			if (stays()) {
-				await this._router.navigate(session.link);
-			}
+			this.unsent.set(stays() ? { id: task.id, session } : null);
+			await this._begin(session, stays);
 		});
+	}
+
+	/** The same session gets the text again: who does the task is saved already and stays. */
+	protected resend(task: AgentTask): Promise<void> {
+		return this._run(task.id, (stays) => this._begin(this.unsent()!.session, stays));
+	}
+
+	private async _begin(session: Launched, stays: () => boolean): Promise<void> {
+		await session.begin();
+
+		if (stays()) {
+			this.unsent.set(null);
+			await this._router.navigate(session.link);
+		}
 	}
 
 	protected async setState(task: AgentTask, state: TaskState): Promise<void> {
@@ -345,14 +363,14 @@ export class IssueTasksComponent {
 		return agent ? ['/project', this.projectId(), 'remote', agent.id, task.sessionId] : null;
 	}
 
-	/** Runs one thing at a time. `stays` is false when the person has opened another issue meanwhile. */
+	/** Runs one thing at a time. `stays` is false when the person has left this issue meanwhile. */
 	private async _run(what: string, action: (stays: () => boolean) => Promise<void>): Promise<void> {
 		if (this.busy()) {
 			return;
 		}
 
 		const key = this._planKey();
-		const stays = () => this._planKey() === key;
+		const stays = () => !this._destroy.destroyed && this._planKey() === key;
 
 		this.busy.set(what);
 		this.problem.set('');

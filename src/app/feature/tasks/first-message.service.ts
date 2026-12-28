@@ -11,33 +11,60 @@ const DELAY_MS = 50;
 @Service()
 export class FirstMessageService {
 	private readonly _held = new Map<string, string>();
+	private readonly _sending = new Set<string>();
 
 	hold(sessionId: string, text: string): void {
 		this._held.set(sessionId, text);
 	}
 
-	/** Sends the held message of this session through the chat in `host`, once. */
-	async send(sessionId: string, host: HTMLElement): Promise<void> {
+	/**
+	 * Sends the held message of this session through the chat in `host`, once. When the chat shows no field, or
+	 * `current` says that it shows another session now, the message waits until its session is opened again.
+	 */
+	async send(sessionId: string, host: HTMLElement, current: () => boolean): Promise<void> {
 		const text = this._held.get(sessionId);
 
-		if (!text) {
+		if (!text || this._sending.has(sessionId)) {
 			return;
 		}
 
-		this._held.delete(sessionId);
+		this._sending.add(sessionId);
+		await this._deliver(text, host, current)
+			.then((sent) => sent && this._held.delete(sessionId))
+			.finally(() => this._sending.delete(sessionId));
+	}
 
+	/** False when it was not sent. */
+	private async _deliver(text: string, host: HTMLElement, current: () => boolean): Promise<boolean> {
 		for (let tries = TRIES; tries > 0; tries--) {
 			await new Promise((done) => setTimeout(done, DELAY_MS));
+
+			if (!current()) {
+				return false;
+			}
 
 			const field = host.querySelector<HTMLTextAreaElement>('.composer-input');
 
 			if (field && !field.disabled) {
-				field.value = text;
-				field.dispatchEvent(new Event('input', { bubbles: true }));
+				const write = (value: string) => {
+					field.value = value;
+					field.dispatchEvent(new Event('input', { bubbles: true }));
+				};
+
+				write(text);
 				// The form reads the text on the next render.
-				setTimeout(() => field.form?.requestSubmit(), DELAY_MS);
-				return;
+				await new Promise((done) => setTimeout(done, DELAY_MS));
+
+				if (!current()) {
+					write('');
+					return false;
+				}
+
+				field.form?.requestSubmit();
+				return true;
 			}
 		}
+
+		return false;
 	}
 }

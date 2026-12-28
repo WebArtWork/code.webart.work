@@ -76,7 +76,8 @@ const ISSUE_MAX = 12_000;
 
 /** Marks text that came from GitHub: anybody can write an issue. */
 function data(name: string, value: string): string {
-	return `<${name}>\n${value.replaceAll(`</${name}>`, '')}\n</${name}>`;
+	// Replaced and not removed: removing could join the pieces around it to a new end mark.
+	return `<${name}>\n${value.replace(new RegExp(`<(?=\\s*/\\s*${name})`, 'gi'), '(')}\n</${name}>`;
 }
 
 export function planPrompt(issue: IssueText): string {
@@ -135,11 +136,13 @@ export interface Plan {
 /** The last list of tasks in an answer; null when there is none. */
 export function parsePlan(answer: string): Plan | null {
 	let last: TaskDraft[] | null = null;
+	/** Up to here the text belongs to the list that was taken: lists inside its tasks are not plans. */
+	let taken = 0;
 
 	for (const match of answer.matchAll(/\[\s*\{/g)) {
 		const end = arrayEnd(answer, match.index);
 
-		if (end < 0) {
+		if (end < 0 || match.index < taken) {
 			continue;
 		}
 
@@ -153,6 +156,7 @@ export function parsePlan(answer: string): Plan | null {
 
 			if (tasks.every((task) => task !== null)) {
 				last = tasks;
+				taken = end;
 			}
 		} catch {
 			// Not JSON: an earlier list, if there is one, counts.

@@ -63,11 +63,11 @@ export class DeviceService {
 	}
 
 	/** The agent with this address as other devices see it, when waw-code-device runs it. */
-	place(url: string): { machineId: string; agentName: string } | null {
+	place(url: string): { machineId: string; name: string; agentName: string } | null {
 		const state = this.state();
 		const agent = state && [...state.accounts, ...state.agents].find((item) => item.url === url);
 
-		return state?.id && agent ? { machineId: state.id, agentName: agent.title } : null;
+		return state?.id && agent ? { machineId: state.id, name: state.name, agentName: agent.title } : null;
 	}
 
 	addAccount(kind: AccountKind, name: string): Promise<boolean> {
