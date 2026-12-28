@@ -26,8 +26,8 @@ const choiceKey = (task: AgentTask) => `task:${task.id}`;
 	host: { class: 'app-card block p-4' },
 	template: `
 		<div class="flex flex-wrap items-center gap-2">
-			<h2 class="min-w-0 flex-1 text-sm font-semibold text-[var(--c-text-strong)]">{{ 'Tasks' | tr }}</h2>
-			<app-agent-select [key]="projectId()" [remote]="true" [label]="'Agent for the plan' | tr" />
+			<h2 class="min-w-0 flex-1 basis-28 text-sm font-semibold text-[var(--c-text-strong)]">{{ 'Tasks' | tr }}</h2>
+			<app-agent-select [key]="projectId()" [remote]="true" [strict]="true" [label]="'Agent for the plan' | tr" />
 			<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="busy() !== ''" (wClick)="plan()">{{ (planned() ? 'Plan again' : 'Plan tasks') | tr }}</button>
 		</div>
 		@if (planned(); as session) {
