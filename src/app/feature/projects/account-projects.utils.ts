@@ -23,7 +23,7 @@ export function cleanProjectName(name: string): string {
 	return name.trim().slice(0, PROJECT_NAME_MAX).trim();
 }
 
-export const cleanSessionName = (name: string): string => name.trim().slice(0, SESSION_NAME_MAX).trim();
+export const cleanSessionName = (name: string): string => name.replace(/\s+/g, ' ').trim().slice(0, SESSION_NAME_MAX).trim();
 
 /** Reads a saved project document; null when it has no name. */
 export function toAccountProject(id: string, data: unknown): AccountProject | null {

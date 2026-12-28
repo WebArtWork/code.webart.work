@@ -52,4 +52,19 @@ describe('session names', () => {
 		expect(updateSession.mock.calls).toEqual([['s1', { title: 'A' }], ['s9', { title: 'B' }]]);
 		expect([service.canRename('s2'), service.canRename('s9'), service.canRename('s8')]).toEqual([true, true, false]);
 	});
+
+	it('works offline, where the project never answers, and tells a refusal', async () => {
+		vi.useFakeTimers();
+		const { service, nameSession, updateSession } = setup(['s1']);
+
+		nameSession.mockReturnValueOnce(new Promise(() => undefined));
+		const renaming = service.rename('s1', 'Offline');
+
+		expect(updateSession).toHaveBeenCalledWith('s1', { title: 'Offline' });
+		await vi.advanceTimersByTimeAsync(5000);
+		await renaming;
+		vi.useRealTimers();
+		nameSession.mockRejectedValueOnce(new Error('refused'));
+		await expect(service.rename('s2', 'No')).rejects.toThrow('refused');
+	});
 });

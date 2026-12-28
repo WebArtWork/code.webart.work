@@ -4,6 +4,9 @@ import { AccountProjectsService } from '../projects/account-projects.service';
 import { cleanSessionName } from '../projects/account-projects.utils';
 import { ShellService } from '../shell/shell.service';
 
+/** A refusal comes sooner than this. */
+const SAVE_WAIT_MS = 4000;
+
 /**
  * The names people give sessions. A project keeps those of its sessions, so that they are the same on every device and
  * for every member; the connected agent gets the name too, as it may have the session outside any project.
@@ -33,14 +36,17 @@ export class SessionNamesService {
 			return;
 		}
 
-		if (project) {
-			await this._projects.nameSession(project, sessionId, name);
-		}
+		// Both at once: an agent of this computer answers without the internet. Firestore answers only when the connection
+		// is back; until then it shows the name here and keeps it to send, so a longer wait tells nothing.
+		await Promise.all([
+			project ? Promise.race([this._projects.nameSession(project, sessionId, name), new Promise<void>((done) => setTimeout(done, SAVE_WAIT_MS))]) : undefined,
+			this._shell.has(sessionId) ? this._nameOnAgent(sessionId, name) : undefined,
+		]);
+	}
 
-		if (this._shell.has(sessionId)) {
-			await this._agent.client()?.updateSession(sessionId, { title: name });
-			await this._shell.refresh();
-		}
+	private async _nameOnAgent(sessionId: string, title: string): Promise<void> {
+		await this._agent.client()?.updateSession(sessionId, { title });
+		await this._shell.refresh();
 	}
 
 	private _project(sessionId: string) {
