@@ -187,7 +187,7 @@
 	"Fits this computer": "Підходять цьому комп’ютеру",
 	"Download": "Завантажити",
 	"No recommended model fits this computer.": "Жодна з рекомендованих моделей не підходить цьому комп’ютеру.",
-	"To use a model, set an agent's provider to Ollama above, then choose the model in Profile and settings.": "Щоб використати модель, оберіть вище для агента провайдера Ollama, а потім виберіть модель у розділі «Профіль і налаштування».",
+	"To use a model, press Use on an agent above, then choose the model on the Devices page.": "Щоб використати модель, натисніть «Працювати» біля агента вище, а потім виберіть модель на сторінці «Пристрої».",
 	"Saved. Enter a new value to replace it.": "Збережено. Введіть нове значення, щоб замінити.",
 	"Log": "Журнал",
 	"Downloads": "Завантаження",
