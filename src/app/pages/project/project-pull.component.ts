@@ -8,6 +8,9 @@ import { ProjectAgentsService, REVIEWER } from '../../feature/choice/project-age
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { parseSharedId } from '../../feature/relay/relay.shared';
 import { githubErrorText, pullRequestDetails, type PullRequest } from '../../feature/github/github.api';
+import { injectFindings } from '../../feature/findings/findings';
+import { NoteDraftComponent } from '../../feature/findings/note-draft.component';
+import { ReviewFindingsComponent } from '../../feature/findings/review-findings.component';
 import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
 import { NO_REVIEWER, ReviewService } from '../../feature/review/review.service';
 import { injectProjectOwner } from '../../feature/projects/project-owner';
@@ -21,7 +24,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 
 /** A pull request in the project's second column: what it changes, wawCode's review of it and the reviews on GitHub. */
 @Component({
-	imports: [AgentSelectComponent, ButtonDirective, GithubColumnComponent, PullReviewsComponent, RouterLink, TrPipe],
+	imports: [AgentSelectComponent, ButtonDirective, GithubColumnComponent, NoteDraftComponent, PullReviewsComponent, ReviewFindingsComponent, RouterLink, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<app-github-column
@@ -80,12 +83,15 @@ import { PullReviewsComponent } from './pull-reviews.component';
 					@if (review()?.by; as by) {
 						<p class="mt-2 break-words text-sm">{{ 'Shared model:' | tr }} {{ by }}</p>
 					}
-					@if (review()?.text; as text) {
-						<p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ review()?.status === 'failed' ? (text | tr) : text }}</p>
+					@if (review()?.status === 'failed') {
+						<p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ review()!.text | tr }}</p>
+					} @else if (review()?.text) {
+						<app-review-findings [review]="review()!" [pullUrl]="item.url" [store]="findings" />
 					} @else if (!status() && !sharedReviewer()) {
 						<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Reads the changes on your device and reports problems.' | tr }}</p>
 					}
 				</section>
+				<app-note-draft [marks]="findings.marks() ?? []" [orgId]="orgId()" />
 
 				<h2 class="column-title mb-2 mt-6">{{ 'Reviews on GitHub' | tr }}</h2>
 				<app-pull-reviews class="block" [pull]="item" />
@@ -139,6 +145,12 @@ export class ProjectPullComponent {
 		return parseSharedId(id) ? (this._remote.agent(id)?.name ?? '…') : '';
 	});
 	private readonly _owner = injectProjectOwner(this.projectId);
+	protected readonly orgId = computed(() => {
+		const owner = this._owner.key() ? this._owner.owner() : null;
+
+		return owner && 'orgId' in owner ? owner.orgId : '';
+	});
+	protected readonly findings = injectFindings(this.projectId);
 	private readonly _authors = resource({
 		params: () => {
 			const url = this.pull()?.url;
