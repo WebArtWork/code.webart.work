@@ -56,7 +56,7 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
 				<section class="app-card mt-4 p-5">
 					<div class="flex items-center gap-2">
 						<h2 class="min-w-0 flex-1 text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Sessions' | tr }}</h2>
-						<app-agent-select [key]="item.id" [remote]="true" [label]="'Agent for new sessions' | tr" />
+						<app-agent-select [key]="item.id" [projectId]="item.id" [remote]="true" [label]="'Agent for new sessions' | tr" />
 						<a class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [routerLink]="['/project', item.id, 'session']" [attr.aria-label]="'New session' | tr">
 							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
 						</a>

@@ -46,7 +46,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 						@if (status(); as current) {
 							<span class="app-badge" [class.app-badge--success]="current === 'passed'" role="status">{{ labels[current] | tr }}</span>
 						}
-						<app-agent-select [key]="reviewer" [remote]="true" [strict]="true" [authors]="authors() ?? []" [label]="'Agent for reviews' | tr" />
+						<app-agent-select [key]="reviewer" [projectId]="projectId()" [remote]="true" [strict]="true" [authors]="authors() ?? []" [label]="'Agent for reviews' | tr" />
 						<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="status() === 'reviewing'" (wClick)="codeReview(item)">
 							{{ (status() && status() !== 'reviewing' ? 'Review again' : 'Code review') | tr }}
 						</button>
@@ -110,6 +110,7 @@ export class ProjectPullComponent {
 	readonly number = input.required({ transform: numberAttribute });
 
 	protected readonly router = inject(Router);
+	protected readonly projectId = toSignal(inject(ActivatedRoute).parent!.paramMap.pipe(map((params) => params.get('id') ?? '')), { initialValue: '' });
 	private readonly _reviews = inject(ReviewService);
 	private readonly _agents = inject(ProjectAgentsService);
 	private readonly _workers = inject(WorkerService);
@@ -137,7 +138,6 @@ export class ProjectPullComponent {
 
 		return parseSharedId(id) ? (this._remote.agent(id)?.name ?? '…') : '';
 	});
-	protected readonly projectId = toSignal(inject(ActivatedRoute).parent!.paramMap.pipe(map((params) => params.get('id') ?? '')), { initialValue: '' });
 	private readonly _owner = injectProjectOwner(this.projectId);
 	private readonly _authors = resource({
 		params: () => {
@@ -178,7 +178,7 @@ export class ProjectPullComponent {
 		this.refusal.set('');
 
 		// Asked again at the start: a task may have been linked since the page opened.
-		const reason = await this._reviews.start(pull, () => this._workersOf(pull.url));
+		const reason = await this._reviews.start(pull, () => this._workersOf(pull.url), this._owner.owner());
 
 		if (this.pull()?.url === pull.url) {
 			this.noDevice.set(reason === NO_REVIEWER);

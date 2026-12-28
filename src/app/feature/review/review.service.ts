@@ -7,6 +7,7 @@ import { agentError } from '../../shared/agent-error/agent-error';
 import { ChoiceService } from '../choice/choice.service';
 import { ProjectAgentsService, REVIEWER } from '../choice/project-agents.service';
 import { pullRequestChanges, type PullRequest } from '../github/github.api';
+import type { ProjectOwner } from '../projects/account-projects.api';
 import { MAX_SHARED_PROMPT, parseSharedId } from '../relay/relay.shared';
 import { RelayRemoteService } from '../relay/relay.remote.service';
 import { StartService } from '../start/start.service';
@@ -23,6 +24,7 @@ const SHARED_TIMEOUT_MS = 45 * 60_000;
 export const NO_REVIEWER = 'Add a device to run a review.';
 const GONE = 'The chosen agent does not run. Start it, or choose another agent.';
 const OFFLINE = 'The device chosen for reviews is offline.';
+const ELSEWHERE = 'The chosen agent belongs to another organization. Choose another one.';
 const AUTHOR = 'The chosen agent did this work, so it cannot review it. Choose another one.';
 const UNCHECKED = 'Could not check who did this work, so the review did not start. Try again.';
 
@@ -66,14 +68,21 @@ export class ReviewService {
 	 * Reviews the pull request. Gives the reason, as text for the person, when it did not start: also when the chosen
 	 * agent is one of the authors, however it was chosen. Another one never takes its place.
 	 */
-	async start(pull: PullRequest, authors: () => Promise<Worker[]>): Promise<string> {
+	async start(pull: PullRequest, authors: () => Promise<Worker[]>, project: ProjectOwner | null): Promise<string> {
 		if (this._starting.has(pull.url) || this.review(pull.url)?.status === 'reviewing') {
 			return '';
 		}
 
+		const deviceId = this._agents.remote(REVIEWER);
+		const shared = parseSharedId(deviceId);
+
+		// The choice for reviews is one for all projects: an organization's code must not go to another organization.
+		if (shared && project && 'orgId' in project && project.orgId !== shared.orgId) {
+			return ELSEWHERE;
+		}
+
 		this._starting.add(pull.url);
 
-		const deviceId = this._agents.remote(REVIEWER);
 		let reviewer: Reviewer | string;
 
 		try {

@@ -6,6 +6,8 @@ import { RelayRemoteService } from '../relay/relay.remote.service';
 import { didWork } from '../tasks/authors';
 import type { Worker } from '../tasks/worker';
 import { WorkerService } from '../tasks/worker.service';
+import { AccountProjectsService } from '../projects/account-projects.service';
+import { projectMachines } from '../relay/relay.shared';
 import { ProjectAgentsService } from './project-agents.service';
 
 /** Chooses the agent for a project's new sessions or for reviews. Not there while there is only one agent. */
@@ -25,8 +27,12 @@ import { ProjectAgentsService } from './project-agents.service';
 				@for (option of own(); track option.url) {
 					<option [value]="option.url" [selected]="option.url === current()" [disabled]="option.author">{{ option.label }}{{ option.author ? ' (' + ('Did this work' | tr) + ')' : '' }}</option>
 				}
-				@for (option of others(); track option.id) {
-					<option [value]="option.id" [selected]="option.id === current()" [disabled]="option.author">{{ option.label }}{{ option.author ? ' (' + ('Did this work' | tr) + ')' : '' }}{{ option.online ? '' : ' (' + ('Offline' | tr) + ')' }}</option>
+				@for (group of groups(); track group.id) {
+					<optgroup [label]="group.name || ('Your devices' | tr)">
+						@for (option of group.options; track option.id) {
+							<option [value]="option.id" [selected]="option.id === current()" [disabled]="option.author || (!option.online && option.id !== current())">{{ option.label }}{{ option.author ? ' (' + ('Did this work' | tr) + ')' : '' }}{{ option.online ? '' : ' (' + ('Offline' | tr) + ')' }}</option>
+						}
+					</optgroup>
 				}
 			</select>
 		}
@@ -36,6 +42,8 @@ export class AgentSelectComponent {
 	/** A project's id, or REVIEWER. */
 	readonly key = input.required<string>();
 	readonly label = input.required<string>();
+	/** The project the agent is for: with an organization's project come only that organization's devices. */
+	readonly projectId = input.required<string>();
 	/** Offers the agents of the account's other devices and the models shared with its organizations too. */
 	readonly remote = input(false);
 	/** Offers the models that other members share, which have no files and no commands. */
@@ -50,16 +58,40 @@ export class AgentSelectComponent {
 	private readonly _remote = inject(RelayRemoteService);
 	private readonly _workers = inject(WorkerService);
 	protected readonly own = computed(() => this.choice.options().map((option) => ({ ...option, author: didWork(this.authors(), this._workers.option(option)) })));
+	private readonly _projects = inject(AccountProjectsService);
 	protected readonly others = computed(() =>
 		this.remote()
-			? (this.shared() ? this._remote.all() : this._remote.machines()).flatMap((machine) =>
-					machine.agents
-						// The chosen one stays in sight while its device is off: the choice does not move to another agent.
-						.filter((agent) => agent.online || agent.id === this.agents.remote(this.key()))
-						.map((agent) => ({ id: agent.id, label: `${machine.name}: ${agent.agentName}`, online: agent.online, author: this._isAuthor(agent.id) })),
+			? this._machines().flatMap((machine) =>
+					// A shared computer that is off may list no models: it is still there to see.
+					machine.agents.length
+						? machine.agents.map((agent) => ({ id: agent.id, label: `${machine.name}: ${agent.agentName}`, online: agent.online, organization: machine.organization, author: this._isAuthor(agent.id) }))
+						: [{ id: machine.id, label: machine.name, online: false, organization: machine.organization, author: false }],
 				)
 			: [],
 	);
+	/** The own devices first, then those of each organization. */
+	protected readonly groups = computed(() => {
+		const options = this.others();
+		const groups = new Map<string, { id: string; name: string; options: typeof options }>();
+
+		for (const option of options) {
+			const { id, name } = option.organization ?? { id: '', name: '' };
+			const group = groups.get(id) ?? { id, name, options: [] };
+
+			group.options.push(option);
+			groups.set(id, group);
+		}
+
+		return [...groups.values()];
+	});
+	private readonly _machines = computed(() => {
+		const all = this.shared() ? this._remote.all() : this._remote.machines();
+		const usable = projectMachines(all, this._projects.projects()?.find((item) => item.id === this.projectId())?.orgId);
+		const chosen = this.agents.remote(this.key());
+
+		// One that was chosen before stays in sight: the choice does not move to another agent by itself.
+		return [...usable, ...all.filter((machine) => !usable.includes(machine) && machine.agents.some((agent) => agent.id === chosen))];
+	});
 	protected readonly current = computed(() => {
 		const key = this.key();
 		const found = this.others().find((item) => item.id === this.agents.remote(key))?.id ?? this.agents.agent(key)?.url;
