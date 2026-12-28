@@ -8,4 +8,6 @@ export interface AccountSettings {
 	theme?: ThemeMode;
 	/** A language code of environment.languages, such as `ua` or `en`. */
 	language?: string;
+	/** The GitHub organizations and profiles whose repositories are offered for personal projects. */
+	githubAccounts?: string[];
 }

@@ -72,6 +72,13 @@ export async function addProjectSession(owner: ProjectOwner, id: string, session
 	await updateDoc(doc(collection, id), { sessionIds: arrayUnion(sessionId), updatedAt: serverTimestamp() });
 }
 
+/** Names one session; the names of the others stay, also when two members name sessions at once. */
+export async function nameProjectSession(owner: ProjectOwner, id: string, sessionId: string, name: string): Promise<void> {
+	const [{ doc, FieldPath, serverTimestamp, updateDoc }, collection] = await Promise.all([import('firebase/firestore'), _collection(owner)]);
+
+	await updateDoc(doc(collection, id), new FieldPath('sessionNames', sessionId), name, 'updatedAt', serverTimestamp());
+}
+
 /** Adds and removes repositories one by one, so that two members changing them at once lose nothing. */
 export async function changeRepositories(owner: ProjectOwner, id: string, change: { add: readonly string[] } | { remove: readonly string[] }): Promise<void> {
 	const [{ arrayRemove, arrayUnion, doc, serverTimestamp, updateDoc }, collection] = await Promise.all([import('firebase/firestore'), _collection(owner)]);

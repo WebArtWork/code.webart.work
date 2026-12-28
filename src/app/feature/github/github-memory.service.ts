@@ -9,8 +9,9 @@ interface Memory {
 }
 
 /**
- * The organizations and profiles added by name, kept on this device. Also the repositories that an earlier version
- * kept here, until `ProjectRepositoriesService` has copied them into their project.
+ * What earlier versions kept on this device: the GitHub organizations and profiles, until `GithubAccountsService` has
+ * moved them into the person's profile, and the repositories, until `ProjectRepositoriesService` has copied them into
+ * their project.
  */
 @Service()
 export class GithubMemoryService {
@@ -26,14 +27,12 @@ export class GithubMemoryService {
 		return this._memory().repositories[projectId] ?? [];
 	}
 
-	addAccount(name: string): void {
-		if (!this.accounts().some((item) => item.toLowerCase() === name.toLowerCase())) {
-			this._write({ ...this._memory(), accounts: [...this.accounts(), name] });
-		}
-	}
+	forgetAccounts(gone: readonly string[]): void {
+		const left = this.accounts().filter((item) => !gone.some((name) => name.toLowerCase() === item.toLowerCase()));
 
-	removeAccount(name: string): void {
-		this._write({ ...this._memory(), accounts: this.accounts().filter((item) => item !== name) });
+		if (left.length !== this.accounts().length) {
+			this._write({ ...this._memory(), accounts: left });
+		}
 	}
 
 	removeRepository(projectId: string, repository: string): void {

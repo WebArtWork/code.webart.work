@@ -12,7 +12,7 @@ describe('organizations', () => {
 	it('reads a document and drops a broken one', () => {
 		const data = { name: 'WAW', ownerUid: 'u', ownerEmail: 'a@b.co', members: ['a@b.co', 1] };
 
-		expect(toOrganization('1', data)).toEqual({ id: '1', ...data, members: ['a@b.co'] });
+		expect(toOrganization('1', data)).toEqual({ id: '1', ...data, members: ['a@b.co'], githubAccounts: [] });
 		expect(toOrganization('1', { name: 'WAW' })).toBeNull();
 	});
 

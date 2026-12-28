@@ -11,6 +11,7 @@ import { AccountProjectsService } from '../../feature/projects/account-projects.
 import { projectPin, sidebarProjects } from '../../feature/projects/account-projects.utils';
 import { ReviewService } from '../../feature/review/review.service';
 import { applySessionPrefs, groupSessions, PINNED_KEY, whenLabel } from '../../feature/shell/shell.model';
+import { SessionNamesService } from '../../feature/session-names/session-names.service';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { resizableSize } from '../../shared/resizer/resizable-size';
@@ -227,6 +228,7 @@ const REFRESH_MS = 20_000;
 })
 export class SidebarComponent {
 	private readonly _store = inject(AiAgentStore);
+	private readonly _names = inject(SessionNamesService);
 	private readonly _router = inject(Router);
 	private readonly _languages = inject(LanguageService);
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -256,7 +258,10 @@ export class SidebarComponent {
 	protected readonly groups = computed(() =>
 		applySessionPrefs(
 			groupSessions(
-				this.shell.sessions().filter((item) => !this._reviewSessions().has(item.id)),
+				this.shell
+					.sessions()
+					.filter((item) => !this._reviewSessions().has(item.id))
+					.map((item) => ({ ...item, title: this._names.name(item.id) || item.title })),
 				this.shell.projects(),
 				this.search(),
 			),
@@ -328,8 +333,7 @@ export class SidebarComponent {
 		}
 
 		try {
-			await client.updateSession(id, { title });
-			await this.shell.refresh();
+			await this._names.rename(id, title);
 		} catch (error) {
 			this.error.set(agentError(error));
 		} finally {

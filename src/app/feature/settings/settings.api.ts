@@ -26,7 +26,7 @@ export async function watchSettings(
 	);
 }
 
-/** Writes changed fields; the rules allow only `theme`, `language` and `updatedAt`. */
+/** Writes changed fields; the rules allow only `theme`, `language`, `githubAccounts` and `updatedAt`. */
 export async function saveSettings(uid: string, patch: AccountSettings): Promise<void> {
 	const [{ serverTimestamp, setDoc }, ref] = await Promise.all([
 		import('firebase/firestore'),
