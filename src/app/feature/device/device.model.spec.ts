@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseUsage, resetLabel, windowLabel } from './device.model';
+import { modelNote, parseUsage, resetLabel, windowLabel } from './device.model';
 
 describe('usage of an account', () => {
 	it('names the limits', () => {
@@ -26,5 +26,22 @@ describe('usage of an account', () => {
 		expect(parseUsage('{"windows":[null,{"id":1}]}')).toBeNull();
 		expect(parseUsage('nonsense')).toBeNull();
 		expect(parseUsage(undefined)).toBeNull();
+	});
+});
+
+describe('a local model', () => {
+	const model = { name: 'q', title: 'Q', downloadGb: 1, installed: false, fits: true, note: 'from the device' };
+	const computer = { memoryGb: 16, cores: 4 };
+
+	it('says what to expect on this computer, also from an older device', () => {
+		const note = (more: object, state: object = { computer }) => modelNote({ ...model, ...more }, { running: true, models: [], ...state });
+
+		expect(note({ runsOn: 'card' })).toContain('fast');
+		expect(note({ runsOn: 'processor' })).toContain('Slow without');
+		expect(note({})).toContain('too weak');
+		expect(note({}, {})).toContain('Slow without');
+		expect(note({ fits: false })).toBe('from the device');
+		expect(note({ fits: false, missing: { what: 'memory', neededGb: 48 } })).toContain('Not enough memory');
+		expect(note({ error: 'broken' })).toBe('broken');
 	});
 });

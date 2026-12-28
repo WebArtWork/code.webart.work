@@ -49,6 +49,10 @@ export interface DeviceModel {
 	installed: boolean;
 	fits: boolean;
 	note: string;
+	/** What there is too little of when it does not fit; missing before device 0.5.0, which has only `note`. */
+	missing?: { what: 'memory' | 'disk'; neededGb: number };
+	/** Where it runs well; missing when it does not, and before device 0.5.0. */
+	runsOn?: 'card' | 'processor';
 	progress?: { status: string; percent: number };
 	error?: string;
 }
@@ -70,7 +74,13 @@ export interface DeviceState {
 	accountKinds?: AccountKind[];
 	accounts: DeviceAccount[];
 	agents: { name: string; title: string; url: string; token: string; running: boolean }[];
-	models: { running: boolean; models: DeviceModel[] };
+	models: {
+		running: boolean;
+		models: DeviceModel[];
+		/** The name of the model that suits the computer best; missing when none does. This and `computer` are new in 0.5.0. */
+		suggested?: string;
+		computer?: { memoryGb: number; cores: number; card?: { name: string; memoryGb: number } };
+	};
 	approvals: DeviceApproval[];
 }
 
@@ -125,4 +135,15 @@ export function parseUsage(value: unknown): Usage | null {
 	} catch {
 		return null;
 	}
+}
+
+/** What to expect of a model on its computer, in words of the app. */
+export function modelNote(model: DeviceModel, models: DeviceState['models']): string {
+	if (model.error) return model.error;
+	if (model.missing) return model.missing.what === 'memory' ? 'Not enough memory. Needed at least, in GB:' : 'Not enough free disk space. Needed, in GB:';
+	if (!model.fits) return model.note;
+	if (model.runsOn === 'card') return 'Runs on the graphics card, fast';
+	// Older devices do not say where a model runs.
+	if (model.runsOn || !models.computer) return 'Fits this computer. Slow without a graphics card: best for small jobs.';
+	return 'This computer is too weak for it: very slow.';
 }
