@@ -33,7 +33,7 @@ export async function watchDevices(
 		(snapshot) =>
 			onChange(
 				snapshot.docs
-					.map((item) => toOrganizationDevice(item.id, item.data()))
+					.map((item) => toOrganizationDevice(item.id, item.data({ serverTimestamps: 'estimate' })))
 					.filter((item): item is OrganizationDevice => item !== null)
 					.sort((a, b) => a.name.localeCompare(b.name)),
 			),
@@ -41,11 +41,11 @@ export async function watchDevices(
 	);
 }
 
-export async function shareDevice(orgId: string, device: OrganizationDevice): Promise<void> {
+export async function shareDevice(orgId: string, device: Omit<OrganizationDevice, 'lastSeen'>): Promise<void> {
 	const [{ doc, serverTimestamp, setDoc }, collection] = await Promise.all([import('firebase/firestore'), _devices(orgId)]);
 	const { id, ...data } = device;
 
-	await setDoc(doc(collection, id), { ...data, updatedAt: serverTimestamp() });
+	await setDoc(doc(collection, id), { ...data, sharedAt: serverTimestamp(), updatedAt: serverTimestamp() });
 }
 
 export async function unshareDevice(orgId: string, id: string): Promise<void> {

@@ -15,7 +15,7 @@ import { deviceCommands, GUIDE_AGENTS, type DevicePlace, type GuideAgent } from 
 		<section class="app-card p-5 sm:p-6" aria-labelledby="guide-title">
 			<h2 id="guide-title" class="text-xl font-semibold text-[var(--c-text-strong)]">{{ title() | tr }}</h2>
 			<p class="mt-2 text-sm">{{ 'A device is a computer or a server where your agents work. The projects and the sign-ins stay on it, and you use it from here or from your phone.' | tr }}</p>
-			<p class="mt-2 text-sm">{{ 'One device can have many agents: several Codex, Claude and Grok accounts, and wawCode with an API key or a local model. You choose the agent for each project.' | tr }}</p>
+			<p class="mt-2 text-sm">{{ 'One device can have many agents: several Codex, Claude and Grok accounts, and wawCode with a local model. You choose the agent for each project.' | tr }}</p>
 
 			<h3 class="mt-5 font-semibold text-[var(--c-text-strong)]">{{ 'What do you want to add?' | tr }}</h3>
 			<div class="mt-2 flex flex-wrap gap-2">

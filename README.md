@@ -14,9 +14,8 @@ the starter's commits, and starter updates are merged in.
 
 ## Use it
 
-**Desktop app**: open **This computer**, install wawCode, set its provider (Claude with an
-`ANTHROPIC_API_KEY`, or Ollama: install it and download a model there, or point to Ollama on another
-computer), then **Use**. Choose the model for new sessions in Profile and settings. Installing needs
+**Desktop app**: open **This computer**, install wawCode, install Ollama and
+download a model there (or point to Ollama on another computer), then **Use**. Choose the model for new sessions in Profile and settings. Installing needs
 [Node.js 24](https://nodejs.org) with npm on the computer.
 
 **Web app**: sign in at https://code.webart.work with Google, add a device (Settings, Devices), pick a
@@ -39,8 +38,8 @@ wawCode does the work and keeps the data; the app shows it.
 - **Profile and settings**: the Google account and sign out, theme, language, the agent to work with and
   the model new sessions run on (wawCode lists its provider's models).
 - **This computer** (desktop app): install wawCode or other agents from the
-  [catalog](https://ai.itkamianets.com/agents.json), run them, set their provider (Claude or Ollama, also
-  Ollama on another computer), API keys and autostart; install Ollama and download the models that fit
+  [catalog](https://ai.itkamianets.com/agents.json), run them, set their Ollama address and
+  autostart; install Ollama and download the models that fit
   the computer. The agents run on this computer and answer only on it.
 
 ## Scripts

@@ -7,13 +7,19 @@ import { agentError } from '../../shared/agent-error/agent-error';
 import { ChoiceService } from '../choice/choice.service';
 import { ProjectAgentsService, REVIEWER } from '../choice/project-agents.service';
 import { pullRequestChanges, type PullRequest } from '../github/github.api';
+import { MAX_SHARED_PROMPT, parseSharedId } from '../relay/relay.shared';
 import { RelayRemoteService } from '../relay/relay.remote.service';
 import { StartService } from '../start/start.service';
 import { runRelayReview } from './relay-review';
 import { reviewPrompt, reviewSessions, reviewVerdict, runReview, type Review } from './review.model';
 
+/** A shared computer answers one person at a time, and often without a graphics card. */
+const SHARED_TIMEOUT_MS = 45 * 60_000;
+
 /** Where one review runs: a new session, then the one turn in it. */
 interface Reviewer {
+	/** Set for another member's computer. */
+	by?: string;
 	createSession(title: string): Promise<string>;
 	run(sessionId: string, prompt: string): Promise<string>;
 }
@@ -60,7 +66,7 @@ export class ReviewService {
 		}
 
 		const earlier = reviewSessions(this.review(pull.url));
-		const review: Review = { status: 'reviewing', text: '', sessionId: '', headSha: pull.headSha, earlier };
+		const review: Review = { status: 'reviewing', text: '', sessionId: '', headSha: pull.headSha, earlier, ...(reviewer.by ? { by: reviewer.by } : {}) };
 
 		this._set(pull.url, review);
 		void (async () => {
@@ -91,14 +97,13 @@ export class ReviewService {
 
 	/** A linked device chosen for reviews. It is never swapped for another one by itself. */
 	private async _onDevice(deviceId: string): Promise<Reviewer> {
-		await this._remote.ready();
+		await this._remote.ready(deviceId);
 
-		const agent = this._remote
-			.machines()
-			.flatMap((machine) => machine.agents)
-			.find((item) => item.id === deviceId);
+		const agent = this._remote.agent(deviceId);
+		const shared = !!parseSharedId(deviceId);
 
 		return {
+			...(shared && agent ? { by: `${agent.agentName}, ${agent.name}` } : {}),
 			createSession: async () => {
 				if (!agent?.online) {
 					throw new Error('The device chosen for reviews is offline.');
@@ -108,11 +113,15 @@ export class ReviewService {
 			},
 			run: (sessionId, prompt) => {
 				// A device that says no limit cannot take a diff, nor be refused an approval from here.
+				if (shared && prompt.length > MAX_SHARED_PROMPT) {
+					return Promise.reject(new Error('This pull request is too large for a shared model.'));
+				}
+
 				if (prompt.length > (agent?.maxPrompt ?? 0)) {
 					return Promise.reject(new Error('Update waw-code-device on that device to run reviews there.'));
 				}
 
-				return runRelayReview(this._remote.store(), deviceId, sessionId, prompt);
+				return runRelayReview(this._remote.store(), deviceId, sessionId, prompt, shared ? SHARED_TIMEOUT_MS : undefined);
 			},
 		};
 	}

@@ -23,7 +23,7 @@ export const GUIDE_AGENTS: [GuideAgent, ...GuideAgent[]] = [
 		id: 'models',
 		label: 'Our local models',
 		needs: 'waw LLM Phi and Qwen are free and run on the device. They need 8 GB of memory and are slow without a graphics card: best for small jobs.',
-		steps: ['Install wawCode and Ollama under Agents and models.', 'Press Install next to Phi or Qwen under Local models by Web Art Work.', 'In wawCode, choose the provider Ollama and the model.'],
+		steps: ['Install wawCode and Ollama under Agents and models.', 'Press Install next to Phi or Qwen under Local models by Web Art Work.', 'wawCode uses the model by itself. Several people can use it when you share the device with an organization.'],
 	},
 ];
 
@@ -39,7 +39,6 @@ const AGENT_COMMANDS: Record<GuideAgentId, GuideCommand[]> = {
 		{ label: 'Download Phi', command: `waw-code-device model ${PHI}` },
 		{ label: 'Or download Qwen', command: `waw-code-device model ${QWEN}` },
 		{ label: 'Add wawCode, the agent that works with them', command: 'waw-code-device add waw-code' },
-		{ label: 'Choose the model: Phi here, or the name of Qwen from above', command: `waw-code-device env waw-code WAW_CODE_PROVIDER=ollama WAW_CODE_MODEL=${PHI}` },
 	],
 };
 

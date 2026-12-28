@@ -65,7 +65,11 @@ export async function runRelayReview(
 			end();
 			reject(error instanceof Error ? error : new Error(String(error)));
 		};
-		const timer = setTimeout(() => fail(new Error('The device did not finish the review.')), timeoutMs);
+		const timer = setTimeout(() => {
+			// Nobody waits for the answer any more, so the device should not go on with it.
+			void store.sendCommand(deviceId, { type: 'cancel', sessionId }).catch(() => undefined);
+			fail(new Error('The device did not finish the review.'));
+		}, timeoutMs);
 		const keep = (stop: Unsubscribe) => (over ? stop() : stops.push(stop));
 
 		store

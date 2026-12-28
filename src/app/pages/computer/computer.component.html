@@ -208,6 +208,9 @@
 												[id]="'provider-' + agent.name"
 												(change)="setProvider(agent, $event)"
 											>
+												@if (otherProvider(agent); as saved) {
+													<option [value]="saved" selected>{{ saved }}</option>
+												}
 												@for (item of providers; track item.value) {
 													<option
 														[value]="item.value"
@@ -227,7 +230,7 @@
 												and settings.
 											</p>
 										</div>
-										@if (agent.settings[providerKey(agent)] === 'ollama') {
+										@if (agent.settings[providerKey(agent)] !== 'anthropic' || agent.package === '@wawjs/waw-code') {
 											<div class="grid gap-2">
 												<label
 													class="text-sm font-medium text-[var(--c-text-strong)]"
@@ -264,7 +267,7 @@
 										}
 									}
 
-									@for (key of agent.envNeeded; track key) {
+									@for (key of keys(agent); track key) {
 										<div class="grid gap-2">
 											<label
 												class="mono text-sm font-medium text-[var(--c-text-strong)]"
@@ -309,7 +312,9 @@
 											</div>
 										</div>
 									}
-									@if (host.server()) {
+									@if (!keys(agent).length) {
+										<!-- Nothing to keep. -->
+									} @else if (host.server()) {
 										<p class="app-hint" translate>
 											Keys are kept on the server and given only to this
 											agent. The app never shows them again.

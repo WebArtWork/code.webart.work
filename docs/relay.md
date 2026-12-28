@@ -48,3 +48,20 @@ A review is a `createSession` command and one `message` command with the diff. I
 announces `maxPrompt` (70,000); an older one is told to update. A device with
 `maxPrompt` also carries out an `approval` command that denies, with remote approvals off, so a review
 refuses everything the agent asks for. Allowing still needs the setting on the device.
+
+## Models shared with an organization
+
+A member can share the local models of a computer with `@wawjs/waw-code-device` (`waw-code-device share`, or
+**Share models** on the organization's page). It uses the same documents in another place:
+`agentApps/{app}/orgs/{orgId}/devices/{uid}_{deviceId}` with `commands` and `sessions/{id}/log` below it.
+
+- The device document has `shareModels: true` and in `agents` the models that are ready. The computer updates both the
+  list and `updatedAt` as a heartbeat. Names of Codex, Claude and Grok accounts never go there.
+- Every command and session carries the `uid` of its member. The rules let a member read and write only their own, and
+  only `createSession` (with `model`), `message` (at most 24,000 characters) and `cancel`. There are no approvals,
+  because a shared model has no tools.
+- In the app a shared model has one id, `org~{orgId}~{documentId}~{model}` (`relay.shared.ts`), and
+  `firestoreRelayStore()` sends such ids to the organization's documents. `RelayRemoteService.machines()` are the own
+  devices, `shared()` those of other members, `all()` both.
+- Its sessions have one address for all its models (`sessionHome()`), so they stay when a model is removed.
+- The owner of the computer can read these sessions. The page of such a session says so.

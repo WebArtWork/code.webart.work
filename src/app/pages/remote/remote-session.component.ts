@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, input, signal, untrack
 import { RouterLink } from '@angular/router';
 import { compactInput } from '@wawjs/ai-client';
 import { commandOutcome, isOnline, MAX_PROMPT, transcriptFromLog, turnRunning, visibleItems, type LogEntry } from '../../feature/relay/relay.model';
+import { MAX_SHARED_PROMPT, parseSharedId } from '../../feature/relay/relay.shared';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
@@ -75,6 +76,10 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 				}
 			</div>
 
+			@if (shared()) {
+				<p class="text-sm text-[var(--c-text-muted)]">{{ 'This model runs on the computer of another member, who can read this session. It has no files, commands or internet.' | tr }}</p>
+			}
+
 			@if (!hostOnline()) {
 				<p class="text-sm" role="status">
 					{{ 'This device is offline. A prompt will run when it is back.' | tr }}
@@ -94,7 +99,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 					class="theme-focus min-h-24 rounded-2xl border border-[var(--c-border)] bg-[var(--c-bg-secondary)] p-3"
 					[value]="draft()"
 					(input)="draft.set($any($event.target).value)"
-					[attr.maxlength]="max"
+					[attr.maxlength]="max()"
 					[attr.aria-label]="'Prompt' | tr"
 				></textarea>
 				<div class="flex gap-2">
@@ -130,17 +135,19 @@ export class RemoteSessionComponent {
 	/** In a project's second column; set by the route. */
 	readonly column = input(false);
 
-	private readonly _device = computed(() => this._remote.devices()?.find((item) => item.id === this.deviceId()));
+	private readonly _device = computed(() => this._remote.agent(this.deviceId()) ?? this._remote.devices()?.find((item) => item.id === this.deviceId()));
 	protected readonly deviceLabel = computed(() => {
 		const device = this._device();
 
-		return device ? `${device.name}: ${device.agentName}` : '';
+		return device ? [device.name, device.agentName].filter(Boolean).join(': ') : '';
 	});
 	/** The device lets the account's other devices answer its approvals. */
 	protected readonly canApprove = computed(() => this._device()?.allowRemoteApprovals === true);
 	/** Approvals answered here, until the device says what happened. */
 	protected readonly answered = signal<ReadonlySet<string>>(new Set());
-	protected readonly max = MAX_PROMPT;
+	/** Another member's computer, where the session is kept too. */
+	protected readonly shared = computed(() => !!parseSharedId(this.deviceId()));
+	protected readonly max = computed(() => (this.shared() ? MAX_SHARED_PROMPT : MAX_PROMPT));
 	protected readonly compact = compactInput;
 	protected readonly entries = signal<LogEntry[]>([]);
 	protected readonly loaded = signal(false);
@@ -151,10 +158,10 @@ export class RemoteSessionComponent {
 	protected readonly notice = signal('');
 	/** True while the devices load, so the warning does not flash. */
 	protected readonly hostOnline = computed(() => {
-		const devices = this._remote.devices();
-		const device = devices?.find((item) => item.id === this.deviceId());
+		const device = this._device();
 
-		return !devices || (!!device && isOnline(device, this._remote.now()));
+		// A shared computer is not among the account's devices, and is known a moment later.
+		return (!device && (this.shared() ? !this.loaded() : !this._remote.devices())) || (!!device && ('online' in device ? device.online : isOnline(device, this._remote.now())));
 	});
 	protected readonly transcript = computed(() => transcriptFromLog(this.entries()));
 	protected readonly items = computed(() => visibleItems(this.transcript().items));

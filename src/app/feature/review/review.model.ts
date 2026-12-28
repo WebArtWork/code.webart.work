@@ -9,6 +9,8 @@ export interface Review {
 	sessionId: string;
 	/** The sessions of earlier runs, which stay out of the session lists too. */
 	earlier?: string[];
+	/** The shared model that reviewed and whose computer it runs on; missing when it was an agent of the person's own. */
+	by?: string;
 	/** The commit that was reviewed; a newer one makes the review outdated. */
 	headSha: string;
 }

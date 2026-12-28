@@ -8,7 +8,7 @@ import { openPullRequests, type PullRequest } from '../../feature/github/github.
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { projectPin } from '../../feature/projects/account-projects.utils';
 import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
-import type { RelaySessionInfo } from '../../feature/relay/relay.model';
+import type { Machine, RelaySessionInfo } from '../../feature/relay/relay.model';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { ReviewService } from '../../feature/review/review.service';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
@@ -17,6 +17,9 @@ import { resizableSize } from '../../shared/resizer/resizable-size';
 import { ResizerComponent } from '../../shared/resizer/resizer.component';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { ProjectIssuesComponent } from './project-issues.component';
+
+/** Where a computer keeps its sessions: with each own agent, or all together on a shared one. */
+const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.sessions] : machine.agents);
 
 /**
  * /project/:id lists the project's sessions, pull requests, issues and repositories.
@@ -93,6 +96,9 @@ import { ProjectIssuesComponent } from './project-issues.component';
 								<span class="flex min-w-0 flex-1 flex-col">
 									<span class="line-clamp-2 break-words">{{ pull.title }}</span>
 									<span class="truncate text-xs text-[var(--c-text-muted)]">{{ pull.repository }} #{{ pull.number }}</span>
+									@if (review?.by; as by) {
+										<span class="truncate text-xs text-[var(--c-text-muted)]">{{ 'Shared model:' | tr }} {{ by }}</span>
+									}
 								</span>
 								@if (status) {
 									<span class="app-badge" [class.app-badge--success]="status === 'passed'" role="status">{{ reviewLabels[status] | tr }}</span>
@@ -177,7 +183,7 @@ export class ProjectComponent {
 	protected readonly project = computed(() => this.account.projects()?.find((item) => item.id === this.id()));
 	private readonly _remote = inject(RelayRemoteService);
 	/** The agents of the other devices; text, so a heartbeat does not start the listeners again. */
-	private readonly _remoteIds = computed(() => (this.id() ? this._remote.machines().flatMap((machine) => machine.agents.map((agent) => agent.id)).sort().join(' ') : ''));
+	private readonly _remoteIds = computed(() => (this.id() ? this._remote.all().flatMap((machine) => sessionPlaces(machine).map((agent) => agent.id)).sort().join(' ') : ''));
 	private readonly _remoteSessions = signal<Record<string, RelaySessionInfo[]>>({});
 	/** The project's sessions on the connected agent, on the other agents of this computer and on other devices. */
 	protected readonly sessions = computed(() => {
@@ -189,11 +195,11 @@ export class ProjectComponent {
 		return [
 			...connected.map((item) => ({ ...item, agent: '', deviceId: '' })),
 			...this._shell.others().filter(({ session }) => !known.has(session.id)).map(({ session, agent }) => ({ ...session, agent: agent.label, deviceId: '' })),
-			...this._remote.machines().flatMap((machine) =>
-				machine.agents.flatMap((agent) =>
+			...this._remote.all().flatMap((machine) =>
+				sessionPlaces(machine).flatMap((agent) =>
 					(this._remoteSessions()[agent.id] ?? [])
 						.filter((item) => !known.has(item.id))
-						.map((item) => ({ id: item.id, title: item.title, updatedAt: new Date(item.updatedAt).toISOString(), agent: `${machine.name}: ${agent.agentName}`, deviceId: agent.id })),
+						.map((item) => ({ id: item.id, title: item.title, updatedAt: new Date(item.updatedAt).toISOString(), agent: machine.shared ? machine.name : `${machine.name}: ${agent.agentName}`, deviceId: agent.id })),
 				),
 			),
 		]

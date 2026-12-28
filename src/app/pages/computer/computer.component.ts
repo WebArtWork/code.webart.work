@@ -11,7 +11,6 @@ import { HostService } from '../../feature/host/host.service';
 /** The providers an agent built from the CLI starter understands (<PREFIX>_PROVIDER). */
 const PROVIDERS = [
 	{ value: '', label: "Agent's default" },
-	{ value: 'anthropic', label: 'Claude (Anthropic API key)' },
 	{ value: 'ollama', label: 'Ollama on this computer' },
 ];
 
@@ -111,12 +110,24 @@ export class ComputerComponent {
 		return this._translate.translate(text)();
 	}
 
+	/** wawCode has no API key any more; an older installation still asks for one. */
+	protected keys(agent: HostAgent): string[] {
+		return agent.envNeeded.filter((key) => agent.package !== '@wawjs/waw-code' || key !== 'ANTHROPIC_API_KEY');
+	}
+
 	protected envValue(agent: HostAgent, key: string): boolean {
 		return agent.envSet.includes(key);
 	}
 
 	protected providerKey(agent: HostAgent): string {
 		return `${agent.envPrefix}_PROVIDER`;
+	}
+
+	/** A saved provider that is not in the list, so the page does not show the default instead of it. */
+	protected otherProvider(agent: HostAgent): string {
+		const saved = agent.settings[this.providerKey(agent)] ?? '';
+
+		return PROVIDERS.some((item) => item.value === saved) ? '' : saved;
 	}
 
 	protected install(agent: CatalogAgent): void {

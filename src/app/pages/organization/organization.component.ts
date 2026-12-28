@@ -8,6 +8,7 @@ import { DeviceGuideComponent } from '../../feature/device/device-guide.componen
 import { OrganizationsService } from '../../feature/organizations/organizations.service';
 import { cleanEmail, NAME_LIMIT, type OrganizationDevice } from '../../feature/organizations/organizations.utils';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
+import { isOnline } from '../../feature/relay/relay.model';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
@@ -37,14 +38,14 @@ export class OrganizationComponent {
 	protected readonly projects = computed(() => (this._projects.projects() ?? []).filter((item) => item.orgId === this.id()));
 	/** The devices listed in the organization; null while loading. */
 	protected readonly devices = signal<OrganizationDevice[] | null>(null);
-	/** The account's own linked devices that are not in this organization yet. */
+	/** The account's own devices whose models are not shared here yet. Only waw-code-device can share. */
 	protected readonly others = computed(() => {
-		const listed = new Set((this.devices() ?? []).map((item) => item.id));
+		const listed = new Set((this.devices() ?? []).filter((item) => item.shareModels).map((item) => item.id));
 
 		return this._remote
 			.machines()
-			.filter((machine) => !listed.has(`${this.uid()}_${machine.id}`))
-			.map((machine) => ({ id: machine.id, name: machine.name, agents: machine.agents.map((agent) => agent.agentName).filter(Boolean) }));
+			.filter((machine) => machine.agents.some((agent) => agent.machineId) && !listed.has(`${this.uid()}_${machine.id}`))
+			.map((machine) => ({ id: machine.id, name: machine.name }));
 	});
 	/** The account's own devices are still loading. */
 	protected readonly waiting = computed(() => !this._remote.error() && this._remote.devices() === null);
@@ -125,7 +126,20 @@ export class OrganizationComponent {
 		}
 	}
 
-	protected share(machine: { id: string; name: string; agents: string[] }) {
+	/** What the members can use on a listed computer now, in words. */
+	protected state(device: OrganizationDevice): string {
+		if (!device.shareModels) {
+			return 'Nothing is shared from it';
+		}
+
+		if (!device.agents.length) {
+			return 'Offline, or no local model is ready on it';
+		}
+
+		return isOnline(device, this._remote.now()) ? '' : 'Offline';
+	}
+
+	protected share(machine: { id: string; name: string }) {
 		const item = this.organization();
 
 		if (item) {

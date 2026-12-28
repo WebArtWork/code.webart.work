@@ -7,6 +7,7 @@ import { ProjectAgentsService } from '../../feature/choice/project-agents.servic
 import { DeviceGuideComponent } from '../../feature/device/device-guide.component';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
+import { sessionHome } from '../../feature/relay/relay.shared';
 import { ShellService } from '../../feature/shell/shell.service';
 import { StartService } from '../../feature/start/start.service';
 import { agentError } from '../../shared/agent-error/agent-error';
@@ -14,7 +15,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /**
  * A new session of a project, in its second column: created on the chosen or connected agent and opened at once. Without one,
- * the agents of the account's other devices to choose from, or how to add a first device.
+ * the agents of the account's other devices and the models shared with its organizations to choose from, or how to add a first device.
  */
 @Component({
 	imports: [ButtonDirective, DeviceGuideComponent, RouterLink, TrPipe],
@@ -49,12 +50,12 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 							</ul>
 						}
 					</div>
-				} @else if (remote.machines().length) {
+				} @else if (remote.all().length) {
 					<div class="app-card p-5 sm:p-6">
 						<h1 class="text-xl font-semibold text-[var(--c-text-strong)]">{{ 'Your devices are offline' | tr }}</h1>
 						<p class="mt-2 text-sm">{{ 'Turn one of them on. It shows up here by itself.' | tr }}</p>
 						<ul class="mt-3 grid gap-1 text-sm" role="list">
-							@for (machine of remote.machines(); track machine.id) {
+							@for (machine of remote.all(); track machine.id) {
 								<li>{{ machine.name }}</li>
 							}
 						</ul>
@@ -89,7 +90,7 @@ export class ProjectSessionComponent {
 	/** Devices that can take a session now, with only the agents that are there. */
 	protected readonly online = computed(() =>
 		this.remote
-			.machines()
+			.all()
 			.filter((machine) => machine.online)
 			.map((machine) => ({ ...machine, agents: machine.agents.filter((agent) => agent.online) })),
 	);
@@ -117,7 +118,7 @@ export class ProjectSessionComponent {
 			void this._projects.addSession(this._id, sessionId).catch((error) => console.error(error));
 
 			if (!this._left) {
-				await this._router.navigate(['/project', this._id, 'remote', deviceId, sessionId], { replaceUrl: true });
+				await this._router.navigate(['/project', this._id, 'remote', sessionHome(deviceId), sessionId], { replaceUrl: true });
 			}
 		} catch (error) {
 			console.error(error);
@@ -138,7 +139,7 @@ export class ProjectSessionComponent {
 			const chosenDevice = this._agents.remote(this._id);
 
 			if (chosenDevice) {
-				await this.remote.ready();
+				await this.remote.ready(chosenDevice);
 
 				if (this._left) {
 					return;

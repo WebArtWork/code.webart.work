@@ -31,21 +31,36 @@ export function toOrganization(id: string, data: Record<string, unknown>): Organ
 	return { id, name, ownerUid, ownerEmail, members: members.filter((item): item is string => typeof item === 'string') };
 }
 
-/** A device a member lists in an organization, for the others to see. It gives them no access. */
+/** A computer a member shares with an organization: its local models, never their Codex, Claude and Grok accounts. */
 export interface OrganizationDevice {
 	id: string;
 	name: string;
+	/** The local models that are ready; the computer itself keeps them current. */
 	agents: string[];
 	ownerUid: string;
 	ownerEmail: string;
+	/** False for a device listed before models could be shared: it gives nobody access. */
+	shareModels: boolean;
+	/** ms since epoch of the last sign of the computer. */
+	lastSeen: number;
 }
 
 export function toOrganizationDevice(id: string, data: Record<string, unknown>): OrganizationDevice | null {
-	const { name, agents, ownerUid, ownerEmail } = data;
+	const { name, agents, ownerUid, ownerEmail, updatedAt } = data;
 
 	if (typeof name !== 'string' || typeof ownerUid !== 'string' || typeof ownerEmail !== 'string' || !Array.isArray(agents)) {
 		return null;
 	}
 
-	return { id, name, ownerUid, ownerEmail, agents: agents.filter((item): item is string => typeof item === 'string') };
+	const seen = updatedAt as { toMillis?: () => number } | undefined;
+
+	return {
+		id,
+		name,
+		ownerUid,
+		ownerEmail,
+		agents: agents.filter((item): item is string => typeof item === 'string'),
+		shareModels: data['shareModels'] === true,
+		lastSeen: typeof seen?.toMillis === 'function' ? seen.toMillis() : 0,
+	};
 }

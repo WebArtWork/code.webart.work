@@ -2,8 +2,9 @@ import { Component, computed, effect, inject, input, numberAttribute, resource, 
 import { Router, RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { AgentSelectComponent } from '../../feature/choice/agent-select.component';
-import { REVIEWER } from '../../feature/choice/project-agents.service';
+import { ProjectAgentsService, REVIEWER } from '../../feature/choice/project-agents.service';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
+import { parseSharedId } from '../../feature/relay/relay.shared';
 import { githubErrorText, pullRequestDetails, type PullRequest } from '../../feature/github/github.api';
 import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
 import { ReviewService } from '../../feature/review/review.service';
@@ -51,9 +52,15 @@ import { PullReviewsComponent } from './pull-reviews.component';
 							<a class="theme-focus underline" routerLink="/devices" [queryParams]="{ next: router.url }">{{ 'Add a device' | tr }}</a>
 						</p>
 					}
+					@if (sharedReviewer(); as name) {
+						<p class="mt-2 break-words text-sm text-[var(--c-text-muted)]">{{ 'The title and the changes go to the computer of another member, who can read them:' | tr }} {{ name }}</p>
+					}
+					@if (review()?.by; as by) {
+						<p class="mt-2 break-words text-sm">{{ 'Shared model:' | tr }} {{ by }}</p>
+					}
 					@if (review()?.text; as text) {
 						<p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ review()?.status === 'failed' ? (text | tr) : text }}</p>
-					} @else if (!status()) {
+					} @else if (!status() && !sharedReviewer()) {
 						<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Reads the changes on your device and reports problems.' | tr }}</p>
 					}
 				</section>
@@ -82,6 +89,7 @@ export class ProjectPullComponent {
 
 	protected readonly router = inject(Router);
 	private readonly _reviews = inject(ReviewService);
+	private readonly _agents = inject(ProjectAgentsService);
 	protected readonly labels = REVIEW_LABELS;
 	protected readonly reviewer = REVIEWER;
 	protected readonly repository = computed(() => `${this.owner()}/${this.name()}`);
@@ -99,7 +107,13 @@ export class ProjectPullComponent {
 		return review && pull ? reviewStatus(review, pull.headSha) : null;
 	});
 	private readonly _remote = inject(RelayRemoteService);
-	protected readonly hasDevices = computed(() => this._remote.machines().some((machine) => machine.online));
+	protected readonly hasDevices = computed(() => this._remote.all().some((machine) => machine.online));
+	/** The computer of another member that is chosen for reviews. */
+	protected readonly sharedReviewer = computed(() => {
+		const id = this._agents.remote(REVIEWER);
+
+		return parseSharedId(id) ? (this._remote.agent(id)?.name ?? '…') : '';
+	});
 	/** The review found no agent. */
 	protected readonly noDevice = signal(false);
 
