@@ -532,5 +532,10 @@
 	"The device of the chosen agent is offline. Turn it on, or choose another agent.": "Пристрій обраного агента не в мережі. Увімкніть його або оберіть іншого агента.",
 	"The chosen agent does not run. Start it, or choose another agent.": "Обраний агент не працює. Запустіть його або оберіть іншого агента.",
 	"No agent is connected. Choose one, or add a device.": "Жодного агента не під’єднано. Оберіть агента або додайте пристрій.",
-	"This text is too long for the chosen agent.": "Цей текст задовгий для обраного агента."
+	"This text is too long for the chosen agent.": "Цей текст задовгий для обраного агента.",
+	"Did this work": "Виконав цю роботу",
+	"Author unknown: no task is linked to this pull request.": "Виконавець невідомий: до цього запиту не додано жодного підзавдання.",
+	"The same model wrote this. It may miss its own mistakes.": "Це написала та сама модель. Вона може не помітити власних помилок.",
+	"The chosen agent did this work, so it cannot review it. Choose another one.": "Обраний агент виконав цю роботу, тому не може її перевіряти. Оберіть іншого.",
+	"Could not check who did this work, so the review did not start. Try again.": "Не вдалося перевірити, хто виконав цю роботу, тому рев’ю не розпочато. Спробуйте ще раз."
 }

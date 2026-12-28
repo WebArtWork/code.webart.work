@@ -1,5 +1,7 @@
 import { inject, Service } from '@angular/core';
 import { AiAgentStore } from '@wawjs/ai-ngx';
+import { ChoiceService } from '../choice/choice.service';
+import { ProjectAgentsService } from '../choice/project-agents.service';
 import { DeviceService } from '../device/device.service';
 import { RelayHostService } from '../relay/relay.host.service';
 import { RelayRemoteService } from '../relay/relay.remote.service';
@@ -9,6 +11,8 @@ import { placeOfDirect, placeOfRemote, workerOf, type Worker } from './worker';
 @Service()
 export class WorkerService {
 	private readonly _agent = inject(AiAgentStore);
+	private readonly _agents = inject(ProjectAgentsService);
+	private readonly _choice = inject(ChoiceService);
 	private readonly _device = inject(DeviceService);
 	private readonly _host = inject(RelayHostService);
 	private readonly _remote = inject(RelayRemoteService);
@@ -33,6 +37,20 @@ export class WorkerService {
 		const agent = this._remote.agent(id);
 
 		return agent ? workerOf(placeOfRemote(agent)) : null;
+	}
+
+	/** The agent that a remembered choice means now; null when it is not there or nothing is connected. */
+	chosen(key: string): Worker | null {
+		const remote = this._agents.remote(key);
+
+		if (remote) {
+			return this.remote(remote);
+		}
+
+		const url = this._agents.chosen(key) || this._agent.connection()?.url;
+		const option = this._choice.options().find((item) => item.url === url);
+
+		return option ? this.option(option) : null;
 	}
 
 	/** One of the agents to choose from, whose own name is only known for the connected one. */

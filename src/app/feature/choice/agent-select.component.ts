@@ -3,6 +3,9 @@ import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ChoiceService } from './choice.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { RelayRemoteService } from '../relay/relay.remote.service';
+import { didWork } from '../tasks/authors';
+import type { Worker } from '../tasks/worker';
+import { WorkerService } from '../tasks/worker.service';
 import { ProjectAgentsService } from './project-agents.service';
 
 /** Chooses the agent for a project's new sessions or for reviews. Not there while there is only one agent. */
@@ -19,11 +22,11 @@ import { ProjectAgentsService } from './project-agents.service';
 				@if (!current()) {
 					<option value="" disabled selected>{{ 'Choose an agent' | tr }}</option>
 				}
-				@for (option of choice.options(); track option.url) {
-					<option [value]="option.url" [selected]="option.url === current()">{{ option.label }}</option>
+				@for (option of own(); track option.url) {
+					<option [value]="option.url" [selected]="option.url === current()" [disabled]="option.author">{{ option.label }}{{ option.author ? ' (' + ('Did this work' | tr) + ')' : '' }}</option>
 				}
 				@for (option of others(); track option.id) {
-					<option [value]="option.id" [selected]="option.id === current()">{{ option.label }}{{ option.online ? '' : ' (' + ('Offline' | tr) + ')' }}</option>
+					<option [value]="option.id" [selected]="option.id === current()" [disabled]="option.author">{{ option.label }}{{ option.author ? ' (' + ('Did this work' | tr) + ')' : '' }}{{ option.online ? '' : ' (' + ('Offline' | tr) + ')' }}</option>
 				}
 			</select>
 		}
@@ -39,17 +42,21 @@ export class AgentSelectComponent {
 	readonly shared = input(true);
 	/** Shows the choice as it is: when the chosen agent is not there, no other one stands in for it. */
 	readonly strict = input(false);
+	/** Who did the work that is to be reviewed: they cannot be chosen. */
+	readonly authors = input<readonly Worker[]>([]);
 	protected readonly choice = inject(ChoiceService);
 	protected readonly agents = inject(ProjectAgentsService);
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _remote = inject(RelayRemoteService);
+	private readonly _workers = inject(WorkerService);
+	protected readonly own = computed(() => this.choice.options().map((option) => ({ ...option, author: didWork(this.authors(), this._workers.option(option)) })));
 	protected readonly others = computed(() =>
 		this.remote()
 			? (this.shared() ? this._remote.all() : this._remote.machines()).flatMap((machine) =>
 					machine.agents
 						// The chosen one stays in sight while its device is off: the choice does not move to another agent.
 						.filter((agent) => agent.online || agent.id === this.agents.remote(this.key()))
-						.map((agent) => ({ id: agent.id, label: `${machine.name}: ${agent.agentName}`, online: agent.online })),
+						.map((agent) => ({ id: agent.id, label: `${machine.name}: ${agent.agentName}`, online: agent.online, author: this._isAuthor(agent.id) })),
 				)
 			: [],
 	);
@@ -59,6 +66,12 @@ export class AgentSelectComponent {
 
 		return found ?? (this.strict() && this.agents.chosen(key) ? undefined : this._agent.connection()?.url);
 	});
+
+	private _isAuthor(id: string): boolean {
+		const worker = this.authors().length ? this._workers.remote(id) : null;
+
+		return !!worker && didWork(this.authors(), worker);
+	}
 
 	protected choose(value: string): void {
 		if (this.others().some((item) => item.id === value)) {
