@@ -3,6 +3,7 @@ import { AgentClient } from '@wawjs/ai-client';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ChoiceService } from '../choice/choice.service';
 import { RelayRemoteService } from '../relay/relay.remote.service';
+import { trustedMachines } from '../relay/relay.shared';
 import { runRelayReview } from '../review/relay-review';
 import { runReview } from '../review/review.model';
 import type { WrongFinding } from './finding.model';
@@ -15,10 +16,13 @@ export class NoteService {
 	private readonly _choice = inject(ChoiceService);
 	private readonly _remote = inject(RelayRemoteService);
 
-	/** The note, or an error with a text for the person. No other model ever answers for this one. */
-	async draft(model: string, marks: readonly WrongFinding[]): Promise<string> {
+	/**
+	 * The note, or an error with a text for the person. No other model ever answers for this one, and the findings of an
+	 * organization's project (`orgId`) never go to another organization.
+	 */
+	async draft(model: string, marks: readonly WrongFinding[], orgId: string): Promise<string> {
 		const prompt = notePrompt(model, marks);
-		const note = parseNote((await this._here(model, prompt)) ?? (await this._elsewhere(model, prompt)));
+		const note = parseNote((await this._here(model, prompt)) ?? (await this._elsewhere(model, prompt, orgId)));
 
 		if (!note) {
 			throw new Error('The model gave no note. Try again, or write it yourself.');
@@ -53,11 +57,10 @@ export class NoteService {
 	}
 
 	/** On another device that runs exactly this version. */
-	private async _elsewhere(model: string, prompt: string): Promise<string> {
+	private async _elsewhere(model: string, prompt: string, orgId: string): Promise<string> {
 		await this._remote.ready();
 
-		const agent = this._remote
-			.all()
+		const agent = trustedMachines(this._remote.all(), orgId)
 			.flatMap((machine) => machine.agents)
 			.find((item) => item.online && item.maxPrompt && (item.model === model || item.agentName === model));
 

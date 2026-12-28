@@ -52,6 +52,8 @@ import { NoteService } from './note.service';
 })
 export class NoteDraftComponent {
 	readonly marks = input.required<readonly WrongFinding[]>();
+	/** The organization of the project; '' for a personal one. */
+	readonly orgId = input.required<string>();
 
 	private readonly _notes = inject(NoteService);
 	protected readonly max = NOTE_MAX;
@@ -88,6 +90,7 @@ export class NoteDraftComponent {
 			const note = await this._notes.draft(
 				model,
 				this.own().filter((mark) => this.selected().has(mark.id)),
+				this.orgId(),
 			);
 
 			if (this.model() === model) {

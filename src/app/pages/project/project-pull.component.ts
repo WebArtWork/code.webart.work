@@ -91,7 +91,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 						<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Reads the changes on your device and reports problems.' | tr }}</p>
 					}
 				</section>
-				<app-note-draft [marks]="findings.marks() ?? []" />
+				<app-note-draft [marks]="findings.marks() ?? []" [orgId]="orgId()" />
 
 				<h2 class="column-title mb-2 mt-6">{{ 'Reviews on GitHub' | tr }}</h2>
 				<app-pull-reviews class="block" [pull]="item" />
@@ -145,6 +145,11 @@ export class ProjectPullComponent {
 		return parseSharedId(id) ? (this._remote.agent(id)?.name ?? '…') : '';
 	});
 	private readonly _owner = injectProjectOwner(this.projectId);
+	protected readonly orgId = computed(() => {
+		const owner = this._owner.key() ? this._owner.owner() : null;
+
+		return owner && 'orgId' in owner ? owner.orgId : '';
+	});
 	protected readonly findings = injectFindings(this.projectId);
 	private readonly _authors = resource({
 		params: () => {
