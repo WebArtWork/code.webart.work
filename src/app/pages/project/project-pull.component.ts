@@ -178,7 +178,9 @@ export class ProjectPullComponent {
 		this.refusal.set('');
 
 		// Asked again at the start: a task may have been linked since the page opened.
-		const reason = await this._reviews.start(pull, () => this._workersOf(pull.url), this._owner.owner());
+		// In the project of the click, also when the person opens another project meanwhile.
+		const [owner, projectId] = [this._owner.owner(), this.projectId()];
+		const reason = await this._reviews.start(pull, () => this._workersOf(pull.url, owner, projectId), owner);
 
 		if (this.pull()?.url === pull.url) {
 			this.noDevice.set(reason === NO_REVIEWER);
@@ -186,9 +188,7 @@ export class ProjectPullComponent {
 		}
 	}
 
-	private _workersOf(url: string): Promise<Worker[]> {
-		const owner = this._owner.owner();
-
-		return owner ? pullRequestWorkers(owner, this.projectId(), url) : Promise.reject(new Error('The project is not known.'));
+	private _workersOf(url: string, owner = this._owner.owner(), projectId = this.projectId()): Promise<Worker[]> {
+		return owner ? pullRequestWorkers(owner, projectId, url) : Promise.reject(new Error('The project is not known.'));
 	}
 }
