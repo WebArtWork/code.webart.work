@@ -22,13 +22,10 @@ export const GUIDE_AGENTS: [GuideAgent, ...GuideAgent[]] = [
 	{
 		id: 'models',
 		label: 'Our local models',
-		needs: 'waw LLM Phi and Qwen are free and run on the device. They need 8 GB of memory and are slow without a graphics card: best for small jobs.',
-		steps: ['Install wawCode and Ollama under Agents and models.', 'Press Install next to Phi or Qwen under Local models by Web Art Work.', 'wawCode uses the model by itself. Several people can use it when you share the device with an organization.'],
+		needs: 'waw LLM Qwen is free and runs on the device. It comes in five sizes, from 4 GB of memory, and the device suggests the one that suits it. Without a graphics card it is slow: best for small jobs.',
+		steps: ['Install wawCode and Ollama under Agents and models.', 'Press Install next to the suggested Qwen under Local models by Web Art Work.', 'wawCode uses the model by itself. Several people can use it when you share the device with an organization.'],
 	},
 ];
-
-const PHI = 'waw-llm-phi:4-mini';
-const QWEN = 'waw-llm-qwen:3.5-4b';
 
 const AGENT_COMMANDS: Record<GuideAgentId, GuideCommand[]> = {
 	codex: [{ label: 'Add a Codex account and sign in', command: 'waw-code-device add codex' }],
@@ -36,8 +33,7 @@ const AGENT_COMMANDS: Record<GuideAgentId, GuideCommand[]> = {
 	grok: [{ label: 'Add a Grok account and sign in', command: 'waw-code-device add grok' }],
 	models: [
 		{ label: 'Install Ollama, which runs local models', command: 'waw-code-device ollama' },
-		{ label: 'Download Phi', command: `waw-code-device model ${PHI}` },
-		{ label: 'Or download Qwen', command: `waw-code-device model ${QWEN}` },
+		{ label: 'Download the Qwen that suits this computer', command: 'waw-code-device model qwen' },
 		{ label: 'Add wawCode, the agent that works with them', command: 'waw-code-device add waw-code' },
 	],
 };

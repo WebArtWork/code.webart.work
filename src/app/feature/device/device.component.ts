@@ -1,7 +1,7 @@
 import { Component, inject, output, signal } from '@angular/core';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { TrPipe } from '../../shared/translate/tr.pipe';
-import { accountKinds, KIND_LABELS, STATE_LABELS, type AccountKind, type DeviceAccount } from './device.model';
+import { accountKinds, KIND_LABELS, modelNote, STATE_LABELS, type AccountKind, type DeviceAccount } from './device.model';
 import { DeviceService } from './device.service';
 import { UsageComponent } from './usage.component';
 
@@ -164,24 +164,47 @@ import { UsageComponent } from './usage.component';
 				@if (!state.models.running) {
 					<p class="mt-2 text-sm">{{ 'They need Ollama. Install it under Agents and models on this computer.' | tr }}</p>
 				}
+				@if (state.models.computer; as computer) {
+					<p class="mt-2 text-sm">
+						{{ 'This computer' | tr }}: {{ computer.memoryGb }} GB {{ 'of memory' | tr }}, {{ computer.cores }} {{ 'processor cores' | tr }},
+						@if (computer.card; as card) {
+							{{ card.name }} ({{ card.memoryGb }} GB).
+						} @else {
+							{{ 'no graphics card found' | tr }}.
+						}
+						@if (!state.models.suggested) {
+							{{ 'No model runs well on it.' | tr }}
+						}
+					</p>
+				} @else {
+					<!-- Before device 0.5.0. -->
+					<p class="mt-2 text-sm">{{ 'This device is an older version and cannot suggest a model. Choose one below that fits, or update the device in a terminal:' | tr }}</p>
+					<p class="mt-1 break-words text-sm"><code>npm install -g &#64;wawjs/waw-code-device&#64;latest</code></p>
+					<p class="mt-1 break-words text-sm"><code>waw-code-device setup</code></p>
+				}
 				<ul class="mt-2 grid gap-2" role="list">
 					@for (model of state.models.models; track model.name) {
 						<li class="flex flex-wrap items-center gap-2 text-sm">
 							<div class="min-w-0 flex-1">
-								<p class="text-[var(--c-text-strong)]">{{ model.title }} · {{ model.downloadGb }} GB</p>
-								<p class="app-hint">{{ model.error || (model.fits ? ('Fits this computer. Slow without a graphics card: best for small jobs.' | tr) : model.note) }}</p>
+								<p class="text-[var(--c-text-strong)]">
+									{{ model.title }} · {{ model.downloadGb }} GB
+									@if (model.name === state.models.suggested) {
+										<span class="app-badge app-badge--success ml-1">{{ 'Suggested' | tr }}</span>
+									}
+								</p>
+								<p class="app-hint">{{ note(model, state.models) | tr }} {{ model.error ? '' : model.missing?.neededGb }}</p>
 							</div>
 							@if (model.installed) {
 								<span class="app-badge app-badge--success">{{ 'Installed' | tr }}</span>
 							} @else if (model.progress) {
 								<span class="app-badge" role="status">{{ model.progress.percent }}%</span>
 							} @else {
-								<button wbutton type="secondary" [outlined]="true" [disabled]="!model.fits || !state.models.running" [loading]="device.busy() === model.name" (wClick)="device.installModel(model.name)">{{ 'Install' | tr }}</button>
+								<button wbutton [type]="model.name === state.models.suggested ? 'primary' : 'secondary'" [outlined]="model.name !== state.models.suggested" [disabled]="!model.fits || !state.models.running" [loading]="device.busy() === model.name" (wClick)="device.installModel(model.name)">{{ 'Install' | tr }}</button>
 							}
 						</li>
 					}
 				</ul>
-				<p class="app-hint mt-2">{{ 'An installed model is chosen in wawCode, with the provider Ollama.' | tr }}</p>
+				<p class="app-hint mt-2">{{ 'wawCode uses the best installed model when you choose none.' | tr }}</p>
 			}
 		</section>
 	`,
@@ -191,6 +214,7 @@ export class DeviceComponent {
 	protected readonly labels = STATE_LABELS;
 	protected readonly kindLabels = KIND_LABELS;
 	protected readonly kinds = accountKinds;
+	protected readonly note = modelNote;
 	/** The account whose Remove was pressed once; a second press removes it. */
 	protected readonly removing = signal('');
 	/** Work with this account now. */
