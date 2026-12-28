@@ -1,4 +1,5 @@
 import type { Session } from '@wawjs/ai-client';
+import type { AccountKind } from '../device/device.model';
 
 export interface Attachment {
 	kind: 'folder' | 'file' | 'image';
@@ -114,6 +115,11 @@ export function withoutPaths(session: Session): Session {
 				: message,
 		),
 	};
+}
+
+/** Claude Code opens the paths of a message with its own tools, pictures too, and asks first outside the project. */
+export function readsPaths(account: AccountKind | undefined): boolean {
+	return !account || account === 'claude';
 }
 
 /** Files open only on the computer that runs the agent. */

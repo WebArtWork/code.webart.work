@@ -9,7 +9,7 @@ import {
 import { getFirebaseApp } from '../../feature/auth/firebase';
 
 /**
- * Opened in the system browser by the desktop app: signs in with the Google pop-up (which does not
+ * Opened in the system browser by the desktop app and by `waw-code-device link`: signs in with the Google pop-up (which does not
  * work inside the desktop app) and sends the Google tokens back to it.
  */
 @Component({
@@ -29,12 +29,12 @@ import { getFirebaseApp } from '../../feature/auth/firebase';
 					id="desktop-auth-title"
 					class="mt-5 text-2xl font-semibold tracking-[-0.02em] text-[var(--c-text-strong)]"
 				>
-					<span translate>Sign in to the desktop app</span>
+					<span translate>Connect this computer to wawCode</span>
 				</h1>
 
 				@if (request) {
 					<p class="mt-3 text-sm leading-6 text-[var(--c-text)]" translate>
-						Continue with Google here, then return to the desktop app.
+						Choose your Google account to connect the wawCode app or device on this computer. Google asks also when you are signed in here.
 					</p>
 
 					@if (error(); as message) {
@@ -60,7 +60,7 @@ import { getFirebaseApp } from '../../feature/auth/firebase';
 					</button>
 				} @else {
 					<p class="mt-3 text-sm leading-6 text-[var(--c-text)]" translate>
-						This link has expired. Start the sign-in again from the desktop app.
+						This link has expired. Start again on the computer you want to connect.
 					</p>
 				}
 			</section>
