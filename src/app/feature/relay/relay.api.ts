@@ -44,6 +44,7 @@ function toDevice(item: QueryDocumentSnapshot<DocumentData>): RelayDevice {
 		allowRemoteApprovals: data['allowRemoteApprovals'] === true,
 		lastSeen: millis(data['lastSeen']),
 		...(typeof data['machineId'] === 'string' ? { machineId: data['machineId'] } : {}),
+		...(typeof data['model'] === 'string' ? { model: data['model'] } : {}),
 		...(typeof data['usage'] === 'string' ? { usage: data['usage'] } : {}),
 		...(typeof data['maxPrompt'] === 'number' ? { maxPrompt: data['maxPrompt'] } : {}),
 	};
@@ -106,6 +107,8 @@ function accountStore(uid: string): RelayStore {
 				allowRemoteApprovals: device.allowRemoteApprovals,
 				lastSeen: serverTimestamp(),
 				...(device.maxPrompt ? { maxPrompt: device.maxPrompt } : {}),
+				...(device.machineId ? { machineId: device.machineId } : {}),
+				...(device.model ? { model: device.model.slice(0, 200) } : {}),
 			};
 
 			if (!listed.has(device.id)) {

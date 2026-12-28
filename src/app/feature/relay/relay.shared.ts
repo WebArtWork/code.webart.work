@@ -18,6 +18,13 @@ export interface SharedModel {
 /** One id for a shared model, used wherever the id of a linked device is. */
 export const sharedId = ({ orgId, documentId, model }: SharedModel) => [PREFIX, orgId, documentId, model].join(SEPARATOR);
 
+/**
+ * The computers a project can use: all of the account's own, and those shared with the project's organization. A project
+ * of an organization stays away from other organizations; a personal one is only the account's, so it may use any.
+ */
+export const projectMachines = (machines: readonly Machine[], orgId = ''): Machine[] =>
+	machines.filter(({ organization }) => !organization || !orgId || organization.id === orgId);
+
 /** Stands in the place of the model for all the sessions of a computer. */
 const SESSIONS = 'sessions';
 
@@ -65,6 +72,7 @@ export function sharedMachines(devices: Record<string, OrganizationDevice[]>, ow
 				name,
 				online: up,
 				shared: true,
+				organization: { id: orgId, name: orgNames[orgId] ?? orgId },
 				sessions: at(SESSIONS, up),
 				agents: device.agents.map((model) => at(model, up)),
 			};

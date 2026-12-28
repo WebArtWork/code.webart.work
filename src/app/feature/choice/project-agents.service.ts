@@ -1,6 +1,6 @@
 import { inject, Service, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
-import { readChoices } from './choice.utils';
+import { readChoices, type ModelChoices } from './choice.utils';
 import { DeviceService } from '../device/device.service';
 import { type AgentOption, ChoiceService } from './choice.service';
 
@@ -25,10 +25,22 @@ export class ProjectAgentsService {
 		return url ? this._choice.options().find((option) => option.url === url) : undefined;
 	}
 
+	/** What was chosen, also when it is not there now; '' for nothing. */
+	chosen(key: string): string {
+		return this._chosen()[key] ?? '';
+	}
+
+	/** Waits until the accounts of this computer are known: at the start they are not yet. */
+	async known(): Promise<void> {
+		if (this._device.available) {
+			await this._device.find().catch(() => undefined);
+		}
+	}
+
 	/** The same, but first waits until the accounts of this computer are known: at the start they are not yet. */
 	async find(key: string): Promise<AgentOption | undefined> {
-		if (this._chosen()[key] && this._device.available) {
-			await this._device.find().catch(() => undefined);
+		if (this._chosen()[key]) {
+			await this.known();
 		}
 
 		return this.agent(key);
@@ -45,8 +57,17 @@ export class ProjectAgentsService {
 		this.choose(key, RELAY + deviceId);
 	}
 
+	/** Drops a choice that is not needed any more. */
+	forget(key: string): void {
+		this._save(({ [key]: _gone, ...rest }) => rest);
+	}
+
 	choose(key: string, url: string): void {
-		this._chosen.update((all) => ({ ...all, [key]: url }));
+		this._save((all) => ({ ...all, [key]: url }));
+	}
+
+	private _save(change: (all: ModelChoices) => ModelChoices): void {
+		this._chosen.update(change);
 
 		try {
 			localStorage.setItem(this._key, JSON.stringify(this._chosen()));

@@ -7,7 +7,7 @@ import { isDesktopApp } from '../auth/desktop-google-auth';
 import { DeviceService } from '../device/device.service';
 import { firestoreRelayStore } from './relay.api';
 import { RelayBridge } from './relay.bridge';
-import { cleanName, defaultDeviceName, defaultSharing, newId, type Decision, type PendingApproval, MAX_PROMPT } from './relay.model';
+import { cleanName, defaultDeviceName, defaultSharing, newId, otherComputer, type Decision, type PendingApproval, MAX_PROMPT } from './relay.model';
 
 export type HostState = 'off' | 'starting' | 'on' | 'error';
 
@@ -37,6 +37,9 @@ export class RelayHostService {
 
 	private readonly _deviceShares = computed(() => this._device.shares(this._agent.connection()?.url ?? '', this._auth.account()?.email ?? ''));
 
+	/** The connected agent when waw-code-device runs it but does not share it itself; as text, so that its state does not restart the bridge. */
+	private readonly _place = computed(() => JSON.stringify(this._device.place(this._agent.connection()?.url ?? '')));
+
 	constructor() {
 		if (!this._browser) {
 			return;
@@ -52,7 +55,10 @@ export class RelayHostService {
 			this.allowRemoteApprovals();
 			this.deviceName();
 
-			untracked(() => void this._apply(on ? uid : undefined, client, info?.agent.name ?? ''));
+			const place = JSON.parse(this._place()) as ReturnType<DeviceService['place']>;
+			const elsewhere = otherComputer(this._agent.connection()?.url ?? '');
+
+			untracked(() => void this._apply(on ? uid : undefined, client, place?.agentName ?? info?.agent.name ?? '', { ...(place ? { machineId: place.machineId, name: place.name } : elsewhere ? { machineId: elsewhere } : {}), model: info?.model }));
 		});
 	}
 
@@ -81,6 +87,7 @@ export class RelayHostService {
 		uid: string | undefined,
 		client: ReturnType<AiAgentStore['client']>,
 		agentName: string,
+		extra: { machineId?: string; name?: string; model?: string },
 	) {
 		const run = ++this._run;
 		const old = this._bridge;
@@ -108,6 +115,7 @@ export class RelayHostService {
 				platform: isDesktopApp() ? 'app' : 'browser',
 				agentName,
 				maxPrompt: MAX_PROMPT,
+				...extra,
 			},
 			allowRemoteApprovals: () => this.allowRemoteApprovals(),
 			onPending: (list) => this.pending.set(list),

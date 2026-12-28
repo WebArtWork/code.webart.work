@@ -3,6 +3,8 @@ import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ChoiceService } from './choice.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { RelayRemoteService } from '../relay/relay.remote.service';
+import { AccountProjectsService } from '../projects/account-projects.service';
+import { projectMachines } from '../relay/relay.shared';
 import { ProjectAgentsService } from './project-agents.service';
 
 /** Chooses the agent for a project's new sessions or for reviews. Not there while there is only one agent. */
@@ -10,7 +12,7 @@ import { ProjectAgentsService } from './project-agents.service';
 	selector: 'app-agent-select',
 	imports: [TrPipe],
 	template: `
-		@if (choice.options().length + others().length > (current() ? 1 : 0)) {
+		@if (choice.options().length + others().length > (current() && !strict() ? 1 : 0)) {
 			<select
 				class="theme-focus min-h-11 max-w-44 rounded-[var(--radius)] border border-[var(--c-border)] bg-[var(--c-bg-primary)] px-2 text-sm text-[var(--c-text)]"
 				[attr.aria-label]="label()"
@@ -22,8 +24,12 @@ import { ProjectAgentsService } from './project-agents.service';
 				@for (option of choice.options(); track option.url) {
 					<option [value]="option.url" [selected]="option.url === current()">{{ option.label }}</option>
 				}
-				@for (option of others(); track option.id) {
-					<option [value]="option.id" [selected]="option.id === current()">{{ option.label }}</option>
+				@for (group of groups(); track group.id) {
+					<optgroup [label]="group.name || ('Your devices' | tr)">
+						@for (option of group.options; track option.id) {
+							<option [value]="option.id" [selected]="option.id === current()" [disabled]="!option.online && option.id !== current()">{{ option.label }}{{ option.online ? '' : ' (' + ('Offline' | tr) + ')' }}</option>
+						}
+					</optgroup>
 				}
 			</select>
 		}
@@ -33,20 +39,58 @@ export class AgentSelectComponent {
 	/** A project's id, or REVIEWER. */
 	readonly key = input.required<string>();
 	readonly label = input.required<string>();
+	/** The project the agent is for: with an organization's project come only that organization's devices. */
+	readonly projectId = input.required<string>();
 	/** Offers the agents of the account's other devices and the models shared with its organizations too. */
 	readonly remote = input(false);
+	/** Offers the models that other members share, which have no files and no commands. */
+	readonly shared = input(true);
+	/** Shows the choice as it is: when the chosen agent is not there, no other one stands in for it. */
+	readonly strict = input(false);
 	protected readonly choice = inject(ChoiceService);
 	protected readonly agents = inject(ProjectAgentsService);
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _remote = inject(RelayRemoteService);
+	private readonly _projects = inject(AccountProjectsService);
 	protected readonly others = computed(() =>
 		this.remote()
-			? this._remote.all().flatMap((machine) =>
-					machine.agents.filter((agent) => agent.online).map((agent) => ({ id: agent.id, label: `${machine.name}: ${agent.agentName}` })),
+			? this._machines().flatMap((machine) =>
+					// A shared computer that is off may list no models: it is still there to see.
+					machine.agents.length
+						? machine.agents.map((agent) => ({ id: agent.id, label: `${machine.name}: ${agent.agentName}`, online: agent.online, organization: machine.organization }))
+						: [{ id: machine.id, label: machine.name, online: false, organization: machine.organization }],
 				)
 			: [],
 	);
-	protected readonly current = computed(() => this.others().find((item) => item.id === this.agents.remote(this.key()))?.id ?? this.agents.agent(this.key())?.url ?? this._agent.connection()?.url);
+	/** The own devices first, then those of each organization. */
+	protected readonly groups = computed(() => {
+		const options = this.others();
+		const groups = new Map<string, { id: string; name: string; options: typeof options }>();
+
+		for (const option of options) {
+			const { id, name } = option.organization ?? { id: '', name: '' };
+			const group = groups.get(id) ?? { id, name, options: [] };
+
+			group.options.push(option);
+			groups.set(id, group);
+		}
+
+		return [...groups.values()];
+	});
+	private readonly _machines = computed(() => {
+		const all = this.shared() ? this._remote.all() : this._remote.machines();
+		const usable = projectMachines(all, this._projects.projects()?.find((item) => item.id === this.projectId())?.orgId);
+		const chosen = this.agents.remote(this.key());
+
+		// One that was chosen before stays in sight: the choice does not move to another agent by itself.
+		return [...usable, ...all.filter((machine) => !usable.includes(machine) && machine.agents.some((agent) => agent.id === chosen))];
+	});
+	protected readonly current = computed(() => {
+		const key = this.key();
+		const found = this.others().find((item) => item.id === this.agents.remote(key))?.id ?? this.agents.agent(key)?.url;
+
+		return found ?? (this.strict() && this.agents.chosen(key) ? undefined : this._agent.connection()?.url);
+	});
 
 	protected choose(value: string): void {
 		if (this.others().some((item) => item.id === value)) {

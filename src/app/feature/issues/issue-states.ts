@@ -1,27 +1,11 @@
-import { computed, effect, inject, signal, untracked, type Signal } from '@angular/core';
-import { AuthService } from '../auth/auth.service';
-import type { ProjectOwner } from '../projects/account-projects.api';
-import { AccountProjectsService } from '../projects/account-projects.service';
+import { effect, signal, untracked, type Signal } from '@angular/core';
+import { injectProjectOwner } from '../projects/project-owner';
 import { saveIssueState, watchIssueStates } from './issue-state.api';
 import type { IssueState } from './issue-state.utils';
 
 /** The states of the issues of one project, kept up to date. Call it where Angular can inject. */
 export function injectIssueStates(projectId: Signal<string>) {
-	const auth = inject(AuthService);
-	const projects = inject(AccountProjectsService);
-
-	/** `orgs:<id>` or `users:<uid>`; empty until the project is known. As text, so listening starts once. */
-	const ownerKey = computed(() => {
-		const project = projects.projects()?.find((item) => item.id === projectId());
-		const uid = auth.account()?.uid;
-
-		return !project || !uid ? '' : project.orgId ? `orgs:${project.orgId}` : `users:${uid}`;
-	});
-	const owner = (): ProjectOwner | null => {
-		const [group, id] = ownerKey().split(':');
-
-		return !id ? null : group === 'orgs' ? { orgId: id } : { uid: id };
-	};
+	const { key: ownerKey, owner } = injectProjectOwner(projectId);
 	/** null until the saved states have arrived. */
 	const states = signal<Record<string, IssueState> | null>(null);
 	const error = signal('');

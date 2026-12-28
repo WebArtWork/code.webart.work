@@ -1,5 +1,6 @@
 import { addUserMessage, applyEvent, emptyTranscript } from '@wawjs/ai-client';
 import type { Event, Transcript } from '@wawjs/ai-client';
+import { textHash } from '../saved-agents/saved-agents.utils';
 
 /**
  * Remote launch through Firestore. A computer that runs an agent (the host) lists itself as a device and
@@ -41,6 +42,8 @@ export interface RelayDevice {
 	lastSeen: number;
 	/** The same for all agents of one computer (@wawjs/waw-code-device). */
 	machineId?: string;
+	/** The model that new sessions run on; missing for an older device. */
+	model?: string;
 	/** The longest prompt the device takes; also says it lets another device refuse an approval. */
 	maxPrompt?: number;
 	/** The limits of the account behind the agent, as JSON (`parseUsage`). */
@@ -118,6 +121,8 @@ export interface Machine {
 	/** Another member's, shared with an organization: only its local models. */
 	shared?: boolean;
 	agents: (RelayDevice & { online: boolean })[];
+	/** The organization it is shared with; not there for the account's own computers. */
+	organization?: { id: string; name: string };
 	/** Where the sessions of a shared computer are, whichever models it has ready now. */
 	sessions?: RelayDevice & { online: boolean };
 }
@@ -145,6 +150,26 @@ export function groupMachines(devices: readonly RelayDevice[], ownId: string, no
 	}
 
 	return [...machines.values()].sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
+}
+
+/** Starts the id of a computer that is known only by its address. */
+const OTHER_COMPUTER = 'host-';
+
+/** True for a computer with waw-code-device on it: that has an id of its own. */
+export const hasDevicePackage = (machineId: string | undefined) => !!machineId && !machineId.startsWith(OTHER_COMPUTER);
+
+/**
+ * The id of the other computer that an agent's address points to; empty for this one. A hash of its host: the same in
+ * every browser and for every member, so who did a task is known everywhere, without the address itself.
+ */
+export function otherComputer(url: string): string {
+	try {
+		const { hostname } = new URL(url);
+
+		return ['127.0.0.1', 'localhost', '[::1]'].includes(hostname) ? '' : OTHER_COMPUTER + textHash(hostname);
+	} catch {
+		return '';
+	}
 }
 
 /** A readable default name for this device, such as "Windows computer". */

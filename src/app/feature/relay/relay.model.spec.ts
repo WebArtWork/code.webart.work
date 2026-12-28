@@ -5,11 +5,13 @@ import {
 	defaultSharing,
 	defaultDeviceName,
 	groupMachines,
+	hasDevicePackage,
 	idParts,
 	isId,
 	isOnline,
 	MAX_PROMPT,
 	ONLINE_MS,
+	otherComputer,
 	parseCommand,
 	shrinkEvent,
 	transcriptFromLog,
@@ -194,5 +196,21 @@ describe('idParts', () => {
 		expect(idParts(['a', 'a', 'b'])).toEqual([['a', 'b']]);
 		expect(idParts(ids)).toHaveLength(11);
 		expect(idParts(ids).flat()).toEqual(ids);
+	});
+});
+
+describe('computers known by their address', () => {
+	it('are other computers unless the address is this one', () => {
+		expect(['http://127.0.0.1:53100', 'http://localhost:1', 'http://[::1]:2', 'nonsense'].map(otherComputer)).toEqual(['', '', '', '']);
+		const id = otherComputer('https://agent.example.com:8443/x');
+
+		// The same in every browser: nothing is made up or remembered.
+		expect(id).toBe(otherComputer('https://agent.example.com'));
+		expect(id).not.toBe(otherComputer('https://other.example.com'));
+		expect(id).not.toContain('example');
+	});
+
+	it('do not count as computers with waw-code-device', () => {
+		expect([otherComputer('http://10.0.0.5:1'), undefined, 'm1'].map(hasDevicePackage)).toEqual([false, false, true]);
 	});
 });

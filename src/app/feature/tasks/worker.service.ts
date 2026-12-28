@@ -1,0 +1,45 @@
+import { inject, Service } from '@angular/core';
+import { AiAgentStore } from '@wawjs/ai-ngx';
+import { DeviceService } from '../device/device.service';
+import { RelayHostService } from '../relay/relay.host.service';
+import { otherComputer } from '../relay/relay.model';
+import { RelayRemoteService } from '../relay/relay.remote.service';
+import { placeOfDirect, placeOfRemote, workerOf, type Worker } from './worker';
+
+/** Which LLM on which device an agent is, for the ways this app reaches it. */
+@Service()
+export class WorkerService {
+	private readonly _agent = inject(AiAgentStore);
+	private readonly _device = inject(DeviceService);
+	private readonly _host = inject(RelayHostService);
+	private readonly _remote = inject(RelayRemoteService);
+
+	/** An agent with an address; `name` is what it calls itself. */
+	direct(url: string, name: string, model?: string): Worker {
+		const state = this._device.state();
+
+		return workerOf(
+			placeOfDirect({
+				url,
+				name,
+				model,
+				device: state && { id: state.id, name: state.name, agents: [...state.accounts, ...state.agents] },
+				app: { id: otherComputer(url) || this._host.deviceId(), name: this._host.deviceName() },
+			}),
+		);
+	}
+
+	/** An agent of another device or a shared model; null when it is not known. */
+	remote(id: string): Worker | null {
+		const agent = this._remote.agent(id);
+
+		return agent ? workerOf(placeOfRemote(agent)) : null;
+	}
+
+	/** One of the agents to choose from, whose own name is only known for the connected one. */
+	option({ url, label }: { url: string; label: string }): Worker {
+		const info = this._agent.connection()?.url === url ? this._agent.info() : null;
+
+		return this.direct(url, info?.agent.name ?? label, info?.model);
+	}
+}

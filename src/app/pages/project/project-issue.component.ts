@@ -6,12 +6,13 @@ import { githubErrorText, issueDetails } from '../../feature/github/github.api';
 import { IssueProgressComponent } from '../../feature/issues/issue-progress.component';
 import { injectIssueStates } from '../../feature/issues/issue-states';
 import { issueKey } from '../../feature/issues/issue-state.utils';
+import { IssueTasksComponent } from '../../feature/tasks/issue-tasks.component';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { GithubColumnComponent } from './github-column.component';
 
 /** An issue in the project's second column: its labels, description and comments. */
 @Component({
-	imports: [GithubColumnComponent, IssueProgressComponent, TrPipe],
+	imports: [GithubColumnComponent, IssueProgressComponent, IssueTasksComponent, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<app-github-column
@@ -41,6 +42,10 @@ import { GithubColumnComponent } from './github-column.component';
 				}
 				<p class="mt-4 whitespace-pre-wrap break-words text-sm">{{ item.text || ('No description.' | tr) }}</p>
 
+				@if (progress.states(); as states) {
+					<app-issue-tasks class="mt-6" [projectId]="projectId()" [issueKey]="key()" [issue]="item" [known]="!!states[key()]" />
+				}
+
 				<h2 class="mb-2 mt-6 text-sm font-semibold text-[var(--c-text-strong)]">{{ 'Comments' | tr }}</h2>
 				<div class="grid gap-3">
 					@for (comment of item.thread; track comment.id) {
@@ -66,8 +71,8 @@ export class ProjectIssueComponent {
 	readonly number = input.required({ transform: numberAttribute });
 
 	/** The project of the page this column is in. */
-	private readonly _projectId = toSignal(inject(ActivatedRoute).parent?.paramMap.pipe(map((params) => params.get('id') ?? '')) ?? of(''), { initialValue: '' });
-	protected readonly progress = injectIssueStates(this._projectId);
+	protected readonly projectId = toSignal(inject(ActivatedRoute).parent?.paramMap.pipe(map((params) => params.get('id') ?? '')) ?? of(''), { initialValue: '' });
+	protected readonly progress = injectIssueStates(this.projectId);
 	protected readonly key = computed(() => issueKey(this.repository(), this.number()));
 
 	protected readonly repository = computed(() => `${this.owner()}/${this.name()}`);
