@@ -6,6 +6,8 @@ export interface PlanSession {
 	/** As in `Launched`. */
 	place: string;
 	link: string[];
+	/** The message that was sent to another device, until its agent has taken it. */
+	commandId?: string;
 }
 
 const KEY = `${environment.appId}.plans`;

@@ -3,6 +3,7 @@ import { AuthService } from '../auth/auth.service';
 import { watchDevices as watchOrganizationDevices } from '../organizations/organizations.api';
 import { OrganizationsService } from '../organizations/organizations.service';
 import type { OrganizationDevice } from '../organizations/organizations.utils';
+import { createdSession } from './relay.answer';
 import { firestoreRelayStore } from './relay.api';
 import { RelayHostService } from './relay.host.service';
 import { groupMachines, isOnline, type RelayDevice } from './relay.model';
@@ -131,44 +132,8 @@ export class RelayRemoteService {
 	/** Asks a device for a new session and gives its id. */
 	async createSession(deviceId: string): Promise<string> {
 		const store = this.store();
-		const id = await store.sendCommand(deviceId, { type: 'createSession' });
 
-		return new Promise<string>((resolve, reject) => {
-			let stop: Unsubscribe | undefined;
-			let ended = false;
-			const end = () => {
-				ended = true;
-				clearTimeout(timer);
-				stop?.();
-			};
-			const fail = (error: unknown) => {
-				end();
-				reject(error);
-			};
-			const timer = setTimeout(() => fail(new Error('The device did not answer.')), 30_000);
-
-			store
-				.watchCommand(
-					deviceId,
-					id,
-					(command) => {
-						if (command?.status === 'done' && command.resultSessionId) {
-							end();
-							resolve(command.resultSessionId);
-						} else if (command?.status === 'error') {
-							fail(new Error(command.error ?? 'Failed.'));
-						}
-					},
-					fail,
-				)
-				.then((unsubscribe) => {
-					stop = unsubscribe;
-
-					if (ended) {
-						unsubscribe();
-					}
-				}, fail);
-		});
+		return createdSession(store, deviceId, await store.sendCommand(deviceId, { type: 'createSession' }));
 	}
 
 	private async _listen(uid: string) {
