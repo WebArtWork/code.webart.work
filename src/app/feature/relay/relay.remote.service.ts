@@ -1,8 +1,12 @@
 import { Service, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
+import { watchDevices as watchOrganizationDevices } from '../organizations/organizations.api';
+import { OrganizationsService } from '../organizations/organizations.service';
+import type { OrganizationDevice } from '../organizations/organizations.utils';
 import { firestoreRelayStore } from './relay.api';
 import { RelayHostService } from './relay.host.service';
 import { groupMachines, isOnline, type RelayDevice } from './relay.model';
+import { sharedMachines } from './relay.shared';
 import type { RelayStore, Unsubscribe } from './relay.store';
 
 /** The other side of the relay: the devices of this account and the store to talk to them. */
@@ -10,6 +14,10 @@ import type { RelayStore, Unsubscribe } from './relay.store';
 export class RelayRemoteService {
 	private readonly _auth = inject(AuthService);
 	private readonly _host = inject(RelayHostService);
+	private readonly _organizations = inject(OrganizationsService);
+	/** The devices listed in each organization of the account. */
+	private readonly _listed = signal<Record<string, OrganizationDevice[]>>({});
+	private readonly _orgIds = computed(() => (this._organizations.organizations() ?? []).map((item) => item.id).sort().join(' '));
 	private _stop: Unsubscribe | null = null;
 	private _store: RelayStore | null = null;
 	private _uid = '';
@@ -26,6 +34,18 @@ export class RelayRemoteService {
 	/** The other computers of the account, each with its agents. */
 	readonly machines = computed(() => groupMachines(this.devices() ?? [], this._host.deviceId(), this.now()));
 
+	/** Computers of other members whose local models the account may use through an organization. */
+	readonly shared = computed(() => sharedMachines(this._listed(), this._auth.account()?.uid ?? '', this.now()));
+	/** Every computer a session can run on: the own ones first. */
+	readonly all = computed(() => [...this.machines(), ...this.shared()]);
+
+	/** The agent with this id on any of them. */
+	agent(id: string) {
+		return this.all()
+			.flatMap((machine) => machine.agents)
+			.find((agent) => agent.id === id);
+	}
+
 	constructor() {
 		if (typeof window === 'undefined') {
 			return;
@@ -37,6 +57,31 @@ export class RelayRemoteService {
 			const uid = this._auth.account()?.uid ?? '';
 
 			untracked(() => void this._listen(uid));
+		});
+
+		effect((onCleanup) => {
+			const ids = this._orgIds().split(' ').filter(Boolean);
+			const stops: Unsubscribe[] = [];
+			let left = false;
+
+			onCleanup(() => {
+				left = true;
+				stops.forEach((stop) => stop());
+			});
+
+			untracked(() => {
+				this._listed.set({});
+
+				for (const id of ids) {
+					const show = (list: OrganizationDevice[]) => !left && this._listed.update((all) => ({ ...all, [id]: list }));
+
+					watchOrganizationDevices(id, show, (error) => {
+						// Not a member any more, for example.
+						console.error(error);
+						show([]);
+					}).then((stop) => (left ? stop() : stops.push(stop)), console.error);
+				}
+			});
 		});
 	}
 

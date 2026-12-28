@@ -71,14 +71,16 @@ export class OrganizationsService {
 		});
 	}
 
-	shareDevice(item: Organization, machine: { id: string; name: string; agents: string[] }): Promise<boolean> {
+	/** Shares the local models of an own computer. The computer adds their names itself; the names of accounts never go there. */
+	shareDevice(item: Organization, machine: { id: string; name: string }): Promise<boolean> {
 		const account = this._auth.account();
 
 		return this._save(!!account?.email, () =>
 			api.shareDevice(item.id, {
 				id: `${account!.uid}_${machine.id}`,
 				name: machine.name.slice(0, 80),
-				agents: machine.agents.slice(0, 20),
+				agents: [],
+				shareModels: true,
 				ownerUid: account!.uid,
 				ownerEmail: account!.email,
 			}),

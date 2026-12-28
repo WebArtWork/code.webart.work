@@ -11,7 +11,6 @@ import { HostService } from '../../feature/host/host.service';
 /** The providers an agent built from the CLI starter understands (<PREFIX>_PROVIDER). */
 const PROVIDERS = [
 	{ value: '', label: "Agent's default" },
-	{ value: 'anthropic', label: 'Claude (Anthropic API key)' },
 	{ value: 'ollama', label: 'Ollama on this computer' },
 ];
 
@@ -109,6 +108,11 @@ export class ComputerComponent {
 
 	protected t(text: string): string {
 		return this._translate.translate(text)();
+	}
+
+	/** wawCode has no API key any more; an older installation still asks for one. */
+	protected keys(agent: HostAgent): string[] {
+		return agent.envNeeded.filter((key) => agent.package !== '@wawjs/waw-code' || key !== 'ANTHROPIC_API_KEY');
 	}
 
 	protected envValue(agent: HostAgent, key: string): boolean {

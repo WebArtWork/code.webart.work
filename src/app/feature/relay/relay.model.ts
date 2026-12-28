@@ -115,6 +115,8 @@ export interface Machine {
 	id: string;
 	name: string;
 	online: boolean;
+	/** Another member's, shared with an organization: only its local models. */
+	shared?: boolean;
 	agents: (RelayDevice & { online: boolean })[];
 }
 

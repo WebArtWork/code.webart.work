@@ -177,7 +177,7 @@ export class ProjectComponent {
 	protected readonly project = computed(() => this.account.projects()?.find((item) => item.id === this.id()));
 	private readonly _remote = inject(RelayRemoteService);
 	/** The agents of the other devices; text, so a heartbeat does not start the listeners again. */
-	private readonly _remoteIds = computed(() => (this.id() ? this._remote.machines().flatMap((machine) => machine.agents.map((agent) => agent.id)).sort().join(' ') : ''));
+	private readonly _remoteIds = computed(() => (this.id() ? this._remote.all().flatMap((machine) => machine.agents.map((agent) => agent.id)).sort().join(' ') : ''));
 	private readonly _remoteSessions = signal<Record<string, RelaySessionInfo[]>>({});
 	/** The project's sessions on the connected agent, on the other agents of this computer and on other devices. */
 	protected readonly sessions = computed(() => {
@@ -189,11 +189,11 @@ export class ProjectComponent {
 		return [
 			...connected.map((item) => ({ ...item, agent: '', deviceId: '' })),
 			...this._shell.others().filter(({ session }) => !known.has(session.id)).map(({ session, agent }) => ({ ...session, agent: agent.label, deviceId: '' })),
-			...this._remote.machines().flatMap((machine) =>
+			...this._remote.all().flatMap((machine) =>
 				machine.agents.flatMap((agent) =>
 					(this._remoteSessions()[agent.id] ?? [])
 						.filter((item) => !known.has(item.id))
-						.map((item) => ({ id: item.id, title: item.title, updatedAt: new Date(item.updatedAt).toISOString(), agent: `${machine.name}: ${agent.agentName}`, deviceId: agent.id })),
+						.map((item) => ({ id: item.id, title: item.title, updatedAt: new Date(item.updatedAt).toISOString(), agent: machine.shared ? machine.name : `${machine.name}: ${agent.agentName}`, deviceId: agent.id })),
 				),
 			),
 		]

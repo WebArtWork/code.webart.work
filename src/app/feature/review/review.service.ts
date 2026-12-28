@@ -7,10 +7,14 @@ import { agentError } from '../../shared/agent-error/agent-error';
 import { ChoiceService } from '../choice/choice.service';
 import { ProjectAgentsService, REVIEWER } from '../choice/project-agents.service';
 import { pullRequestChanges, type PullRequest } from '../github/github.api';
+import { MAX_SHARED_PROMPT, parseSharedId } from '../relay/relay.shared';
 import { RelayRemoteService } from '../relay/relay.remote.service';
 import { StartService } from '../start/start.service';
 import { runRelayReview } from './relay-review';
 import { reviewPrompt, reviewSessions, reviewVerdict, runReview, type Review } from './review.model';
+
+/** A shared computer answers one person at a time, and often without a graphics card. */
+const SHARED_TIMEOUT_MS = 45 * 60_000;
 
 /** Where one review runs: a new session, then the one turn in it. */
 interface Reviewer {
@@ -93,10 +97,8 @@ export class ReviewService {
 	private async _onDevice(deviceId: string): Promise<Reviewer> {
 		await this._remote.ready();
 
-		const agent = this._remote
-			.machines()
-			.flatMap((machine) => machine.agents)
-			.find((item) => item.id === deviceId);
+		const agent = this._remote.agent(deviceId);
+		const shared = !!parseSharedId(deviceId);
 
 		return {
 			createSession: async () => {
@@ -108,11 +110,15 @@ export class ReviewService {
 			},
 			run: (sessionId, prompt) => {
 				// A device that says no limit cannot take a diff, nor be refused an approval from here.
+				if (shared && prompt.length > MAX_SHARED_PROMPT) {
+					return Promise.reject(new Error('This pull request is too large for a shared model.'));
+				}
+
 				if (prompt.length > (agent?.maxPrompt ?? 0)) {
 					return Promise.reject(new Error('Update waw-code-device on that device to run reviews there.'));
 				}
 
-				return runRelayReview(this._remote.store(), deviceId, sessionId, prompt);
+				return runRelayReview(this._remote.store(), deviceId, sessionId, prompt, shared ? SHARED_TIMEOUT_MS : undefined);
 			},
 		};
 	}

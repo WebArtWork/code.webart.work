@@ -33,7 +33,7 @@ export class AgentSelectComponent {
 	/** A project's id, or REVIEWER. */
 	readonly key = input.required<string>();
 	readonly label = input.required<string>();
-	/** Offers the agents of the account's other devices too. */
+	/** Offers the agents of the account's other devices and the models shared with its organizations too. */
 	readonly remote = input(false);
 	protected readonly choice = inject(ChoiceService);
 	protected readonly agents = inject(ProjectAgentsService);
@@ -41,7 +41,7 @@ export class AgentSelectComponent {
 	private readonly _remote = inject(RelayRemoteService);
 	protected readonly others = computed(() =>
 		this.remote()
-			? this._remote.machines().flatMap((machine) =>
+			? this._remote.all().flatMap((machine) =>
 					machine.agents.filter((agent) => agent.online).map((agent) => ({ id: agent.id, label: `${machine.name}: ${agent.agentName}` })),
 				)
 			: [],

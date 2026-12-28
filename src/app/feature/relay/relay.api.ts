@@ -1,4 +1,4 @@
-import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
+import type { CollectionReference, DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
 import { environment } from '../../../environments/environment';
 import { getDb } from '../auth/firebase';
 import {
@@ -12,6 +12,7 @@ import {
 	type RelayDevice,
 	type RelaySessionInfo,
 } from './relay.model';
+import { parseSharedId } from './relay.shared';
 import { DeviceRemoved, type RelayStore } from './relay.store';
 
 /** Most sessions and log entries a screen reads at once. */
@@ -48,15 +49,42 @@ function toDevice(item: QueryDocumentSnapshot<DocumentData>): RelayDevice {
 	};
 }
 
-/** The relay's Firestore store for one account: everything lives under the account's own document. */
+/** The account's own devices, and through the same store the models other members share with an organization. */
 export function firestoreRelayStore(uid: string): RelayStore {
+	const own = accountStore(uid);
+	const shared = sharedStore(uid);
+	const at = (deviceId: string) => (parseSharedId(deviceId) ? shared : own);
+
+	return {
+		...own,
+		sendCommand: (deviceId, command) => at(deviceId).sendCommand(deviceId, command),
+		watchCommand: (deviceId, ...rest) => at(deviceId).watchCommand(deviceId, ...rest),
+		watchSessions: (deviceId, ...rest) => at(deviceId).watchSessions(deviceId, ...rest),
+		watchLog: (deviceId, ...rest) => at(deviceId).watchLog(deviceId, ...rest),
+	};
+}
+
+/** Where a member finds a shared computer: agentApps/{app}/orgs/{orgId}/devices/{id}. Their own writes carry their uid. */
+function sharedStore(uid: string): Pick<RelayStore, 'sendCommand' | 'watchCommand' | 'watchSessions' | 'watchLog'> {
+	return memberStore(uid, async (deviceId, ...path) => {
+		const [{ collection }, db] = await Promise.all([import('firebase/firestore'), getDb()]);
+		const { orgId, documentId } = parseSharedId(deviceId)!;
+
+		return collection(db, 'agentApps', environment.appId, 'orgs', orgId, 'devices', documentId, ...(path as [string]));
+	});
+}
+
+type Under = (deviceId: string, ...path: string[]) => Promise<CollectionReference<DocumentData>>;
+
+/** Everything of one account lives under the account's own document. */
+function accountStore(uid: string): RelayStore {
 	const modules = () => Promise.all([import('firebase/firestore'), getDb()]);
 	const devices = async () => {
 		const [{ collection }, db] = await modules();
 
 		return collection(db, 'agentApps', environment.appId, 'users', uid, 'devices');
 	};
-	const under = async (deviceId: string, ...path: string[]) => {
+	const under: Under = async (deviceId, ...path) => {
 		const [{ collection }, db] = await modules();
 
 		return collection(db, 'agentApps', environment.appId, 'users', uid, 'devices', deviceId, ...(path as [string]));
@@ -66,6 +94,8 @@ export function firestoreRelayStore(uid: string): RelayStore {
 	const listed = new Set<string>();
 
 	return {
+		...memberStore('', under),
+
 		async announce(device) {
 			const [{ doc, serverTimestamp, setDoc, updateDoc }, list] = await Promise.all([import('firebase/firestore'), devices()]);
 			const target = doc(list, device.id);
@@ -139,31 +169,6 @@ export function firestoreRelayStore(uid: string): RelayStore {
 			await updateDoc(doc(list, id), defined({ ...patch }));
 		},
 
-		async sendCommand(deviceId, command) {
-			const [{ doc, serverTimestamp, setDoc }, list] = await Promise.all([
-				import('firebase/firestore'),
-				under(deviceId, 'commands'),
-			]);
-			const id = newId('c');
-
-			await setDoc(
-				doc(list, id),
-				defined({ ...command, status: 'pending', createdAt: serverTimestamp(), expireAt: expireAt() }),
-			);
-
-			return id;
-		},
-
-		async watchCommand(deviceId, id, onChange, onError) {
-			const [{ doc, onSnapshot }, list] = await Promise.all([import('firebase/firestore'), under(deviceId, 'commands')]);
-
-			return onSnapshot(
-				doc(list, id),
-				(snapshot) => onChange(snapshot.exists() ? parseCommand(snapshot.id, snapshot.data()) : null),
-				onError,
-			);
-		},
-
 		async upsertSession(deviceId, info) {
 			const [{ doc, serverTimestamp, setDoc }, list] = await Promise.all([import('firebase/firestore'), under(deviceId, 'sessions')]);
 
@@ -172,40 +177,6 @@ export function firestoreRelayStore(uid: string): RelayStore {
 				defined({ title: info.title?.slice(0, 120), updatedAt: serverTimestamp(), expireAt: expireAt() }),
 				{ merge: true },
 			);
-		},
-
-		async watchSessions(deviceId, onChange, onError, ids) {
-			const [{ documentId, limit, onSnapshot, orderBy, query, where }, list] = await Promise.all([
-				import('firebase/firestore'),
-				under(deviceId, 'sessions'),
-			]);
-			const read = (item: QueryDocumentSnapshot<DocumentData>): RelaySessionInfo => ({
-				id: item.id,
-				title: text(item.data()['title']),
-				updatedAt: millis(item.data({ serverTimestamps: 'estimate' })['updatedAt']),
-			});
-
-			if (!ids) {
-				return onSnapshot(query(list, orderBy('updatedAt', 'desc'), limit(SESSIONS)), (snapshot) => onChange(snapshot.docs.map(read)), onError);
-			}
-
-			const parts = idParts(ids);
-			const found = parts.map((): RelaySessionInfo[] | null => null);
-			const stops = parts.map((part, index) =>
-				onSnapshot(
-					query(list, where(documentId(), 'in', part)),
-					(snapshot) => {
-						found[index] = snapshot.docs.map(read);
-
-						if (found.every((one) => one !== null)) {
-							onChange(found.flat() as RelaySessionInfo[]);
-						}
-					},
-					onError,
-				),
-			);
-
-			return () => stops.forEach((stop) => stop());
 		},
 
 		async appendLog(deviceId, sessionId, entries) {
@@ -224,6 +195,83 @@ export function firestoreRelayStore(uid: string): RelayStore {
 
 				await batch.commit();
 			}
+		},
+
+	};
+}
+
+/** The model of a shared computer that a new session works with. */
+const modelOf = (deviceId: string, type: string) => (type === 'createSession' ? { model: parseSharedId(deviceId)?.model } : {});
+
+/** The side that asks. `uid` is set for the models other members share, where every document says whose it is. */
+function memberStore(uid: string, under: Under): Pick<RelayStore, 'sendCommand' | 'watchCommand' | 'watchSessions' | 'watchLog'> {
+	return {
+		async sendCommand(deviceId, command) {
+			const [{ doc, serverTimestamp, setDoc }, list] = await Promise.all([
+				import('firebase/firestore'),
+				under(deviceId, 'commands'),
+			]);
+			const id = newId('c');
+
+			await setDoc(
+				doc(list, id),
+				defined({ ...command, ...(uid ? { uid, ...modelOf(deviceId, command.type) } : {}), status: 'pending', createdAt: serverTimestamp(), expireAt: expireAt() }),
+			);
+
+			return id;
+		},
+
+		async watchCommand(deviceId, id, onChange, onError) {
+			const [{ doc, onSnapshot }, list] = await Promise.all([import('firebase/firestore'), under(deviceId, 'commands')]);
+
+			return onSnapshot(
+				doc(list, id),
+				(snapshot) => onChange(snapshot.exists() ? parseCommand(snapshot.id, snapshot.data()) : null),
+				onError,
+			);
+		},
+
+		async watchSessions(deviceId, onChange, onError, ids) {
+			const [{ documentId, limit, onSnapshot, orderBy, query, where }, list] = await Promise.all([
+				import('firebase/firestore'),
+				under(deviceId, 'sessions'),
+			]);
+			const read = (item: QueryDocumentSnapshot<DocumentData>): RelaySessionInfo => ({
+				id: item.id,
+				title: text(item.data()['title']),
+				updatedAt: millis(item.data({ serverTimestamps: 'estimate' })['updatedAt']),
+			});
+
+			// The rules let a member ask only for their own sessions. The order is made here: with it the query needs an index.
+			if (!ids && uid) {
+				return onSnapshot(
+					query(list, where('uid', '==', uid), limit(SESSIONS)),
+					(snapshot) => onChange(snapshot.docs.map(read).sort((a, b) => b.updatedAt - a.updatedAt)),
+					onError,
+				);
+			}
+
+			if (!ids) {
+				return onSnapshot(query(list, orderBy('updatedAt', 'desc'), limit(SESSIONS)), (snapshot) => onChange(snapshot.docs.map(read)), onError);
+			}
+
+			const parts = idParts(ids);
+			const found = parts.map((): RelaySessionInfo[] | null => null);
+			const stops = parts.map((part, index) =>
+				onSnapshot(
+					query(list, where(documentId(), 'in', part), ...(uid ? [where('uid', '==', uid)] : [])),
+					(snapshot) => {
+						found[index] = snapshot.docs.map(read);
+
+						if (found.every((one) => one !== null)) {
+							onChange(found.flat() as RelaySessionInfo[]);
+						}
+					},
+					onError,
+				),
+			);
+
+			return () => stops.forEach((stop) => stop());
 		},
 
 		async watchLog(deviceId, sessionId, onChange, onError) {

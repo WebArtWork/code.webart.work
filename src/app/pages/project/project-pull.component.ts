@@ -99,7 +99,7 @@ export class ProjectPullComponent {
 		return review && pull ? reviewStatus(review, pull.headSha) : null;
 	});
 	private readonly _remote = inject(RelayRemoteService);
-	protected readonly hasDevices = computed(() => this._remote.machines().some((machine) => machine.online));
+	protected readonly hasDevices = computed(() => this._remote.all().some((machine) => machine.online));
 	/** The review found no agent. */
 	protected readonly noDevice = signal(false);
 
