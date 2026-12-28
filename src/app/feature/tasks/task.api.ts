@@ -42,22 +42,21 @@ export async function watchTasks(
 }
 
 /**
- * Saves new tasks together. `newIssue` writes the issue's own document too, if there is none: the tasks of a
- * pull request are looked for in the issues that have one.
+ * Saves new tasks together. With `newIssue` the issue gets its own document too, unless somebody made one meanwhile:
+ * the tasks of a pull request are looked for in the issues that have one.
  */
 export async function addTasks(owner: ProjectOwner, projectId: string, issue: string, drafts: readonly TaskDraft[], firstOrder: number, newIssue: boolean): Promise<void> {
-	const [[{ doc, serverTimestamp, writeBatch }, db], issues, tasks] = await Promise.all([_modules(), _issues(owner, projectId), _tasks(owner, projectId, issue)]);
-	const batch = writeBatch(db);
+	const [[{ doc, runTransaction, serverTimestamp }, db], issues, tasks] = await Promise.all([_modules(), _issues(owner, projectId), _tasks(owner, projectId, issue)]);
 
-	drafts.forEach((draft, index) =>
-		batch.set(doc(tasks), { ...draft, order: firstOrder + index, state: 'open', worker: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }),
-	);
+	await runTransaction(db, async (transaction) => {
+		if (newIssue && !(await transaction.get(doc(issues, issue))).exists()) {
+			transaction.set(doc(issues, issue), { state: 'ready', updatedAt: serverTimestamp() });
+		}
 
-	if (newIssue) {
-		batch.set(doc(issues, issue), { state: 'ready', updatedAt: serverTimestamp() });
-	}
-
-	await batch.commit();
+		drafts.forEach((draft, index) =>
+			transaction.set(doc(tasks), { ...draft, order: firstOrder + index, state: 'open', worker: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }),
+		);
+	});
 }
 
 export async function updateTask(owner: ProjectOwner, projectId: string, issue: string, id: string, change: Partial<Pick<AgentTask, 'state' | 'worker' | 'sessionId' | 'pullUrl'>>): Promise<void> {

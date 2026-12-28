@@ -37,7 +37,8 @@ describe('workerOf', () => {
 
 		expect(new Set([of('m1', 'Codex: Work'), of('m1', 'Codex: Home'), of('m2', 'Codex: Work')]).size).toBe(3);
 		expect(JSON.stringify(workerOf(placeOfDirect({ url: 'http://10.0.0.5:1', name: 'x'.repeat(300), app })))).not.toContain('10.0.0.5');
-		expect(of('m1', 'x'.repeat(300))).toHaveLength(200);
+		expect(of('m1', 'x'.repeat(300))).toBe(of('m1', 'x'.repeat(80)));
+		expect(of('m'.repeat(300), 'x')).toHaveLength(200);
 	});
 
 	it('leaves the model empty when nobody says which one it is', () => {

@@ -57,7 +57,7 @@ export class RelayHostService {
 
 			const place = JSON.parse(this._place()) as ReturnType<DeviceService['place']>;
 
-			untracked(() => void this._apply(on ? uid : undefined, client, place?.agentName ?? info?.agent.name ?? '', { machineId: place?.machineId, model: info?.model }));
+			untracked(() => void this._apply(on ? uid : undefined, client, place?.agentName ?? info?.agent.name ?? '', { ...(place ? { machineId: place.machineId, name: place.name } : {}), model: info?.model }));
 		});
 	}
 
@@ -86,7 +86,7 @@ export class RelayHostService {
 		uid: string | undefined,
 		client: ReturnType<AiAgentStore['client']>,
 		agentName: string,
-		extra: { machineId?: string; model?: string },
+		extra: { machineId?: string; name?: string; model?: string },
 	) {
 		const run = ++this._run;
 		const old = this._bridge;

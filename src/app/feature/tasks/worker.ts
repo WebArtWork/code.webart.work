@@ -20,13 +20,18 @@ export interface WorkerPlace {
 }
 
 const MAX = 200;
+/** As `announce` in relay.api.ts. */
+const AGENT_MAX = 80;
 const cut = (text: string) => text.trim().slice(0, MAX);
 
 /** The first name that says which model it is: some agents answer with their setting. */
 export const realModel = (...names: (string | undefined)[]) => names.find((name) => name && name !== 'auto' && name !== 'default') ?? '';
 
 export function workerOf({ machineId, device, agent, model }: WorkerPlace): Worker {
-	return { id: cut(`${machineId}/${agent.trim()}`).toLowerCase(), agent: cut(agent), model: cut(realModel(model)), device: cut(device) };
+	// The relay shortens names: without the same here one agent would have two ids.
+	const name = agent.trim().slice(0, AGENT_MAX).trim();
+
+	return { id: cut(`${machineId}/${name}`).toLowerCase(), agent: name, model: cut(realModel(model)), device: cut(device) };
 }
 
 /** The place of an agent of another device, or of a model that another member shares. */

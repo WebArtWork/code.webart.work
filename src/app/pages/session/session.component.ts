@@ -321,7 +321,7 @@ export class SessionComponent {
 
 	protected onLoaded(session: Session): void {
 		this.session.set(session);
-		void this._first.send(session.id, this.host);
+		void this._first.send(session.id, this.host, () => this.id() === session.id && this.host.isConnected);
 	}
 
 	/** After a turn: the agent wrote more messages and maybe a title; the panel and the sidebar follow. */
