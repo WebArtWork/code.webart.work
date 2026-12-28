@@ -73,7 +73,7 @@ export class SessionLauncher {
 
 		if (commandId) {
 			try {
-				return await messageTaken(this._remote.store(), deviceId, commandId);
+				return await messageTaken(this._remote.store(), deviceId, sessionId, commandId);
 			} catch (error) {
 				if (!(error instanceof MessageRefused)) {
 					throw error;
@@ -84,7 +84,7 @@ export class SessionLauncher {
 		const id = await this._remote.store().sendCommand(deviceId, { type: 'message', sessionId, text: prompt });
 
 		sent?.(id);
-		await messageTaken(this._remote.store(), deviceId, id);
+		await messageTaken(this._remote.store(), deviceId, sessionId, id);
 	}
 
 	/** Everything the agent has said in a session. */

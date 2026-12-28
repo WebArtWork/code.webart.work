@@ -20,7 +20,11 @@ export function cleanAgentName(name: string): string {
  * normalized address, in base 36 with an `a` prefix.
  */
 export function savedAgentId(url: string): string {
-	const text = normalizeAgentUrl(url);
+	return `a${textHash(normalizeAgentUrl(url))}`;
+}
+
+/** A 53-bit hash in base 36. Not for secrets. */
+export function textHash(text: string): string {
 	let h1 = 0xdeadbeef;
 	let h2 = 0x41c6ce57;
 
@@ -33,7 +37,7 @@ export function savedAgentId(url: string): string {
 	h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
 	h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
 
-	return `a${(4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)}`;
+	return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
 /** Reads a saved agent document; null when it is not one this app wrote. */

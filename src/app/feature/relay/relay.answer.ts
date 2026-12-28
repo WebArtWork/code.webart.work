@@ -1,10 +1,8 @@
-import type { RelayCommand } from './relay.model';
+import type { LogEntry, RelayCommand } from './relay.model';
 import type { RelayStore, Unsubscribe } from './relay.store';
 
 /** How long a device may take to answer. */
 const ANSWER_MS = 30_000;
-/** A message that still runs after this long has reached the agent. */
-const TAKEN_MS = 2_000;
 
 /** The device or its agent did not take the message: it can be sent again. */
 export class MessageRefused extends Error {}
@@ -53,20 +51,30 @@ export const createdSession = (store: Pick<RelayStore, 'watchCommand'>, deviceId
 		}
 	});
 
+/** An event of the agent itself: the device writes `error` and `done` also for an agent it could not reach. */
+const fromAgent = ({ kind, type }: LogEntry) => kind === 'event' && type !== 'error' && type !== 'done';
+
 /**
- * Resolves when the agent of the device has taken a message. A device says "running" before it asks its agent, and
- * an agent that is gone fails at once, so a message counts when it still runs a moment later.
+ * Resolves when the agent of the device has taken the first message of a session. A device says "running" before it
+ * asks its agent, so only an event of the agent in the session's log, or the end of the turn, counts.
  */
-export function messageTaken(store: Pick<RelayStore, 'watchCommand'>, deviceId: string, id: string): Promise<void> {
-	let taken: ReturnType<typeof setTimeout> | undefined;
+export function messageTaken(store: Pick<RelayStore, 'watchCommand' | 'watchLog'>, deviceId: string, sessionId: string, id: string): Promise<void> {
+	let stop: Unsubscribe | undefined;
+	let ended = false;
 
 	return answer<void>(store, deviceId, id, (command, resolve, reject) => {
 		if (!command || command.status === 'error') {
 			reject(new MessageRefused(command?.error || 'The device could not run it.'));
 		} else if (command.status === 'done') {
 			resolve();
-		} else if (command.status === 'running') {
-			taken ??= setTimeout(resolve, TAKEN_MS);
+		} else if (command.status === 'running' && !stop) {
+			stop = () => undefined;
+			store
+				.watchLog(deviceId, sessionId, (entries) => entries.some(fromAgent) && resolve(), reject)
+				.then((unsubscribe) => (ended ? unsubscribe() : (stop = unsubscribe)), reject);
 		}
-	}).finally(() => clearTimeout(taken));
+	}).finally(() => {
+		ended = true;
+		stop?.();
+	});
 }

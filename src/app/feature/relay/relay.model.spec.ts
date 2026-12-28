@@ -10,9 +10,8 @@ import {
 	isId,
 	isOnline,
 	MAX_PROMPT,
-	newComputerId,
 	ONLINE_MS,
-	otherHost,
+	otherComputer,
 	parseCommand,
 	shrinkEvent,
 	transcriptFromLog,
@@ -202,11 +201,16 @@ describe('idParts', () => {
 
 describe('computers known by their address', () => {
 	it('are other computers unless the address is this one', () => {
-		expect(['http://127.0.0.1:53100', 'http://localhost:1', 'http://[::1]:2', 'nonsense'].map(otherHost)).toEqual(['', '', '', '']);
-		expect(otherHost('https://agent.example.com:8443/x')).toBe('agent.example.com');
+		expect(['http://127.0.0.1:53100', 'http://localhost:1', 'http://[::1]:2', 'nonsense'].map(otherComputer)).toEqual(['', '', '', '']);
+		const id = otherComputer('https://agent.example.com:8443/x');
+
+		// The same in every browser: nothing is made up or remembered.
+		expect(id).toBe(otherComputer('https://agent.example.com'));
+		expect(id).not.toBe(otherComputer('https://other.example.com'));
+		expect(id).not.toContain('example');
 	});
 
 	it('do not count as computers with waw-code-device', () => {
-		expect([newComputerId(), undefined, 'm1'].map(hasDevicePackage)).toEqual([false, false, true]);
+		expect([otherComputer('http://10.0.0.5:1'), undefined, 'm1'].map(hasDevicePackage)).toEqual([false, false, true]);
 	});
 });
