@@ -1,5 +1,5 @@
 import type { OrganizationDevice } from '../organizations/organizations.utils';
-import { parseSharedId, sessionHome, sharedId, sharedMachines } from './relay.shared';
+import { parseSharedId, projectMachines, sessionHome, sharedId, sharedMachines } from './relay.shared';
 
 const device = (extra: Partial<OrganizationDevice> = {}): OrganizationDevice => ({
 	id: 'host_d1',
@@ -44,6 +44,18 @@ describe('models shared with an organization', () => {
 
 		expect(machines.map(({ name }) => name)).toEqual(['PC (host@example.com, One)', 'PC (host@example.com, Two)']);
 		expect(new Set(machines.flatMap(({ agents }) => agents.map(({ id }) => id))).size).toBe(4);
+	});
+
+	it('are for the projects of their organization, and the own computers for every project', () => {
+		const own = { id: 'm1', name: 'Mine', online: false, agents: [] };
+		const all = [own, ...sharedMachines({ o1: [device()], o2: [device({ id: 'host_d2' })] }, 'me', { o1: 'One' }, 1000)];
+		const ids = (orgId?: string) => projectMachines(all, orgId).map(({ organization }) => organization?.id ?? 'own');
+
+		expect(ids('o1')).toEqual(['own', 'o1']);
+		expect(ids('o3')).toEqual(['own']);
+		// A personal project is only the account's.
+		expect(ids()).toEqual(['own', 'o1', 'o2']);
+		expect(all.map(({ organization }) => organization?.name)).toEqual([undefined, 'One', 'o2']);
 	});
 
 	it('finds the sessions of a computer at one address, also when no model is ready', () => {

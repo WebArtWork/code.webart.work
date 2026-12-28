@@ -1,6 +1,8 @@
 import { Component, computed, effect, inject, input, numberAttribute, resource, signal, untracked } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
+import { map } from 'rxjs';
 import { AgentSelectComponent } from '../../feature/choice/agent-select.component';
 import { ProjectAgentsService, REVIEWER } from '../../feature/choice/project-agents.service';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
@@ -39,7 +41,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 						@if (status(); as current) {
 							<span class="app-badge" [class.app-badge--success]="current === 'passed'" role="status">{{ labels[current] | tr }}</span>
 						}
-						<app-agent-select [key]="reviewer" [remote]="true" [label]="'Agent for reviews' | tr" />
+						<app-agent-select [key]="reviewer" [projectId]="projectId()" [remote]="true" [label]="'Agent for reviews' | tr" />
 						<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="status() === 'reviewing'" (wClick)="codeReview(item)">
 							{{ (status() && status() !== 'reviewing' ? 'Review again' : 'Code review') | tr }}
 						</button>
@@ -88,6 +90,7 @@ export class ProjectPullComponent {
 	readonly number = input.required({ transform: numberAttribute });
 
 	protected readonly router = inject(Router);
+	protected readonly projectId = toSignal(inject(ActivatedRoute).parent!.paramMap.pipe(map((params) => params.get('id') ?? '')), { initialValue: '' });
 	private readonly _reviews = inject(ReviewService);
 	private readonly _agents = inject(ProjectAgentsService);
 	protected readonly labels = REVIEW_LABELS;
