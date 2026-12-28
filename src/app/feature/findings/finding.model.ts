@@ -55,6 +55,6 @@ export function toWrongFinding(id: string, data: Record<string, unknown>): Wrong
 		: null;
 }
 
-/** The mark on this finding of this reviewer, if a person made one. */
+/** The mark on this finding of this reviewer, if a person made one. Another model of the same agent is another reviewer. */
 export const markOf = (marks: readonly WrongFinding[], pullUrl: string, worker: Worker, finding: Finding): WrongFinding | undefined =>
-	marks.find((mark) => mark.pullUrl === pullUrl && mark.worker.id === worker.id && mark.path === finding.path && mark.line === finding.line && mark.text === finding.text);
+	marks.find((mark) => mark.pullUrl === pullUrl && mark.worker.id === worker.id && mark.worker.model === worker.model && mark.path === finding.path && mark.line === finding.line && mark.text === finding.text);

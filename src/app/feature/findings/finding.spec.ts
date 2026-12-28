@@ -41,6 +41,7 @@ describe('findings of a review', () => {
 
 		expect(markOf([one], one.pullUrl, one.worker, one)).toBe(one);
 		expect(markOf([one], one.pullUrl, worker('gpt-5'), one)).toBeUndefined();
+		expect(markOf([one], one.pullUrl, { ...one.worker, model: 'waw-llm-qwen:3.5-9b' }, one)).toBeUndefined();
 		expect(markOf([one], 'https://github.com/o/r/pull/2', one.worker, one)).toBeUndefined();
 	});
 
