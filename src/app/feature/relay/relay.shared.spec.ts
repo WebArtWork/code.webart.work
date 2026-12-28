@@ -1,5 +1,5 @@
 import type { OrganizationDevice } from '../organizations/organizations.utils';
-import { parseSharedId, projectMachines, sessionHome, sharedId, sharedMachines } from './relay.shared';
+import { parseSharedId, projectMachines, trustedMachines, sessionHome, sharedId, sharedMachines } from './relay.shared';
 
 const device = (extra: Partial<OrganizationDevice> = {}): OrganizationDevice => ({
 	id: 'host_d1',
@@ -55,6 +55,9 @@ describe('models shared with an organization', () => {
 		expect(ids('o3')).toEqual(['own']);
 		// A personal project is only the account's.
 		expect(ids()).toEqual(['own', 'o1', 'o2']);
+		// Without a choice of the person, a personal project's text stays on the own computers.
+		expect(trustedMachines(all).map(({ id }) => id)).toEqual(['m1']);
+		expect(trustedMachines(all, 'o1').map(({ organization }) => organization?.id)).toEqual([undefined, 'o1']);
 		expect(all.map(({ organization }) => organization?.name)).toEqual([undefined, 'One', 'o2']);
 	});
 

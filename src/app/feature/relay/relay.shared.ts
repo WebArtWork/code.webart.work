@@ -25,6 +25,13 @@ export const sharedId = ({ orgId, documentId, model }: SharedModel) => [PREFIX, 
 export const projectMachines = (machines: readonly Machine[], orgId = ''): Machine[] =>
 	machines.filter(({ organization }) => !organization || !orgId || organization.id === orgId);
 
+/**
+ * The computers the app may pick by itself for a project's text: the account's own and those shared with exactly the
+ * project's organization. A personal project's text goes to another member only when the person picks their computer.
+ */
+export const trustedMachines = (machines: readonly Machine[], orgId = ''): Machine[] =>
+	machines.filter(({ organization }) => !organization || organization.id === orgId);
+
 /** Stands in the place of the model for all the sessions of a computer. */
 const SESSIONS = 'sessions';
 
