@@ -24,23 +24,19 @@ export function parseSharedId(id: string): SharedModel | null {
 	return prefix === PREFIX && orgId && documentId && model && !rest.length ? { orgId, documentId, model } : null;
 }
 
-/** The computers other members share, each with its models as agents; those online come first. */
-export function sharedMachines(devices: Record<string, OrganizationDevice[]>, ownUid: string, now = Date.now()): Machine[] {
-	const seen = new Set<string>();
+/**
+ * The computers other members share, each with its models as agents; those online come first. One shared with two
+ * organizations is there for each of them, because its sessions are kept apart; the organization's name tells them apart.
+ */
+export function sharedMachines(devices: Record<string, OrganizationDevice[]>, ownUid: string, orgNames: Record<string, string>, now = Date.now()): Machine[] {
+	const all = Object.entries(devices).flatMap(([orgId, list]) => list.map((device) => ({ orgId, device })));
 
-	return Object.entries(devices)
-		.flatMap(([orgId, list]) => list.map((device) => ({ orgId, device })))
-		.filter(({ device }) => {
-			// The own computer is among the linked devices; one shared with two organizations shows once.
-			if (!device.shareModels || device.ownerUid === ownUid || seen.has(device.id)) {
-				return false;
-			}
-
-			seen.add(device.id);
-			return true;
-		})
+	return all
+		// The own computer is among the linked devices.
+		.filter(({ device }) => device.shareModels && device.ownerUid !== ownUid)
 		.map(({ orgId, device }) => {
-			const name = `${device.name} (${device.ownerEmail})`;
+			const twice = all.some((other) => other.orgId !== orgId && other.device.id === device.id && other.device.shareModels);
+			const name = `${device.name} (${device.ownerEmail}${twice ? `, ${orgNames[orgId] ?? orgId}` : ''})`;
 			const online = device.agents.length > 0 && isOnline(device, now);
 
 			return {

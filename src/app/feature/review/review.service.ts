@@ -95,7 +95,7 @@ export class ReviewService {
 
 	/** A linked device chosen for reviews. It is never swapped for another one by itself. */
 	private async _onDevice(deviceId: string): Promise<Reviewer> {
-		await this._remote.ready();
+		await this._remote.ready(deviceId);
 
 		const agent = this._remote.agent(deviceId);
 		const shared = !!parseSharedId(deviceId);

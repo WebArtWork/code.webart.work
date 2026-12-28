@@ -25,9 +25,9 @@ describe('models shared with an organization', () => {
 		const machines = sharedMachines(
 			{
 				o1: [device(), device({ id: 'host_d2', shareModels: false, agents: ['Claude: Main'] }), device({ id: 'me_d1', ownerUid: 'me' })],
-				o2: [device()],
 			},
 			'me',
+			{},
 			1000,
 		);
 
@@ -39,8 +39,15 @@ describe('models shared with an organization', () => {
 		]);
 	});
 
+	it('keeps a computer shared with two organizations apart, so a saved choice and its sessions stay', () => {
+		const machines = sharedMachines({ o1: [device()], o2: [device()] }, 'me', { o1: 'One', o2: 'Two' }, 1000);
+
+		expect(machines.map(({ name }) => name)).toEqual(['PC (host@example.com, One)', 'PC (host@example.com, Two)']);
+		expect(new Set(machines.flatMap(({ agents }) => agents.map(({ id }) => id))).size).toBe(4);
+	});
+
 	it('is offline without a heartbeat or without a model', () => {
-		expect(sharedMachines({ o1: [device()] }, 'me', 10 * 60_000)[0].online).toBe(false);
-		expect(sharedMachines({ o1: [device({ agents: [] })] }, 'me', 1000)[0].online).toBe(false);
+		expect(sharedMachines({ o1: [device()] }, 'me', {}, 10 * 60_000)[0].online).toBe(false);
+		expect(sharedMachines({ o1: [device({ agents: [] })] }, 'me', {}, 1000)[0].online).toBe(false);
 	});
 });

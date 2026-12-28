@@ -6,7 +6,7 @@ import type { OrganizationDevice } from '../organizations/organizations.utils';
 import { firestoreRelayStore } from './relay.api';
 import { RelayHostService } from './relay.host.service';
 import { groupMachines, isOnline, type RelayDevice } from './relay.model';
-import { sharedMachines } from './relay.shared';
+import { parseSharedId, sharedMachines } from './relay.shared';
 import type { RelayStore, Unsubscribe } from './relay.store';
 
 /** The other side of the relay: the devices of this account and the store to talk to them. */
@@ -35,7 +35,14 @@ export class RelayRemoteService {
 	readonly machines = computed(() => groupMachines(this.devices() ?? [], this._host.deviceId(), this.now()));
 
 	/** Computers of other members whose local models the account may use through an organization. */
-	readonly shared = computed(() => sharedMachines(this._listed(), this._auth.account()?.uid ?? '', this.now()));
+	readonly shared = computed(() =>
+		sharedMachines(
+			this._listed(),
+			this._auth.account()?.uid ?? '',
+			Object.fromEntries((this._organizations.organizations() ?? []).map((item) => [item.id, item.name])),
+			this.now(),
+		),
+	);
 	/** Every computer a session can run on: the own ones first. */
 	readonly all = computed(() => [...this.machines(), ...this.shared()]);
 
@@ -101,9 +108,22 @@ export class RelayRemoteService {
 		return this._store;
 	}
 
-	/** Waits until the devices are known, or cannot be read. */
-	async ready(tries = 60): Promise<void> {
-		while (this.devices() === null && !this.error() && tries-- > 0) {
+	/** Whether the devices among which this agent would be have been read, or cannot be. */
+	private _known(id: string): boolean {
+		const shared = parseSharedId(id);
+
+		if (!shared) {
+			return this.devices() !== null || !!this.error();
+		}
+
+		const organizations = this._organizations.organizations();
+
+		return !!organizations && (!organizations.some((item) => item.id === shared.orgId) || shared.orgId in this._listed());
+	}
+
+	/** Waits until it is known whether the agent with this id is there; without an id, until the own devices are. */
+	async ready(id = '', tries = 60): Promise<void> {
+		while (!this._known(id) && tries-- > 0) {
 			await new Promise((done) => setTimeout(done, 150));
 		}
 	}

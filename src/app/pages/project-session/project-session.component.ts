@@ -138,7 +138,7 @@ export class ProjectSessionComponent {
 			const chosenDevice = this._agents.remote(this._id);
 
 			if (chosenDevice) {
-				await this.remote.ready();
+				await this.remote.ready(chosenDevice);
 
 				if (this._left) {
 					return;
