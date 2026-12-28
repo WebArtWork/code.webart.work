@@ -1,5 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { inject, PLATFORM_ID, Service, signal } from '@angular/core';
+import { missingRepositories } from './github.utils';
 import { environment } from '../../../environments/environment';
 
 interface Memory {
@@ -41,7 +42,8 @@ export class GithubMemoryService {
 
 	forgetRepositories(projectId: string, gone: readonly string[]): void {
 		const { [projectId]: list = [], ...others } = this._memory().repositories;
-		const left = list.filter((item) => !gone.includes(item));
+		// GitHub does not tell upper and lower case apart.
+		const left = missingRepositories(gone, list);
 
 		if (left.length !== list.length) {
 			this._write({ ...this._memory(), repositories: { ...others, ...(left.length ? { [projectId]: left } : {}) } });

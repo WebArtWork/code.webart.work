@@ -56,21 +56,47 @@ const fromAgent = ({ kind, type }: LogEntry) => kind === 'event' && type !== 'er
 
 /**
  * Resolves when the agent of the device has taken the first message of a session. A device says "running" before it
- * asks its agent, so only an event of the agent in the session's log, or the end of the turn, counts.
+ * asks its agent, so only an event of the agent in the session's log, or the end of the turn, counts. A command can
+ * fail after its agent has worked, so the log decides then too: only without such an event is it refused.
  */
 export function messageTaken(store: Pick<RelayStore, 'watchCommand' | 'watchLog'>, deviceId: string, sessionId: string, id: string): Promise<void> {
 	let stop: Unsubscribe | undefined;
 	let ended = false;
+	/** Set when the command has failed, or is gone. */
+	let refused: MessageRefused | undefined;
+	/** The log has arrived, without an event of the agent. */
+	let silent = false;
 
 	return answer<void>(store, deviceId, id, (command, resolve, reject) => {
+		if (command?.status === 'done') {
+			return resolve();
+		}
+
 		if (!command || command.status === 'error') {
-			reject(new MessageRefused(command?.error || 'The device could not run it.'));
-		} else if (command.status === 'done') {
-			resolve();
-		} else if (command.status === 'running' && !stop) {
+			refused = new MessageRefused(command?.error || 'The device could not run it.');
+
+			if (silent) {
+				return reject(refused);
+			}
+		}
+
+		if ((refused || command?.status === 'running') && !stop) {
 			stop = () => undefined;
 			store
-				.watchLog(deviceId, sessionId, (entries) => entries.some(fromAgent) && resolve(), reject)
+				.watchLog(
+					deviceId,
+					sessionId,
+					(entries) => {
+						silent = !entries.some(fromAgent);
+
+						if (!silent) {
+							resolve();
+						} else if (refused) {
+							reject(refused);
+						}
+					},
+					reject,
+				)
 				.then((unsubscribe) => (ended ? unsubscribe() : (stop = unsubscribe)), reject);
 		}
 	}).finally(() => {

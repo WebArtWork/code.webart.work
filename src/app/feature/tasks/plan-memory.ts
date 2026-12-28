@@ -12,7 +12,14 @@ export interface PlanSession {
 
 const KEY = `${environment.appId}.plans`;
 
+/** Private mode or a full storage: the plans last until the page closes. */
+let unsaved: Record<string, PlanSession> | null = null;
+
 function all(): Record<string, PlanSession> {
+	if (unsaved) {
+		return unsaved;
+	}
+
 	try {
 		return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, PlanSession>;
 	} catch {
@@ -34,9 +41,12 @@ export function readPlan(key: string): PlanSession | null {
 export function writePlan(key: string, plan: PlanSession | null): void {
 	const { [key]: _old, ...rest } = all();
 
+	const plans = plan ? { ...rest, [key]: plan } : rest;
+
 	try {
-		localStorage.setItem(KEY, JSON.stringify(plan ? { ...rest, [key]: plan } : rest));
+		localStorage.setItem(KEY, JSON.stringify(plans));
+		unsaved = null;
 	} catch {
-		// Private mode: the plan can still be read from its session by hand.
+		unsaved = plans;
 	}
 }

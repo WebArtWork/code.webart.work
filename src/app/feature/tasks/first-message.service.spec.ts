@@ -23,6 +23,18 @@ describe('the first message of a session', () => {
 		expect(sent).toEqual(['Do it']);
 	});
 
+	it('is not sent again when another tab has sent it', async () => {
+		const saved = new Map<string, string>();
+		const { host, sent } = chat();
+		const [one, other] = [new FirstMessageService(), new FirstMessageService()];
+
+		vi.stubGlobal('localStorage', { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value), removeItem: (key: string) => saved.delete(key) });
+		one.hold('a', 'Do it');
+		await other.send('a', host, () => true);
+		await one.send('a', host, () => true);
+		expect(sent).toEqual(['Do it']);
+	});
+
 	it('is sent once', async () => {
 		const { host, sent } = chat();
 		const first = new FirstMessageService();

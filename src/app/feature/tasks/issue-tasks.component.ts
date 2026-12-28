@@ -352,6 +352,11 @@ export class IssueTasksComponent {
 		this.pulls.set(items);
 
 		if (failed.length) {
+			// With nothing to choose from the button comes back, to try again.
+			if (!items.length) {
+				this.linking.set('');
+			}
+
 			this.problem.set('Some repositories could not be checked. Try again later.');
 		}
 	}

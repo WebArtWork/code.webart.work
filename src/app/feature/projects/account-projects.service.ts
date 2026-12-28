@@ -101,8 +101,8 @@ export class AccountProjectsService {
 		return this._changeRepositories(id, { add: repositories });
 	}
 
-	removeRepository(id: string, repository: string): Promise<void> {
-		return this._changeRepositories(id, { remove: repository });
+	removeRepositories(id: string, repositories: readonly string[]): Promise<void> {
+		return this._changeRepositories(id, { remove: repositories });
 	}
 
 	private async _changeRepositories(id: string, change: Parameters<typeof changeRepositories>[2]): Promise<void> {
