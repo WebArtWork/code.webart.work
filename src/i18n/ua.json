@@ -443,6 +443,8 @@
 	"Online": "У мережі",
 	"Offline": "Не в мережі",
 	"Your devices": "Ваші пристрої",
+	"Could not save the repositories. Try again.": "Не вдалося зберегти репозиторії. Спробуйте ще раз.",
+	"All members of the organization see the repositories of this project.": "Репозиторії цього проєкту бачать усі учасники організації.",
 	"The chosen agent belongs to another organization. Choose another one.": "Обраний агент належить іншій організації. Оберіть іншого.",
 	"Remove the device from your account?": "Видалити пристрій з вашого акаунта?",
 	"Which agent should work?": "Який агент працюватиме?",

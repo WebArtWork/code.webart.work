@@ -29,6 +29,13 @@ export function parseRepository(text: string): string {
 	return REPOSITORY.test(path) ? path : '';
 }
 
+/** Those of `wanted` that are not in `list`, each once. GitHub does not tell upper and lower case apart. */
+export function missingRepositories(list: readonly string[], wanted: readonly string[]): string[] {
+	const known = new Set(list.map((item) => item.toLowerCase()));
+
+	return wanted.filter((item) => !known.has(item.toLowerCase()) && known.add(item.toLowerCase()));
+}
+
 /**
  * The searches that cover all the accounts. Repeated `user:` qualifiers are read as "any of them" and
  * work for organizations too, so one request usually does; a long list is split to fit the limit.

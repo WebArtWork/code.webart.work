@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAccount, parseRepository, searchQueries } from './github.utils';
+import { missingRepositories, parseAccount, parseRepository, searchQueries } from './github.utils';
 
 describe('github', () => {
 	it('reads an account name or its address', () => {
@@ -7,6 +7,11 @@ describe('github', () => {
 		expect(parseAccount('@IT-Kamianets')).toBe('IT-Kamianets');
 		expect(parseAccount('two words')).toBe('');
 		expect(parseAccount('owner/repo')).toBe('');
+	});
+
+	it('finds the repositories a list misses, however they are written', () => {
+		expect(missingRepositories(['Owner/One'], ['owner/one', 'o/two', 'O/Two', 'o/three'])).toEqual(['o/two', 'o/three']);
+		expect(missingRepositories([], [])).toEqual([]);
 	});
 
 	it('reads every way of writing one account', () => {

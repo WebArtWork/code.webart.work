@@ -72,6 +72,13 @@ export async function addProjectSession(owner: ProjectOwner, id: string, session
 	await updateDoc(doc(collection, id), { sessionIds: arrayUnion(sessionId), updatedAt: serverTimestamp() });
 }
 
+/** Adds and removes repositories one by one, so that two members changing them at once lose nothing. */
+export async function changeRepositories(owner: ProjectOwner, id: string, change: { add: readonly string[] } | { remove: string }): Promise<void> {
+	const [{ arrayRemove, arrayUnion, doc, serverTimestamp, updateDoc }, collection] = await Promise.all([import('firebase/firestore'), _collection(owner)]);
+
+	await updateDoc(doc(collection, id), { repositories: 'add' in change ? arrayUnion(...change.add) : arrayRemove(change.remove), updatedAt: serverTimestamp() });
+}
+
 /** Deletes the project. Its sessions stay with the agents that ran them. */
 export async function deleteProject(owner: ProjectOwner, id: string): Promise<void> {
 	const [{ deleteDoc, doc }, collection] = await Promise.all([import('firebase/firestore'), _collection(owner)]);

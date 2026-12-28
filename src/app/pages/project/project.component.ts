@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AgentSelectComponent } from '../../feature/choice/agent-select.component';
-import { GithubMemoryService } from '../../feature/github/github-memory.service';
+import { ProjectRepositoriesService } from '../../feature/projects/project-repositories.service';
 import { openPullRequests, type PullRequest } from '../../feature/github/github.api';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { projectPin } from '../../feature/projects/account-projects.utils';
@@ -135,6 +135,9 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
 					} @empty {
 						<p class="text-sm text-[var(--c-text)]">{{ 'No repositories yet.' | tr }}</p>
 					}
+					@if (saved.error()) {
+						<p class="mt-2 text-sm text-red-600" role="alert">{{ saved.error() | tr }}</p>
+					}
 				</section>
 			} @else if (!account.error()) {
 				<p class="text-sm">{{ 'Loading…' | tr }}</p>
@@ -160,7 +163,7 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
 export class ProjectComponent {
 	private readonly _router = inject(Router);
 	private readonly _shell = inject(ShellService);
-	private readonly _memory = inject(GithubMemoryService);
+	protected readonly saved = inject(ProjectRepositoriesService);
 
 	protected readonly account = inject(AccountProjectsService);
 	protected readonly prefs = inject(SessionPrefsService);
@@ -206,7 +209,7 @@ export class ProjectComponent {
 			.filter((item, index, all) => ids.has(item.id) && all.findIndex((other) => other.id === item.id) === index)
 			.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 	});
-	protected readonly repositories = computed(() => this._memory.repositories(this.id()));
+	protected readonly repositories = computed(() => this.saved.list(this.id()));
 	/** As text, so that other changes of the project do not load the sessions again. */
 	private readonly _sessionIds = computed(() => (this.project()?.sessionIds ?? []).join(' '));
 	private readonly _repositoryList = computed(() => this.repositories().join(' '));
@@ -226,6 +229,14 @@ export class ProjectComponent {
 
 			if (gone) {
 				untracked(() => void this._router.navigate(['/projects'], { replaceUrl: true }));
+			}
+		});
+
+		effect(() => {
+			const id = this.project()?.id;
+
+			if (id) {
+				untracked(() => void this.saved.copy(id));
 			}
 		});
 
@@ -282,6 +293,6 @@ export class ProjectComponent {
 	}
 
 	protected removeRepository(repository: string): void {
-		this._memory.removeRepository(this.id(), repository);
+		void this.saved.remove(this.id(), repository);
 	}
 }

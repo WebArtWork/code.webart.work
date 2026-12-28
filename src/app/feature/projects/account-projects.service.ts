@@ -2,7 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { computed, effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { addProject, addProjectSession, deleteProject, renameProject, watchProjects, type ProjectOwner } from './account-projects.api';
+import { addProject, addProjectSession, changeRepositories, deleteProject, renameProject, watchProjects, type ProjectOwner } from './account-projects.api';
 import { cleanProjectName, type AccountProject } from './account-projects.utils';
 
 const LOAD_ERROR = 'Projects could not be loaded. Check the connection and reload.';
@@ -95,6 +95,25 @@ export class AccountProjectsService {
 		}
 
 		await addProjectSession(project.orgId ? { orgId: project.orgId } : { uid }, id, sessionId);
+	}
+
+	addRepositories(id: string, repositories: readonly string[]): Promise<void> {
+		return this._changeRepositories(id, { add: repositories });
+	}
+
+	removeRepository(id: string, repository: string): Promise<void> {
+		return this._changeRepositories(id, { remove: repository });
+	}
+
+	private async _changeRepositories(id: string, change: Parameters<typeof changeRepositories>[2]): Promise<void> {
+		const uid = this._auth.account()?.uid;
+		const project = this.projects()?.find((item) => item.id === id);
+
+		if (!uid || !project) {
+			throw new Error('The project was not found.');
+		}
+
+		await changeRepositories(project.orgId ? { orgId: project.orgId } : { uid }, id, change);
 	}
 
 	/** The account's own projects, and those of an organization it owns. */
