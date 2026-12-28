@@ -45,7 +45,7 @@ export async function shareDevice(orgId: string, device: Omit<OrganizationDevice
 	const [{ doc, serverTimestamp, setDoc }, collection] = await Promise.all([import('firebase/firestore'), _devices(orgId)]);
 	const { id, ...data } = device;
 
-	await setDoc(doc(collection, id), { ...data, updatedAt: serverTimestamp() });
+	await setDoc(doc(collection, id), { ...data, sharedAt: serverTimestamp(), updatedAt: serverTimestamp() });
 }
 
 export async function unshareDevice(orgId: string, id: string): Promise<void> {

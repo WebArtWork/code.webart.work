@@ -242,11 +242,12 @@ function memberStore(uid: string, under: Under): Pick<RelayStore, 'sendCommand' 
 				updatedAt: millis(item.data({ serverTimestamps: 'estimate' })['updatedAt']),
 			});
 
-			// The rules let a member ask only for their own sessions. The order is made here: with it the query needs an index.
+			// The rules let a member ask only for their own sessions. The newest are picked here, because an ordered query
+			// needs an index; a member has only the sessions of the last days.
 			if (!ids && uid) {
 				return onSnapshot(
-					query(list, where('uid', '==', uid), limit(SESSIONS)),
-					(snapshot) => onChange(snapshot.docs.map(read).sort((a, b) => b.updatedAt - a.updatedAt)),
+					query(list, where('uid', '==', uid)),
+					(snapshot) => onChange(snapshot.docs.map(read).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, SESSIONS)),
 					onError,
 				);
 			}

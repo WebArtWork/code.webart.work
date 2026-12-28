@@ -132,7 +132,11 @@ export class OrganizationComponent {
 			return 'Nothing is shared from it';
 		}
 
-		return !isOnline(device, this._remote.now()) ? 'Offline' : device.agents.length ? '' : 'No local model is ready on it';
+		if (!device.agents.length) {
+			return 'Offline, or no local model is ready on it';
+		}
+
+		return isOnline(device, this._remote.now()) ? '' : 'Offline';
 	}
 
 	protected share(machine: { id: string; name: string }) {

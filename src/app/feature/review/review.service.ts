@@ -18,6 +18,8 @@ const SHARED_TIMEOUT_MS = 45 * 60_000;
 
 /** Where one review runs: a new session, then the one turn in it. */
 interface Reviewer {
+	/** Set for another member's computer. */
+	by?: string;
 	createSession(title: string): Promise<string>;
 	run(sessionId: string, prompt: string): Promise<string>;
 }
@@ -64,7 +66,7 @@ export class ReviewService {
 		}
 
 		const earlier = reviewSessions(this.review(pull.url));
-		const review: Review = { status: 'reviewing', text: '', sessionId: '', headSha: pull.headSha, earlier };
+		const review: Review = { status: 'reviewing', text: '', sessionId: '', headSha: pull.headSha, earlier, ...(reviewer.by ? { by: reviewer.by } : {}) };
 
 		this._set(pull.url, review);
 		void (async () => {
@@ -101,6 +103,7 @@ export class ReviewService {
 		const shared = !!parseSharedId(deviceId);
 
 		return {
+			...(shared && agent ? { by: `${agent.agentName}, ${agent.name}` } : {}),
 			createSession: async () => {
 				if (!agent?.online) {
 					throw new Error('The device chosen for reviews is offline.');

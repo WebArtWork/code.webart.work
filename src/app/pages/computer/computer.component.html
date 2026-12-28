@@ -208,6 +208,9 @@
 												[id]="'provider-' + agent.name"
 												(change)="setProvider(agent, $event)"
 											>
+												@if (otherProvider(agent); as saved) {
+													<option [value]="saved" selected>{{ saved }}</option>
+												}
 												@for (item of providers; track item.value) {
 													<option
 														[value]="item.value"

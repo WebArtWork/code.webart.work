@@ -123,6 +123,13 @@ export class ComputerComponent {
 		return `${agent.envPrefix}_PROVIDER`;
 	}
 
+	/** A saved provider that is not in the list, so the page does not show the default instead of it. */
+	protected otherProvider(agent: HostAgent): string {
+		const saved = agent.settings[this.providerKey(agent)] ?? '';
+
+		return PROVIDERS.some((item) => item.value === saved) ? '' : saved;
+	}
+
 	protected install(agent: CatalogAgent): void {
 		void this.host.install({ name: agent.name });
 	}

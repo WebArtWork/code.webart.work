@@ -161,7 +161,7 @@ export class RemoteSessionComponent {
 		const device = this._device();
 
 		// A shared computer is not among the account's devices, and is known a moment later.
-		return (!device && (this.shared() ? !this.loaded() : !this._remote.devices())) || (!!device && isOnline(device, this._remote.now()));
+		return (!device && (this.shared() ? !this.loaded() : !this._remote.devices())) || (!!device && ('online' in device ? device.online : isOnline(device, this._remote.now())));
 	});
 	protected readonly transcript = computed(() => transcriptFromLog(this.entries()));
 	protected readonly items = computed(() => visibleItems(this.transcript().items));

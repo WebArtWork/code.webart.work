@@ -47,7 +47,8 @@ export function sharedMachines(devices: Record<string, OrganizationDevice[]>, ow
 		.map(({ orgId, device }) => {
 			const twice = all.some((other) => other.orgId !== orgId && other.device.id === device.id && other.device.shareModels);
 			const name = `${device.name} (${device.ownerEmail}${twice ? `, ${orgNames[orgId] ?? orgId}` : ''})`;
-			const up = isOnline(device, now);
+			// Sharing writes the document too, so only the models it lists prove that the computer itself answered.
+			const up = isOnline(device, now) && device.agents.length > 0;
 			const at = (model: string, online: boolean) => ({
 				id: sharedId({ orgId, documentId: device.id, model }),
 				name,
@@ -62,7 +63,7 @@ export function sharedMachines(devices: Record<string, OrganizationDevice[]>, ow
 			return {
 				id: `${PREFIX}${SEPARATOR}${orgId}${SEPARATOR}${device.id}`,
 				name,
-				online: up && device.agents.length > 0,
+				online: up,
 				shared: true,
 				sessions: at(SESSIONS, up),
 				agents: device.agents.map((model) => at(model, up)),

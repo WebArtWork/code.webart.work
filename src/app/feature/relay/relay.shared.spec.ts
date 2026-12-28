@@ -50,7 +50,7 @@ describe('models shared with an organization', () => {
 		const home = sessionHome(sharedId({ orgId: 'o1', documentId: 'host_d1', model: 'waw-llm-phi:4-mini' }));
 		const machine = (agents: string[]) => sharedMachines({ o1: [device({ agents })] }, 'me', {}, 1000)[0];
 
-		expect(machine([]).sessions).toMatchObject({ id: home, online: true });
+		expect(machine([]).sessions).toMatchObject({ id: home, online: false });
 		expect(machine(['waw-llm-qwen:3.5-4b']).sessions?.id).toBe(home);
 		expect(sessionHome('d1-waw-code')).toBe('d1-waw-code');
 	});
