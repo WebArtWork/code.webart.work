@@ -16,7 +16,8 @@ export function versionsToNote(marks: readonly WrongFinding[]): string[] {
 
 export const notesUrl = (model: string): string => `https://github.com/WebArtWork/waw-llm-qwen/edit/master/versions/${MODEL.exec(model)?.[1] ?? ''}/notes.md`;
 
-const inside = (value: string) => value.replace(/<\/?(mistake|finding|reason)>/gi, '');
+/** Replaced and not removed: removing could join the pieces around a mark to a new one. */
+const inside = (value: string) => value.replace(/<(?=\s*\/?\s*(?:mistake|finding|reason))/gi, '(');
 
 /**
  * Asks a version for one note about its own mistakes. Only its own findings and the person's reasons go in:
