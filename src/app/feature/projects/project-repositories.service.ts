@@ -8,7 +8,8 @@ import { AccountProjectsService } from './account-projects.service';
 export class ProjectRepositoriesService {
 	private readonly _projects = inject(AccountProjectsService);
 	private readonly _memory = inject(GithubMemoryService);
-	private readonly _copying = new Set<string>();
+	/** The copies on their way, by project. */
+	private readonly _copying = new Map<string, Promise<void>>();
 	private readonly _byProject = computed(
 		() => new Map((this._projects.projects() ?? []).map(({ id, repositories }) => [id, [...repositories, ...missingRepositories(repositories, this._memory.repositories(id))]])),
 	);
@@ -29,18 +30,31 @@ export class ProjectRepositoriesService {
 		// First here, or it would be copied into the project again.
 		this._memory.removeRepository(projectId, repository);
 
-		return !this._saved(projectId).includes(repository) || this._save(() => this._projects.removeRepository(projectId, repository));
+		// A copy on its way may still add it, so the removal comes after.
+		const copying = this._copying.get(projectId);
+
+		await copying;
+
+		return (!copying && !this._saved(projectId).includes(repository)) || this._save(() => this._projects.removeRepository(projectId, repository));
 	}
 
 	/** Copies the repositories kept on this device by an earlier version into the project, once. */
-	async copy(projectId: string): Promise<void> {
+	copy(projectId: string): Promise<void> {
+		const running = this._copying.get(projectId);
 		const kept = this._memory.repositories(projectId);
 
-		if (!kept.length || this._copying.has(projectId)) {
-			return;
+		if (running || !kept.length) {
+			return running ?? Promise.resolve();
 		}
 
-		this._copying.add(projectId);
+		const copying = this._copy(projectId, kept).then(() => void this._copying.delete(projectId));
+
+		this._copying.set(projectId, copying);
+
+		return copying;
+	}
+
+	private async _copy(projectId: string, kept: readonly string[]): Promise<void> {
 		try {
 			const missing = missingRepositories(this._saved(projectId), kept);
 
@@ -52,8 +66,6 @@ export class ProjectRepositoriesService {
 		} catch (error) {
 			// They stay on this device, and the next visit tries again.
 			console.error(error);
-		} finally {
-			this._copying.delete(projectId);
 		}
 	}
 

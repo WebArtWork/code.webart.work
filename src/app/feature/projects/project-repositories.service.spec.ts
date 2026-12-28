@@ -61,6 +61,21 @@ describe('the repositories of a project', () => {
 		expect(local()).toEqual([]);
 	});
 
+	it('removes one while the copy that adds it is on its way', async () => {
+		const { service, account } = setup([], ['o/one', 'o/two']);
+		const add = account.addRepositories.getMockImplementation()!;
+
+		account.addRepositories.mockImplementationOnce(async (id, added) => {
+			await new Promise((done) => setTimeout(done, 5));
+			await add(id, added);
+		});
+		const copying = service.copy('p1');
+
+		expect(await service.remove('p1', 'o/one')).toBe(true);
+		await copying;
+		expect(service.list('p1')).toEqual(['o/two']);
+	});
+
 	it('says when a change was not saved, and adds none twice', async () => {
 		const { service, account } = setup(['o/one'], []);
 		const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
