@@ -2,7 +2,7 @@ import { Component, computed, input, linkedSignal, signal } from '@angular/core'
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import type { Review } from '../review/review.model';
-import { markOf, parseFindings, REASON_MAX, type Finding, type WrongFinding } from './finding.model';
+import { markOf, parseFindings, REASON_MAX, savedFinding, type Finding, type WrongFinding } from './finding.model';
 import type { Findings } from './findings';
 
 /** wawCode's review as rows. A person can mark a row as wrong; nobody else decides that, not another LLM either. */
@@ -74,7 +74,7 @@ export class ReviewFindingsComponent {
 
 		this.saving.set(true);
 
-		const saved = await this.store().add({ ...finding, worker, pullUrl: this.pullUrl(), reason: this.reason().trim() });
+		const saved = await this.store().add({ ...savedFinding(finding), worker, pullUrl: this.pullUrl(), reason: this.reason().trim() });
 
 		this.saving.set(false);
 

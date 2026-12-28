@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Worker } from '../tasks/worker';
-import { markOf, parseFindings, toWrongFinding, type WrongFinding } from './finding.model';
+import { markOf, parseFindings, savedFinding, toWrongFinding, type WrongFinding } from './finding.model';
 import { cleanNote, NOTE_MAX, notePrompt, notesUrl, parseNote, versionsToNote } from './note.model';
 
 const worker = (model: string): Worker => ({ id: `m1/${model}`, agent: 'wawCode', model, device: 'PC' });
@@ -43,6 +43,14 @@ describe('findings of a review', () => {
 		expect(markOf([one], one.pullUrl, worker('gpt-5'), one)).toBeUndefined();
 		expect(markOf([one], one.pullUrl, { ...one.worker, model: 'waw-llm-qwen:3.5-9b' }, one)).toBeUndefined();
 		expect(markOf([one], 'https://github.com/o/r/pull/2', one.worker, one)).toBeUndefined();
+	});
+
+	it('show all of a long text, and still find its shorter mark', () => {
+		const [long] = parseFindings(`FINDING: a.ts:1 | ${'x'.repeat(3000)}`).findings;
+		const saved = { ...mark(QWEN, 'x'), ...savedFinding(long) };
+
+		expect([long.text.length, saved.text.length]).toEqual([3000, 2000]);
+		expect(markOf([saved], saved.pullUrl, saved.worker, long)).toBe(saved);
 	});
 
 	it('are read from the database with care', () => {

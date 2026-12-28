@@ -39,11 +39,14 @@ export function parseFindings(answer: string): { findings: Finding[]; rest: stri
 
 		const [, path, line] = /^(.*?)(?::(\d+)(?:[-:]\d+)?)?$/.exec(place.trim()) ?? [];
 
-		findings.push({ path: (path ?? place).slice(0, PATH_MAX), line: line ? Number(line) : null, text: text.trim().slice(0, TEXT_MAX) });
+		findings.push({ path: path ?? place, line: line ? Number(line) : null, text: text.trim() });
 	}
 
 	return { findings, rest: rest.join('\n').replace(/\n{3,}/g, '\n\n').trim() };
 }
+
+/** A finding as its mark keeps it; the review itself shows all of its text. */
+export const savedFinding = ({ path, line, text }: Finding): Finding => ({ path: path.slice(0, PATH_MAX), line, text: text.slice(0, TEXT_MAX) });
 
 /** Reads a saved finding; null when it says nothing. */
 export function toWrongFinding(id: string, data: Record<string, unknown>): WrongFinding | null {
@@ -56,5 +59,8 @@ export function toWrongFinding(id: string, data: Record<string, unknown>): Wrong
 }
 
 /** The mark on this finding of this reviewer, if a person made one. Another model of the same agent is another reviewer. */
-export const markOf = (marks: readonly WrongFinding[], pullUrl: string, worker: Worker, finding: Finding): WrongFinding | undefined =>
-	marks.find((mark) => mark.pullUrl === pullUrl && mark.worker.id === worker.id && mark.worker.model === worker.model && mark.path === finding.path && mark.line === finding.line && mark.text === finding.text);
+export const markOf = (marks: readonly WrongFinding[], pullUrl: string, worker: Worker, finding: Finding): WrongFinding | undefined => {
+	const { path, line, text } = savedFinding(finding);
+
+	return marks.find((mark) => mark.pullUrl === pullUrl && mark.worker.id === worker.id && mark.worker.model === worker.model && mark.path === path && mark.line === line && mark.text === text);
+};
