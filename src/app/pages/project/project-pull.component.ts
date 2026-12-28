@@ -9,7 +9,12 @@ import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { parseSharedId } from '../../feature/relay/relay.shared';
 import { githubErrorText, pullRequestDetails, type PullRequest } from '../../feature/github/github.api';
 import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
-import { ReviewService } from '../../feature/review/review.service';
+import { NO_REVIEWER, ReviewService } from '../../feature/review/review.service';
+import { injectProjectOwner } from '../../feature/projects/project-owner';
+import { sameModelElsewhere } from '../../feature/tasks/authors';
+import { pullRequestWorkers } from '../../feature/tasks/task.api';
+import type { Worker } from '../../feature/tasks/worker';
+import { WorkerService } from '../../feature/tasks/worker.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 import { GithubColumnComponent } from './github-column.component';
 import { PullReviewsComponent } from './pull-reviews.component';
@@ -41,11 +46,26 @@ import { PullReviewsComponent } from './pull-reviews.component';
 						@if (status(); as current) {
 							<span class="app-badge" [class.app-badge--success]="current === 'passed'" role="status">{{ labels[current] | tr }}</span>
 						}
-						<app-agent-select [key]="reviewer" [projectId]="projectId()" [remote]="true" [label]="'Agent for reviews' | tr" />
+						<app-agent-select [key]="reviewer" [projectId]="projectId()" [remote]="true" [strict]="true" [authors]="authors() ?? []" [label]="'Agent for reviews' | tr" />
 						<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="status() === 'reviewing'" (wClick)="codeReview(item)">
 							{{ (status() && status() !== 'reviewing' ? 'Review again' : 'Code review') | tr }}
 						</button>
 					</div>
+					@if (authors(); as list) {
+						<p class="mt-2 break-words text-sm text-[var(--c-text-muted)]">
+							@if (list.length) {
+								{{ 'Done by' | tr }}: {{ authorNames() }}
+							} @else {
+								{{ 'Author unknown: no task is linked to this pull request.' | tr }}
+							}
+						</p>
+						@if (sameModel()) {
+							<p class="mt-2 text-sm" role="status">{{ 'The same model wrote this. It may miss its own mistakes.' | tr }}</p>
+						}
+					}
+					@if (refusal(); as text) {
+						<p class="app-alert mt-2" role="alert">{{ text | tr }}</p>
+					}
 					@if (noDevice() && hasDevices()) {
 						<p class="mt-2 text-sm">{{ 'Choose the agent for reviews above.' | tr }}</p>
 					} @else if (noDevice()) {
@@ -93,6 +113,7 @@ export class ProjectPullComponent {
 	protected readonly projectId = toSignal(inject(ActivatedRoute).parent!.paramMap.pipe(map((params) => params.get('id') ?? '')), { initialValue: '' });
 	private readonly _reviews = inject(ReviewService);
 	private readonly _agents = inject(ProjectAgentsService);
+	private readonly _workers = inject(WorkerService);
 	protected readonly labels = REVIEW_LABELS;
 	protected readonly reviewer = REVIEWER;
 	protected readonly repository = computed(() => `${this.owner()}/${this.name()}`);
@@ -117,25 +138,57 @@ export class ProjectPullComponent {
 
 		return parseSharedId(id) ? (this._remote.agent(id)?.name ?? '…') : '';
 	});
+	private readonly _owner = injectProjectOwner(this.projectId);
+	private readonly _authors = resource({
+		params: () => {
+			const url = this.pull()?.url;
+
+			return url && this._owner.key() ? { url, key: this._owner.key() } : undefined;
+		},
+		loader: ({ params }) => this._workersOf(params.url),
+	});
+	/** Who did this work; undefined until that is known. */
+	protected readonly authors = computed(() => (this._authors.hasValue() ? this._authors.value() : undefined));
+	protected readonly authorNames = computed(() => [...new Set((this.authors() ?? []).map((author) => `${author.agent}, ${author.device}`))].join('; '));
+	protected readonly sameModel = computed(() => {
+		const reviewer = this._workers.chosen(REVIEWER);
+
+		return !!reviewer && sameModelElsewhere(this.authors() ?? [], reviewer);
+	});
+	/** Why the review did not start. */
+	protected readonly refusal = signal('');
 	/** The review found no agent. */
 	protected readonly noDevice = signal(false);
 
 	constructor() {
-		// The router keeps this page when another pull request is opened.
+		// The router keeps this page when another pull request is opened. Another reviewer needs no old refusal.
 		effect(() => {
+			this._agents.chosen(REVIEWER);
 			this.repository();
 			this.number();
-			untracked(() => this.noDevice.set(false));
+			untracked(() => {
+				this.noDevice.set(false);
+				this.refusal.set('');
+			});
 		});
 	}
 
 	protected async codeReview(pull: PullRequest): Promise<void> {
 		this.noDevice.set(false);
+		this.refusal.set('');
 
-		const started = await this._reviews.start(pull);
+		// Asked again at the start: a task may have been linked since the page opened.
+		// In the project of the click, also when the person opens another project meanwhile.
+		const [owner, projectId] = [this._owner.owner(), this.projectId()];
+		const reason = await this._reviews.start(pull, () => this._workersOf(pull.url, owner, projectId), owner);
 
 		if (this.pull()?.url === pull.url) {
-			this.noDevice.set(!started);
+			this.noDevice.set(reason === NO_REVIEWER);
+			this.refusal.set(reason === NO_REVIEWER ? '' : reason);
 		}
+	}
+
+	private _workersOf(url: string, owner = this._owner.owner(), projectId = this.projectId()): Promise<Worker[]> {
+		return owner ? pullRequestWorkers(owner, projectId, url) : Promise.reject(new Error('The project is not known.'));
 	}
 }

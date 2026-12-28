@@ -1,4 +1,5 @@
 import type { AgentClient } from '@wawjs/ai-client';
+import type { Worker } from '../tasks/worker';
 
 /** A pull request with no record is simply not reviewed. */
 export type ReviewStatus = 'reviewing' | 'passed' | 'changes' | 'done' | 'failed' | 'outdated';
@@ -11,6 +12,8 @@ export interface Review {
 	earlier?: string[];
 	/** The shared model that reviewed and whose computer it runs on; missing when it was an agent of the person's own. */
 	by?: string;
+	/** The LLM and the device that reviewed; missing for reviews from before 2026-12-28. */
+	worker?: Worker;
 	/** The commit that was reviewed; a newer one makes the review outdated. */
 	headSha: string;
 }

@@ -1,7 +1,8 @@
 import { environment } from '../../../environments/environment';
 import { getDb } from '../auth/firebase';
 import type { ProjectOwner } from '../projects/account-projects.api';
-import { toTask, type AgentTask, type TaskDraft } from './task.model';
+import { toTask, toWorker, type AgentTask, type TaskDraft } from './task.model';
+import type { Worker } from './worker';
 
 const _modules = () => Promise.all([import('firebase/firestore'), getDb()]);
 
@@ -69,4 +70,12 @@ export async function deleteTask(owner: ProjectOwner, projectId: string, issue: 
 	const [[{ deleteDoc, doc }], tasks] = await Promise.all([_modules(), _tasks(owner, projectId, issue)]);
 
 	await deleteDoc(doc(tasks, id));
+}
+
+/** Everybody who did a task of this pull request. There is no list by pull request, so each issue is asked. */
+export async function pullRequestWorkers(owner: ProjectOwner, projectId: string, pullUrl: string): Promise<Worker[]> {
+	const [[{ collection, getDocs, query, where }], issues] = await Promise.all([_modules(), _issues(owner, projectId)]);
+	const found = await Promise.all((await getDocs(issues)).docs.map((issue) => getDocs(query(collection(issue.ref, 'tasks'), where('pullUrl', '==', pullUrl)))));
+
+	return found.flatMap((tasks) => tasks.docs.map((task) => toWorker(task.data()['worker']))).filter((worker) => worker !== null);
 }
