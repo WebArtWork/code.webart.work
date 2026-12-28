@@ -6,6 +6,7 @@ import { LanguageService } from '@wawjs/ngx-translate';
 import { AttachComponent } from '../../feature/attach/attach.component';
 import { AttachService } from '../../feature/attach/attach.service';
 import { PreviewService } from '../../feature/preview/preview.service';
+import { SessionTitleComponent } from '../../feature/session-names/session-title.component';
 import { activityOf, whenLabel } from '../../feature/shell/shell.model';
 import { ShellService } from '../../feature/shell/shell.service';
 import { FirstMessageService } from '../../feature/tasks/first-message.service';
@@ -16,18 +17,12 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
  * it: the agent and its model, the session, what the agent did, and what it may do.
  */
 @Component({
-	imports: [AiChatComponent, AttachComponent, RouterLink, TrPipe],
+	imports: [AiChatComponent, AttachComponent, RouterLink, SessionTitleComponent, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<section class="flex min-w-0 flex-1 flex-col">
 			<header class="flex shrink-0 items-center gap-2 border-b border-[var(--c-border)] px-4 py-2">
-				<h1 class="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--c-text-strong)]">
-					@if (title(); as text) {
-						{{ text }}
-					} @else {
-						{{ 'Untitled session' | tr }}
-					}
-				</h1>
+				<app-session-title [sessionId]="id()" [title]="title() ?? ''" [agent]="info()?.agent?.name ?? ''" />
 				<button
 					class="theme-interactive theme-focus inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
 					[attr.aria-label]="(panel() ? 'Hide details' : 'Show details') | tr"
@@ -243,7 +238,7 @@ export class SessionComponent {
 	protected readonly session = signal<Session | null>(null);
 	/** The agent has no such session: it was deleted, maybe on another device, or the link is old. */
 	protected readonly missing = signal(false);
-	/** The sidebar's list knows a new name first: a session is renamed there. */
+	/** The agent's own name for it. The sidebar's list knows a new one first. */
 	protected readonly title = computed(() => this.shell.sessions().find((item) => item.id === this.id())?.title ?? this.session()?.title ?? null);
 	protected readonly activity = computed(() => activityOf(this.session()));
 	protected readonly projectName = computed(() => {

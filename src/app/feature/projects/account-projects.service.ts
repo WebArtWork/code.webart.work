@@ -2,7 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { computed, effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
 import { OrganizationsService } from '../organizations/organizations.service';
-import { addProject, addProjectSession, changeRepositories, deleteProject, renameProject, watchProjects, type ProjectOwner } from './account-projects.api';
+import { addProject, addProjectSession, changeRepositories, deleteProject, nameProjectSession, renameProject, watchProjects, type ProjectOwner } from './account-projects.api';
 import { cleanProjectName, type AccountProject } from './account-projects.utils';
 
 const LOAD_ERROR = 'Projects could not be loaded. Check the connection and reload.';
@@ -95,6 +95,16 @@ export class AccountProjectsService {
 		}
 
 		await addProjectSession(project.orgId ? { orgId: project.orgId } : { uid }, id, sessionId);
+	}
+
+	async nameSession(project: AccountProject, sessionId: string, name: string): Promise<void> {
+		const uid = this._auth.account()?.uid;
+
+		if (!uid) {
+			throw new Error('Sign in first.');
+		}
+
+		await nameProjectSession(project.orgId ? { orgId: project.orgId } : { uid }, project.id, sessionId, name);
 	}
 
 	addRepositories(id: string, repositories: readonly string[]): Promise<void> {

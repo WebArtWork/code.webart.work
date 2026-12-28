@@ -2,7 +2,6 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { AgentSelectComponent } from '../../feature/choice/agent-select.component';
 import { ProjectRepositoriesService } from '../../feature/projects/project-repositories.service';
 import { openPullRequests, type PullRequest } from '../../feature/github/github.api';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
@@ -11,6 +10,7 @@ import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
 import type { Machine, RelaySessionInfo } from '../../feature/relay/relay.model';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { ReviewService } from '../../feature/review/review.service';
+import { SessionNamesService } from '../../feature/session-names/session-names.service';
 import { SessionPrefsService } from '../../feature/shell/session-prefs.service';
 import { ShellService } from '../../feature/shell/shell.service';
 import { resizableSize } from '../../shared/resizer/resizable-size';
@@ -26,7 +26,7 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
  * A second column comes with an open session, pull request or issue; a narrow screen shows one of the two.
  */
 @Component({
-	imports: [AgentSelectComponent, ProjectIssuesComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
+	imports: [ProjectIssuesComponent, ResizerComponent, RouterLink, RouterLinkActive, RouterOutlet, TrPipe],
 	host: { class: 'flex min-h-0 flex-1' },
 	template: `
 		<div
@@ -56,14 +56,13 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
 				<section class="app-card mt-4 p-5">
 					<div class="flex items-center gap-2">
 						<h2 class="min-w-0 flex-1 text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Sessions' | tr }}</h2>
-						<app-agent-select [key]="item.id" [projectId]="item.id" [remote]="true" [label]="'Agent for new sessions' | tr" />
 						<a class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" [routerLink]="['/project', item.id, 'session']" [attr.aria-label]="'New session' | tr">
 							<span class="material-symbols-outlined text-[20px]" aria-hidden="true">add</span>
 						</a>
 					</div>
 					@for (session of sessions(); track session.id) {
 						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="session.deviceId ? ['/project', item.id, 'remote', session.deviceId, session.id] : ['/project', item.id, 'session', session.id]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
-							<span class="min-w-0 flex-1 truncate">{{ session.title || ('Untitled session' | tr) }}</span>
+							<span class="min-w-0 flex-1 truncate">{{ names.name(session.id) || session.title || ('Untitled session' | tr) }}</span>
 							@if (session.agent) {
 								<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ session.agent }}</span>
 							}
@@ -167,6 +166,7 @@ export class ProjectComponent {
 
 	protected readonly account = inject(AccountProjectsService);
 	protected readonly prefs = inject(SessionPrefsService);
+	protected readonly names = inject(SessionNamesService);
 	protected readonly projectPin = projectPin;
 	private readonly _route = inject(ActivatedRoute);
 	/** A signal, as the router keeps this page when another project is opened. */

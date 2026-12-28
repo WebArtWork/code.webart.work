@@ -4,16 +4,17 @@ import { compactInput } from '@wawjs/ai-client';
 import { commandOutcome, isOnline, MAX_PROMPT, transcriptFromLog, turnRunning, visibleItems, type LogEntry } from '../../feature/relay/relay.model';
 import { MAX_SHARED_PROMPT, parseSharedId } from '../../feature/relay/relay.shared';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
+import { SessionTitleComponent } from '../../feature/session-names/session-title.component';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /** A session that runs on another device: its log arrives live, a prompt goes back as a command. */
 @Component({
-	imports: [RouterLink, TrPipe],
+	imports: [RouterLink, SessionTitleComponent, TrPipe],
 	host: { '[class]': "column() ? 'flex min-h-0 flex-1 flex-col' : ''" },
 	template: `
 		@if (column()) {
 			<header class="flex shrink-0 items-center gap-1 border-b border-[var(--c-border)] px-4 py-2">
-				<p class="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--c-text-strong)]">{{ deviceLabel() }}</p>
+				<app-session-title [sessionId]="sessionId()" [title]="title()" [agent]="deviceLabel()" />
 				<!-- Back to the project alone; a narrow screen has its own link above. -->
 				<a class="theme-interactive theme-focus inline-flex h-10 w-10 items-center justify-center rounded-xl max-lg:hidden" routerLink="../../.." [attr.aria-label]="'Close' | tr">
 					<span class="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
@@ -150,6 +151,8 @@ export class RemoteSessionComponent {
 	protected readonly max = computed(() => (this.shared() ? MAX_SHARED_PROMPT : MAX_PROMPT));
 	protected readonly compact = compactInput;
 	protected readonly entries = signal<LogEntry[]>([]);
+	/** The start of the first prompt, as the device calls the session. */
+	protected readonly title = signal('');
 	protected readonly loaded = signal(false);
 	protected readonly draft = signal('');
 	protected readonly sending = signal(false);
@@ -180,6 +183,7 @@ export class RemoteSessionComponent {
 			untracked(() => {
 				this._dropCommands();
 				this.entries.set([]);
+				this.title.set('');
 				this.loaded.set(false);
 				this.answered.set(new Set());
 				this.draft.set('');
@@ -187,6 +191,7 @@ export class RemoteSessionComponent {
 				this.failure.set('');
 				this.notice.set('');
 				onCleanup(this._watch(deviceId, sessionId));
+				onCleanup(this._watchTitle(deviceId, sessionId));
 			});
 		});
 	}
@@ -317,6 +322,21 @@ export class RemoteSessionComponent {
 		} else {
 			this._commandStops.add(stop);
 		}
+	}
+
+	private _watchTitle(deviceId: string, sessionId: string): () => void {
+		let stop: (() => void) | undefined;
+		let over = false;
+
+		this._remote
+			.store()
+			.watchSessions(deviceId, (list) => !over && this.title.set(list.find((item) => item.id === sessionId)?.title ?? ''), console.error, [sessionId])
+			.then((unsubscribe) => (over ? unsubscribe() : (stop = unsubscribe)), console.error);
+
+		return () => {
+			over = true;
+			stop?.();
+		};
 	}
 
 	/** Shows the log of one session until the returned function is called. */

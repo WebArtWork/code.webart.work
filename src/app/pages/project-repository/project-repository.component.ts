@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { ButtonDirective } from '@wawjs/ngx-ui';
-import { GithubMemoryService } from '../../feature/github/github-memory.service';
+import { GithubAccountsService } from '../../feature/github/github-accounts.service';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { ProjectRepositoriesService } from '../../feature/projects/project-repositories.service';
 import { findAccount, GithubError, searchRepositories, type Repository } from '../../feature/github/github.api';
@@ -20,7 +20,7 @@ const SEARCH_DELAY_MS = 500;
 
 			<section class="app-card flex min-w-0 flex-col gap-4 p-5">
 				@if (ofOrganization()) {
-					<p class="text-sm">{{ 'All members of the organization see the repositories of this project.' | tr }}</p>
+					<p class="text-sm">{{ 'All members of the organization see these GitHub organizations and the repositories of this project.' | tr }}</p>
 				}
 				@if (saved.error(id); as text) {
 					<p class="text-sm text-red-600" role="alert">{{ text | tr }}</p>
@@ -28,21 +28,29 @@ const SEARCH_DELAY_MS = 500;
 				<div>
 					<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Organizations' | tr }}</h2>
 					<ul class="mt-2" role="list">
-						@for (account of memory.accounts(); track account) {
+						@for (account of accounts(); track account) {
 							<li class="flex min-h-11 items-center gap-2">
 								<span class="min-w-0 flex-1 truncate font-medium text-[var(--c-text-strong)]">{{ account }}</span>
-								<button class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" (click)="memory.removeAccount(account)" [attr.aria-label]="('Remove' | tr) + ' ' + account" type="button">
+								<button class="theme-interactive theme-focus inline-flex h-11 w-11 items-center justify-center rounded-full" (click)="removeAccount(account)" [attr.aria-label]="('Remove' | tr) + ' ' + account" type="button">
 									<span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
 								</button>
 							</li>
 						}
 					</ul>
+					@if (mine().length) {
+						<p class="mt-2 text-sm">{{ 'From your profile. Add one to share it with the members:' | tr }}</p>
+						<div class="mt-2 flex flex-wrap gap-2">
+							@for (account of mine(); track account) {
+								<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [attr.aria-label]="('Add' | tr) + ' ' + account" (wClick)="share(account)">{{ account }}</button>
+							}
+						</div>
+					}
 					<form class="mt-2 flex gap-2" (submit)="addAccount($event, accountInput)">
 						<input #accountInput class="field theme-focus" [attr.aria-label]="'Organization or profile' | tr" [placeholder]="'Organization or profile' | tr" autocomplete="off" />
 						<button wbutton [loading]="adding()" [isMultipleClicksAllowed]="true">{{ 'Add' | tr }}</button>
 					</form>
-					@if (accountError()) {
-						<p class="mt-2 text-sm text-red-600" role="alert">{{ accountError() | tr }}</p>
+					@if (accountError() || github.error(); as text) {
+						<p class="mt-2 text-sm text-red-600" role="alert">{{ text | tr }}</p>
 					}
 				</div>
 
@@ -58,7 +66,7 @@ const SEARCH_DELAY_MS = 500;
 				</div>
 			</section>
 
-			@if (memory.accounts().length) {
+			@if (accounts().length) {
 				<section class="app-card min-w-0 p-5">
 					<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Repositories' | tr }}</h2>
 
@@ -114,10 +122,19 @@ export class ProjectRepositoryComponent {
 	/** Only the answer to the latest search is shown. */
 	private _search = 0;
 
-	protected readonly memory = inject(GithubMemoryService);
+	protected readonly github = inject(GithubAccountsService);
 	protected readonly saved = inject(ProjectRepositoriesService);
 	private readonly _projects = inject(AccountProjectsService);
-	protected readonly ofOrganization = computed(() => !!this._projects.projects()?.find((item) => item.id === this.id)?.orgId);
+	private readonly _project = computed(() => this._projects.projects()?.find((item) => item.id === this.id));
+	protected readonly ofOrganization = computed(() => !!this._project()?.orgId);
+	/** Nothing until it is known whose project it is. */
+	protected readonly accounts = computed(() => (this._project() ? this.github.list(this._project()!.orgId ?? '') : []));
+	/** Those of the person that this organization does not have. */
+	protected readonly mine = computed(() => {
+		const known = new Set(this.accounts().map((item) => item.toLowerCase()));
+
+		return this.ofOrganization() ? this.github.list('').filter((item) => !known.has(item.toLowerCase())) : [];
+	});
 	protected readonly text = signal('');
 	protected readonly found = signal<Repository[]>([]);
 	protected readonly searching = signal(false);
@@ -126,9 +143,12 @@ export class ProjectRepositoryComponent {
 	protected readonly accountError = signal('');
 	protected readonly linkMessage = signal('');
 	protected readonly added = computed(() => new Set(this.saved.list(this.id).map((item) => item.toLowerCase())));
-	private readonly _accounts = computed(() => this.memory.accounts().join(' '));
+	private readonly _accounts = computed(() => this.accounts().join(' '));
 
 	constructor() {
+		effect(() => {
+			void this.github.copy();
+		});
 		effect(() => {
 			const accounts = this._accounts();
 			const text = this.text();
@@ -141,7 +161,13 @@ export class ProjectRepositoryComponent {
 	protected async addAccount(event: Event, input: HTMLInputElement): Promise<void> {
 		event.preventDefault();
 
-		const name = parseAccount(input.value);
+		const typed = input.value;
+		const name = parseAccount(typed);
+		const project = this._project();
+
+		if (!project) {
+			return;
+		}
 
 		if (!name) {
 			this.accountError.set('Enter a GitHub name.');
@@ -151,20 +177,30 @@ export class ProjectRepositoryComponent {
 		this.accountError.set('');
 
 		// Already in the list, however it is written: nothing to ask GitHub.
-		if (this.memory.accounts().some((item) => item.toLowerCase() === name.toLowerCase())) {
+		if (this.accounts().some((item) => item.toLowerCase() === name.toLowerCase())) {
 			input.value = '';
 			return;
 		}
 
 		this.adding.set(true);
 		try {
-			this.memory.addAccount(await findAccount(name));
-			input.value = '';
+			// The next name may be typed already.
+			if ((await this.github.add(project.orgId ?? '', await findAccount(name))) && input.value === typed) {
+				input.value = '';
+			}
 		} catch (error) {
 			this.accountError.set(error instanceof GithubError ? error.message : 'GitHub did not answer. Try again.');
 		} finally {
 			this.adding.set(false);
 		}
+	}
+
+	protected share(name: string): void {
+		void this.github.add(this._project()?.orgId ?? '', name);
+	}
+
+	protected removeAccount(name: string): void {
+		void this.github.remove(this._project()?.orgId ?? '', name);
 	}
 
 	protected async addLink(event: Event, input: HTMLInputElement): Promise<void> {

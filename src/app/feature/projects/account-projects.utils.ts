@@ -1,12 +1,15 @@
 import { parseRepository } from '../github/github.utils';
 
 export const PROJECT_NAME_MAX = 80;
+export const SESSION_NAME_MAX = 120;
 
 export interface AccountProject {
 	id: string;
 	name: string;
 	/** The sessions started from this project, on any device. */
 	sessionIds: string[];
+	/** The names people gave its sessions, by the session's id. */
+	sessionNames?: Record<string, string>;
 	/** Its GitHub repositories, as "owner/name". */
 	repositories: string[];
 	/** The organization that shares it; a project without one is the account's own. */
@@ -20,9 +23,11 @@ export function cleanProjectName(name: string): string {
 	return name.trim().slice(0, PROJECT_NAME_MAX).trim();
 }
 
+export const cleanSessionName = (name: string): string => name.trim().slice(0, SESSION_NAME_MAX).trim();
+
 /** Reads a saved project document; null when it has no name. */
 export function toAccountProject(id: string, data: unknown): AccountProject | null {
-	const { name, sessionIds, repositories } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+	const { name, sessionIds, sessionNames, repositories } = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
 
 	if (typeof name !== 'string' || !name) {
 		return null;
@@ -32,6 +37,9 @@ export function toAccountProject(id: string, data: unknown): AccountProject | nu
 		id,
 		name,
 		sessionIds: Array.isArray(sessionIds) ? sessionIds.filter((item) => typeof item === 'string') : [],
+		...(sessionNames && typeof sessionNames === 'object'
+			? { sessionNames: Object.fromEntries(Object.entries(sessionNames).flatMap(([session, value]) => (typeof value === 'string' && cleanSessionName(value) ? [[session, cleanSessionName(value)]] : []))) }
+			: {}),
 		repositories: Array.isArray(repositories) ? repositories.filter((item) => typeof item === 'string' && !!item && parseRepository(item) === item) : [],
 	};
 }

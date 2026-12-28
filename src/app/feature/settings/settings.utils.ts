@@ -6,7 +6,7 @@ export function parseSettings(data: unknown, languages: readonly string[]): Acco
 		return {};
 	}
 
-	const { theme, language } = data as Record<string, unknown>;
+	const { theme, language, githubAccounts } = data as Record<string, unknown>;
 	const settings: AccountSettings = {};
 
 	if (theme === 'light' || theme === 'dark') {
@@ -14,6 +14,9 @@ export function parseSettings(data: unknown, languages: readonly string[]): Acco
 	}
 	if (typeof language === 'string' && languages.includes(language)) {
 		settings.language = language;
+	}
+	if (Array.isArray(githubAccounts)) {
+		settings.githubAccounts = githubAccounts.filter((item) => typeof item === 'string' && !!item);
 	}
 
 	return settings;

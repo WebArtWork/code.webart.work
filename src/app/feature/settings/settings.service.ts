@@ -1,5 +1,5 @@
 import { isPlatformBrowser } from '@angular/common';
-import { effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
+import { computed, effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
 import { LanguageService, TranslateService } from '@wawjs/ngx-translate';
 import { ThemeService } from '@wawjs/ngx-ui';
 import { environment } from '../../../environments/environment';
@@ -26,6 +26,8 @@ export class SettingsService {
 	private readonly _isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 	/** The account's settings; null until the first snapshot of the signed-in account arrives. */
 	private readonly _remote = signal<AccountSettings | null>(null);
+	/** Those saved in the profile; null until it has been read. */
+	readonly githubAccounts = computed(() => (this._remote() ? (this._remote()!.githubAccounts ?? []) : null));
 	private _stop: (() => void) | null = null;
 	private _firstLoad: (() => void) | null = null;
 

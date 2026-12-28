@@ -5,6 +5,8 @@ export interface Organization {
 	ownerEmail: string;
 	/** Emails of everyone in it, the owner included. */
 	members: string[];
+	/** The GitHub organizations and profiles whose repositories are offered for its projects. */
+	githubAccounts: string[];
 }
 
 export const NAME_LIMIT = 80;
@@ -22,13 +24,15 @@ export function cleanEmail(value: string): string {
 }
 
 export function toOrganization(id: string, data: Record<string, unknown>): Organization | null {
-	const { name, ownerUid, ownerEmail, members } = data;
+	const { name, ownerUid, ownerEmail, members, githubAccounts } = data;
 
 	if (typeof name !== 'string' || typeof ownerUid !== 'string' || typeof ownerEmail !== 'string' || !Array.isArray(members)) {
 		return null;
 	}
 
-	return { id, name, ownerUid, ownerEmail, members: members.filter((item): item is string => typeof item === 'string') };
+	const texts = (list: unknown[]) => list.filter((item): item is string => typeof item === 'string' && !!item);
+
+	return { id, name, ownerUid, ownerEmail, members: texts(members), githubAccounts: Array.isArray(githubAccounts) ? texts(githubAccounts) : [] };
 }
 
 /** A computer a member shares with an organization: its local models, never their Codex, Claude and Grok accounts. */
