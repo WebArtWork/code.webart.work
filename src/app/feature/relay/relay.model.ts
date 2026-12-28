@@ -1,5 +1,6 @@
 import { addUserMessage, applyEvent, emptyTranscript } from '@wawjs/ai-client';
 import type { Event, Transcript } from '@wawjs/ai-client';
+import { textHash } from '../saved-agents/saved-agents.utils';
 
 /**
  * Remote launch through Firestore. A computer that runs an agent (the host) lists itself as a device and
@@ -149,20 +150,21 @@ export function groupMachines(devices: readonly RelayDevice[], ownId: string, no
 	return [...machines.values()].sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
 }
 
-/** Starts the made-up id of a computer that only this app knows by its address. */
+/** Starts the id of a computer that is known only by its address. */
 const OTHER_COMPUTER = 'host-';
-
-export const newComputerId = () => newId(OTHER_COMPUTER);
 
 /** True for a computer with waw-code-device on it: that has an id of its own. */
 export const hasDevicePackage = (machineId: string | undefined) => !!machineId && !machineId.startsWith(OTHER_COMPUTER);
 
-/** The host of an agent's address when it is another computer; empty for this one. */
-export function otherHost(url: string): string {
+/**
+ * The id of the other computer that an agent's address points to; empty for this one. A hash of its host: the same in
+ * every browser and for every member, so who did a task is known everywhere, without the address itself.
+ */
+export function otherComputer(url: string): string {
 	try {
 		const { hostname } = new URL(url);
 
-		return ['127.0.0.1', 'localhost', '[::1]'].includes(hostname) ? '' : hostname;
+		return ['127.0.0.1', 'localhost', '[::1]'].includes(hostname) ? '' : OTHER_COMPUTER + textHash(hostname);
 	} catch {
 		return '';
 	}

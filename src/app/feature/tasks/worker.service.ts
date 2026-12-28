@@ -2,6 +2,7 @@ import { inject, Service } from '@angular/core';
 import { AiAgentStore } from '@wawjs/ai-ngx';
 import { DeviceService } from '../device/device.service';
 import { RelayHostService } from '../relay/relay.host.service';
+import { otherComputer } from '../relay/relay.model';
 import { RelayRemoteService } from '../relay/relay.remote.service';
 import { placeOfDirect, placeOfRemote, workerOf, type Worker } from './worker';
 
@@ -23,7 +24,7 @@ export class WorkerService {
 				name,
 				model,
 				device: state && { id: state.id, name: state.name, agents: [...state.accounts, ...state.agents] },
-				app: { id: this._host.computerOf(url) || this._host.deviceId(), name: this._host.deviceName() },
+				app: { id: otherComputer(url) || this._host.deviceId(), name: this._host.deviceName() },
 			}),
 		);
 	}
