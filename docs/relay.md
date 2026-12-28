@@ -52,7 +52,7 @@ refuses everything the agent asks for. Allowing still needs the setting on the d
 ## Models shared with an organization
 
 A member can share the local models of a computer with `@wawjs/waw-code-device` (`waw-code-device share`, or
-**Share the local models of** on the organization's page). It uses the same documents in another place:
+**Share models** on the organization's page). It uses the same documents in another place:
 `agentApps/{app}/orgs/{orgId}/devices/{uid}_{deviceId}` with `commands` and `sessions/{id}/log` below it.
 
 - The device document has `shareModels: true` and in `agents` the models that are ready. The computer updates both the

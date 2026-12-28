@@ -487,7 +487,7 @@
 	"wawCode uses the model by itself. Several people can use it when you share the device with an organization.": "wawCode сам користується цією моделлю. Щоб нею користувалися й інші, поділіться пристроєм з організацією.",
 	"Members can use the local models of a computer shared here. Codex, Claude and Grok accounts, files and sessions stay with its owner.": "Учасники можуть користуватися локальними моделями комп’ютера, яким тут поділилися. Акаунти Codex, Claude і Grok, файли й сесії лишаються тільки у власника.",
 	"No devices are shared yet.": "Пристроями ще ніхто не поділився.",
-	"Share the local models of": "Поділитися локальними моделями:",
+	"Share models:": "Поділитися моделями:",
 	"Nothing is shared from it": "З нього нічого не доступно",
 	"No local model is ready on it": "На ньому ще немає готової локальної моделі",
 	"This model runs on the computer of another member, who can read this session. It has no files, commands or internet.": "Ця модель працює на комп’ютері іншого учасника, і він може прочитати цю сесію. Вона не має доступу до файлів, команд та інтернету.",
