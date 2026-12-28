@@ -173,12 +173,16 @@ export class ReviewService {
 		const client = other ?? ((await this._start.connect()) ? this._agent.client() : null);
 
 		const url = chosen?.url ?? this._agent.connection()?.url;
+		const own = this._agent.info();
 
 		if (!client || !url) {
 			return NO_REVIEWER;
 		}
 
-		const info = other ? await other.info() : this._agent.info();
+		// Without a choice too: which computer and account the connected agent is.
+		await this._agents.known();
+
+		const info = other ? await other.info() : own;
 		const model = other ? '' : this._choice.model();
 
 		return {
