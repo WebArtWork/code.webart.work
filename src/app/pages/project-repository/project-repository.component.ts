@@ -22,8 +22,8 @@ const SEARCH_DELAY_MS = 500;
 				@if (ofOrganization()) {
 					<p class="text-sm">{{ 'All members of the organization see the repositories of this project.' | tr }}</p>
 				}
-				@if (saved.error()) {
-					<p class="text-sm text-red-600" role="alert">{{ saved.error() | tr }}</p>
+				@if (saved.error(id); as text) {
+					<p class="text-sm text-red-600" role="alert">{{ text | tr }}</p>
 				}
 				<div>
 					<h2 class="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Organizations' | tr }}</h2>
@@ -109,7 +109,7 @@ const SEARCH_DELAY_MS = 500;
 	`,
 })
 export class ProjectRepositoryComponent {
-	private readonly _id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+	protected readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 	private _timer?: ReturnType<typeof setTimeout>;
 	/** Only the answer to the latest search is shown. */
 	private _search = 0;
@@ -117,7 +117,7 @@ export class ProjectRepositoryComponent {
 	protected readonly memory = inject(GithubMemoryService);
 	protected readonly saved = inject(ProjectRepositoriesService);
 	private readonly _projects = inject(AccountProjectsService);
-	protected readonly ofOrganization = computed(() => !!this._projects.projects()?.find((item) => item.id === this._id)?.orgId);
+	protected readonly ofOrganization = computed(() => !!this._projects.projects()?.find((item) => item.id === this.id)?.orgId);
 	protected readonly text = signal('');
 	protected readonly found = signal<Repository[]>([]);
 	protected readonly searching = signal(false);
@@ -125,7 +125,7 @@ export class ProjectRepositoryComponent {
 	protected readonly adding = signal(false);
 	protected readonly accountError = signal('');
 	protected readonly linkMessage = signal('');
-	protected readonly added = computed(() => new Set(this.saved.list(this._id).map((item) => item.toLowerCase())));
+	protected readonly added = computed(() => new Set(this.saved.list(this.id).map((item) => item.toLowerCase())));
 	private readonly _accounts = computed(() => this.memory.accounts().join(' '));
 
 	constructor() {
@@ -170,7 +170,8 @@ export class ProjectRepositoryComponent {
 	protected async addLink(event: Event, input: HTMLInputElement): Promise<void> {
 		event.preventDefault();
 
-		const repository = parseRepository(input.value);
+		const typed = input.value;
+		const repository = parseRepository(typed);
 
 		if (!repository) {
 			this.linkMessage.set('Paste a GitHub repository link.');
@@ -179,14 +180,18 @@ export class ProjectRepositoryComponent {
 
 		this.linkMessage.set('');
 
-		if (await this.saved.add(this._id, repository)) {
+		if (await this.saved.add(this.id, repository)) {
 			this.linkMessage.set('Added');
-			input.value = '';
+
+			// The next link may be typed already.
+			if (input.value === typed) {
+				input.value = '';
+			}
 		}
 	}
 
 	protected add(repository: string): void {
-		void this.saved.add(this._id, repository);
+		void this.saved.add(this.id, repository);
 	}
 
 	private _plan(accounts: string[], text: string): void {

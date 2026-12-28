@@ -11,19 +11,23 @@ export class ProjectRepositoriesService {
 	/** The copies on their way, by project. */
 	private readonly _copying = new Map<string, Promise<void>>();
 	private readonly _byProject = computed(
-		() => new Map((this._projects.projects() ?? []).map(({ id, repositories }) => [id, [...repositories, ...missingRepositories(repositories, this._memory.repositories(id))]])),
+		() => new Map((this._projects.projects() ?? []).map(({ id, repositories }) => [id, missingRepositories([], [...repositories, ...this._memory.repositories(id)])])),
 	);
-	/** Why the last change was not saved. */
-	readonly error = signal('');
+	private readonly _failed = signal('');
 
 	/** Also those that only this device knows, until they are copied into the project. */
 	list(projectId: string): string[] {
 		return this._byProject().get(projectId) ?? [];
 	}
 
+	/** Why the last change of this project was not saved. */
+	error(projectId: string): string {
+		return this._failed() === projectId ? 'Could not save the repositories. Try again.' : '';
+	}
+
 	/** False when it was not saved. */
 	async add(projectId: string, repository: string): Promise<boolean> {
-		return !missingRepositories(this.list(projectId), [repository]).length || this._save(() => this._projects.addRepositories(projectId, [repository]));
+		return !missingRepositories(this._saved(projectId), [repository]).length || this._save(projectId, () => this._projects.addRepositories(projectId, [repository]));
 	}
 
 	async remove(projectId: string, repository: string): Promise<boolean> {
@@ -35,7 +39,10 @@ export class ProjectRepositoriesService {
 
 		await copying;
 
-		return (!copying && !this._saved(projectId).includes(repository)) || this._save(() => this._projects.removeRepository(projectId, repository));
+		// Two members may have added it at once, each in their own upper and lower case.
+		const spellings = this._saved(projectId).filter((item) => item.toLowerCase() === repository.toLowerCase());
+
+		return (!copying && !spellings.length) || this._save(projectId, () => this._projects.removeRepositories(projectId, [...new Set([repository, ...spellings])]));
 	}
 
 	/** Copies the repositories kept on this device by an earlier version into the project, once. */
@@ -73,15 +80,15 @@ export class ProjectRepositoriesService {
 		return this._projects.projects()?.find((item) => item.id === projectId)?.repositories ?? [];
 	}
 
-	private async _save(action: () => Promise<void>): Promise<boolean> {
-		this.error.set('');
+	private async _save(projectId: string, action: () => Promise<void>): Promise<boolean> {
+		this._failed.set('');
 		try {
 			await action();
 
 			return true;
 		} catch (error) {
 			console.error(error);
-			this.error.set('Could not save the repositories. Try again.');
+			this._failed.set(projectId);
 
 			return false;
 		}

@@ -29,7 +29,7 @@ export const realModel = (...names: (string | undefined)[]) => names.find((name)
 
 export function workerOf({ machineId, device, agent, model }: WorkerPlace): Worker {
 	// The relay shortens names: without the same here one agent would have two ids.
-	const name = agent.trim().slice(0, AGENT_MAX).trim();
+	const name = agent.slice(0, AGENT_MAX).trim();
 
 	return { id: cut(`${machineId}/${name}`).toLowerCase(), agent: name, model: cut(realModel(model)), device: cut(device) };
 }

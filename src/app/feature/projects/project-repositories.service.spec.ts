@@ -17,7 +17,7 @@ function setup(saved: string[], kept: string[]) {
 	const account = {
 		projects,
 		addRepositories: vi.fn(async (_id: string, added: string[]) => change((list) => [...list, ...added])),
-		removeRepository: vi.fn(async (_id: string, gone: string) => change((list) => list.filter((item) => item !== gone))),
+		removeRepositories: vi.fn(async (_id: string, gone: string[]) => change((list) => list.filter((item) => !gone.includes(item)))),
 	};
 	const forget = (_id: string, gone: readonly string[]) => local.update((list) => list.filter((item) => !gone.includes(item)));
 	const memory = { repositories: () => local(), forgetRepositories: forget, removeRepository: (id: string, gone: string) => forget(id, [gone]) };
@@ -76,6 +76,21 @@ describe('the repositories of a project', () => {
 		expect(service.list('p1')).toEqual(['o/two']);
 	});
 
+	it('shows one that two members wrote differently once, and removes both', async () => {
+		const { service, account } = setup(['Owner/One', 'owner/one', 'o/two'], []);
+
+		expect(service.list('p1')).toEqual(['Owner/One', 'o/two']);
+		await service.remove('p1', 'Owner/One');
+		expect(account.projects()[0].repositories).toEqual(['o/two']);
+	});
+
+	it('saves an added one that only this device knew', async () => {
+		const { service, account } = setup([], ['o/one']);
+
+		expect(await service.add('p1', 'o/one')).toBe(true);
+		expect(account.addRepositories).toHaveBeenCalledWith('p1', ['o/one']);
+	});
+
 	it('says when a change was not saved, and adds none twice', async () => {
 		const { service, account } = setup(['o/one'], []);
 		const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -84,7 +99,8 @@ describe('the repositories of a project', () => {
 		expect(account.addRepositories).not.toHaveBeenCalled();
 		account.addRepositories.mockRejectedValueOnce(new Error('refused'));
 		expect(await service.add('p1', 'o/two')).toBe(false);
-		expect(service.error()).not.toBe('');
+		expect(service.error('p2')).toBe('');
+		expect(service.error('p1')).not.toBe('');
 		log.mockRestore();
 	});
 });

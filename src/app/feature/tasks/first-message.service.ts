@@ -12,17 +12,17 @@ const KEY = `${environment.appId}.first.`;
  */
 @Service()
 export class FirstMessageService {
-	/** Also in the storage of this device: a reload before the chat has opened must not lose the text. */
+	/** Only what could not be stored: the storage of this device survives a reload, and another tab that sends a text removes it there. */
 	private readonly _held = new Map<string, string>();
 	private readonly _sending = new Set<string>();
 
 	hold(sessionId: string, text: string): void {
-		this._held.set(sessionId, text);
-
 		try {
 			localStorage.setItem(KEY + sessionId, text);
+			this._held.delete(sessionId);
 		} catch {
 			// Private mode or a full storage: the text lasts until the page closes.
+			this._held.set(sessionId, text);
 		}
 	}
 

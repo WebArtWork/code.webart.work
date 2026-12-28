@@ -155,9 +155,9 @@ export class ProjectPullComponent {
 		params: () => {
 			const url = this.pull()?.url;
 
-			return url && this._owner.key() ? { url, key: this._owner.key() } : undefined;
+			return url && this._owner.key() ? { url, key: this._owner.key(), projectId: this.projectId() } : undefined;
 		},
-		loader: ({ params }) => this._workersOf(params.url),
+		loader: ({ params }) => this._workersOf(params.url, this._owner.owner(), params.projectId),
 	});
 	/** Who did this work; undefined until that is known. */
 	protected readonly authors = computed(() => (this._authors.hasValue() ? this._authors.value() : undefined));
@@ -192,9 +192,11 @@ export class ProjectPullComponent {
 		// Asked again at the start: a task may have been linked since the page opened.
 		// In the project of the click, also when the person opens another project meanwhile.
 		const [owner, projectId] = [this._owner.owner(), this.projectId()];
+		const reviewer = this._agents.chosen(REVIEWER);
 		const reason = await this._reviews.start(pull, () => this._workersOf(pull.url, owner, projectId), owner);
 
-		if (this.pull()?.url === pull.url) {
+		// Another reviewer may have been chosen meanwhile: this answer is not about them.
+		if (this.pull()?.url === pull.url && this.projectId() === projectId && this._agents.chosen(REVIEWER) === reviewer) {
 			this.noDevice.set(reason === NO_REVIEWER);
 			this.refusal.set(reason === NO_REVIEWER ? '' : reason);
 		}

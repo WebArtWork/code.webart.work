@@ -135,8 +135,8 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
 					} @empty {
 						<p class="text-sm text-[var(--c-text)]">{{ 'No repositories yet.' | tr }}</p>
 					}
-					@if (saved.error()) {
-						<p class="mt-2 text-sm text-red-600" role="alert">{{ saved.error() | tr }}</p>
+					@if (saved.error(item.id); as text) {
+						<p class="mt-2 text-sm text-red-600" role="alert">{{ text | tr }}</p>
 					}
 				</section>
 			} @else if (!account.error()) {

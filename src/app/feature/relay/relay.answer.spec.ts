@@ -48,6 +48,26 @@ describe('the answer to a command', () => {
 		await expect(taken).resolves.toBeUndefined();
 	});
 
+	it('is yes when the command failed after the agent had worked, also when asked later', async () => {
+		const { store, is, logs } = command();
+		const taken = messageTaken(store, 'd', 's', 'c');
+
+		is({ status: 'error', error: 'The log was not saved' });
+		await vi.advanceTimersByTimeAsync(1);
+		logs('user', 'message_start', 'error', 'done');
+		await expect(taken).resolves.toBeUndefined();
+	});
+
+	it('is a refusal when the command is gone and the agent never answered', async () => {
+		const { store, is, logs } = command();
+		const taken = expect(messageTaken(store, 'd', 's', 'c')).rejects.toThrow(MessageRefused);
+
+		is(null);
+		await vi.advanceTimersByTimeAsync(1);
+		logs();
+		await taken;
+	});
+
 	it('is not a refusal while the message still waits', async () => {
 		const { store, is } = command();
 		const late = messageTaken(store, 'd', 's', 'c').catch((error: unknown) => error);

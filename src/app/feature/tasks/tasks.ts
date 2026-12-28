@@ -49,7 +49,7 @@ export function injectTasks(projectId: Signal<string>, issue: Signal<string>) {
 	});
 
 	/** False when it was not saved; `error` says so. */
-	const save = async (action: (current: NonNullable<ReturnType<typeof owner>>) => Promise<void>, current = owner(), here = () => true): Promise<boolean> => {
+	const save = async (action: (current: NonNullable<ReturnType<typeof owner>>) => Promise<void>, current: ReturnType<typeof owner>, here: () => boolean): Promise<boolean> => {
 		if (here()) {
 			error.set('');
 		}
@@ -75,21 +75,26 @@ export function injectTasks(projectId: Signal<string>, issue: Signal<string>) {
 
 	type Change = Parameters<typeof updateTask>[4];
 
-	/** Changes tasks of the issue that is open now, also later when another one is open. */
-	const updateHere = () => {
+	/** Saves to the issue that is open now, also later when another one is open; its errors show only there. */
+	const saver = () => {
 		const [current, project, issueKey] = [owner(), projectId(), issue()];
 		const here = () => projectId() === project && issue() === issueKey;
 
-		return (id: string, change: Change) => save((to) => updateTask(to, project, issueKey, id, change), current, here);
+		return (action: (to: NonNullable<typeof current>, project: string, issueKey: string) => Promise<void>) => save((to) => action(to, project, issueKey), current, here);
+	};
+	const updateHere = () => {
+		const saveHere = saver();
+
+		return (id: string, change: Change) => saveHere((to, project, issueKey) => updateTask(to, project, issueKey, id, change));
 	};
 
 	return {
 		tasks,
 		error,
 		add: (drafts: readonly TaskDraft[], newIssue: boolean) =>
-			save((current) => addTasks(current, projectId(), issue(), drafts, Math.max(0, ...(tasks() ?? []).map((task) => task.order)) + 1, newIssue)),
+			saver()((to, project, issueKey) => addTasks(to, project, issueKey, drafts, Math.max(0, ...(tasks() ?? []).map((task) => task.order)) + 1, newIssue)),
 		updateHere,
 		update: (id: string, change: Change) => updateHere()(id, change),
-		remove: (id: string) => save((current) => deleteTask(current, projectId(), issue(), id)),
+		remove: (id: string) => saver()((to, project, issueKey) => deleteTask(to, project, issueKey, id)),
 	};
 }
