@@ -19,8 +19,6 @@ export interface Launched {
 	place: string;
 	worker: Worker;
 	link: string[];
-	/** Sends the prompt; on this computer the chat sends it when it opens. */
-	begin(): Promise<void>;
 }
 
 const RELAY = 'relay:';
@@ -42,14 +40,32 @@ export class SessionLauncher {
 	private readonly _start = inject(StartService);
 	private readonly _workers = inject(WorkerService);
 
-	/** `key` is the choice to use: a project's id or a task's. */
+	/** The prompt is only checked here; `begin` sends it. `key` is the choice to use: a project's id or a task's. */
 	async open(projectId: string, key: string, title: string, prompt: string): Promise<Launched> {
 		const remote = this._agents.remote(key);
-		const launched = await (remote ? this._onDevice(projectId, remote, prompt) : this._here(projectId, key, title, prompt));
+		const launched = await (remote ? this._onDevice(projectId, remote, prompt) : this._here(projectId, key, title));
 
 		void this._projects.addSession(projectId, launched.sessionId).catch((error) => console.error(error));
 
 		return launched;
+	}
+
+	/** Sends the prompt to a session that waits for it; on this computer the chat sends it when it opens. */
+	async begin({ sessionId, place }: Pick<Launched, 'sessionId' | 'place'>, prompt: string): Promise<void> {
+		if (!place.startsWith(RELAY)) {
+			this._first.hold(sessionId, prompt);
+			return;
+		}
+
+		const deviceId = place.slice(RELAY.length);
+
+		await this._remote.ready(deviceId);
+
+		if (!this._remote.agent(deviceId)?.online) {
+			throw new Error(OFFLINE);
+		}
+
+		await this._remote.store().sendCommand(deviceId, { type: 'message', sessionId, text: prompt });
 	}
 
 	/** Everything the agent has said in a session. */
@@ -73,7 +89,7 @@ export class SessionLauncher {
 		return said(await new AgentClient(option).getSession(sessionId));
 	}
 
-	private async _here(projectId: string, key: string, title: string, prompt: string): Promise<Launched> {
+	private async _here(projectId: string, key: string, title: string): Promise<Launched> {
 		const connected = await this._start.connect();
 
 		// Without a choice too: which computer and account the connected agent is.
@@ -109,7 +125,6 @@ export class SessionLauncher {
 			// A session on the agent's default may only say "auto"; the agent knows what that is.
 			worker: this._workers.direct(url, info?.agent.name ?? '', session.model === 'auto' || session.model === 'default' ? info?.model : session.model),
 			link: ['/project', projectId, 'session', session.id],
-			begin: async () => this._first.hold(session.id, prompt),
 		};
 	}
 
@@ -134,7 +149,6 @@ export class SessionLauncher {
 			place: RELAY + deviceId,
 			worker,
 			link: ['/project', projectId, 'remote', sessionHome(deviceId), sessionId],
-			begin: async () => void (await this._remote.store().sendCommand(deviceId, { type: 'message', sessionId, text: prompt })),
 		};
 	}
 

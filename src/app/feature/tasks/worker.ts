@@ -56,7 +56,7 @@ export interface DirectAgent {
 	model?: string;
 	/** waw-code-device on this computer, when it runs. */
 	device?: { id?: string; name: string; agents: readonly { url: string; title: string }[] } | null;
-	/** This app as a device, for agents that are not of waw-code-device. */
+	/** For agents that are not of waw-code-device: this app as a device, or the other computer it reaches. */
 	app: { id: string; name: string };
 }
 

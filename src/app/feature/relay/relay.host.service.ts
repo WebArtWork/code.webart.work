@@ -7,7 +7,7 @@ import { isDesktopApp } from '../auth/desktop-google-auth';
 import { DeviceService } from '../device/device.service';
 import { firestoreRelayStore } from './relay.api';
 import { RelayBridge } from './relay.bridge';
-import { cleanName, defaultDeviceName, defaultSharing, newId, type Decision, type PendingApproval, MAX_PROMPT } from './relay.model';
+import { cleanName, defaultDeviceName, defaultSharing, newComputerId, newId, otherHost, type Decision, type PendingApproval, MAX_PROMPT } from './relay.model';
 
 export type HostState = 'off' | 'starting' | 'on' | 'error';
 
@@ -25,6 +25,7 @@ export class RelayHostService {
 	private readonly _prefix = `${environment.appId}.relay.`;
 	private _bridge: RelayBridge | null = null;
 	private _run = 0;
+	private readonly _computers = new Map<string, string>();
 
 	readonly sharing = signal(defaultSharing(this._read('share'), isDesktopApp()));
 	readonly allowRemoteApprovals = signal(this._read('approvals') === '1');
@@ -56,8 +57,9 @@ export class RelayHostService {
 			this.deviceName();
 
 			const place = JSON.parse(this._place()) as ReturnType<DeviceService['place']>;
+			const elsewhere = this.computerOf(this._agent.connection()?.url ?? '');
 
-			untracked(() => void this._apply(on ? uid : undefined, client, place?.agentName ?? info?.agent.name ?? '', { ...(place ? { machineId: place.machineId, name: place.name } : {}), model: info?.model }));
+			untracked(() => void this._apply(on ? uid : undefined, client, place?.agentName ?? info?.agent.name ?? '', { ...(place ? { machineId: place.machineId, name: place.name } : elsewhere ? { machineId: elsewhere } : {}), model: info?.model }));
 		});
 	}
 
@@ -76,6 +78,29 @@ export class RelayHostService {
 
 		this.deviceName.set(clean);
 		this._write('name', clean);
+	}
+
+	/**
+	 * A made-up id for the other computer of this address, the same each time; empty for this computer. Two servers
+	 * with agents of one name stay two, and the address itself is told to nobody.
+	 */
+	computerOf(url: string): string {
+		const host = otherHost(url);
+
+		if (!host) {
+			return '';
+		}
+
+		const saved = this._read(`computer.${host}`) || this._computers.get(host);
+		const id = saved || newComputerId();
+
+		if (!saved) {
+			// Kept here too: storage may be off.
+			this._computers.set(host, id);
+			this._write(`computer.${host}`, id);
+		}
+
+		return id;
 	}
 
 	async resolve(callId: string, decision: Decision): Promise<void> {
