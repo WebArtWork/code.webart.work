@@ -4,11 +4,13 @@ import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ChoiceService } from '../choice/choice.service';
 import { ProjectAgentsService } from '../choice/project-agents.service';
 import { AccountProjectsService } from '../projects/account-projects.service';
+import { MessageRefused, messageTaken } from '../relay/relay.answer';
 import { MAX_PROMPT, transcriptFromLog } from '../relay/relay.model';
 import { RelayRemoteService } from '../relay/relay.remote.service';
 import { sessionHome } from '../relay/relay.shared';
 import { StartService } from '../start/start.service';
 import { FirstMessageService } from './first-message.service';
+import type { PlanSession } from './plan-memory';
 import type { Worker } from './worker';
 import { WorkerService } from './worker.service';
 
@@ -50,8 +52,12 @@ export class SessionLauncher {
 		return launched;
 	}
 
-	/** Sends the prompt to a session that waits for it; on this computer the chat sends it when it opens. */
-	async begin({ sessionId, place }: Pick<Launched, 'sessionId' | 'place'>, prompt: string): Promise<void> {
+	/**
+	 * Sends the prompt to a session that waits for it. On this computer the chat sends it when it opens; on another
+	 * device this ends when the agent has taken it. `sent` gets the message's id: with it a repeat does not send
+	 * the text again while the first one still waits.
+	 */
+	async begin({ sessionId, place, commandId }: Pick<PlanSession, 'sessionId' | 'place' | 'commandId'>, prompt: string, sent?: (commandId: string) => void): Promise<void> {
 		if (!place.startsWith(RELAY)) {
 			this._first.hold(sessionId, prompt);
 			return;
@@ -65,7 +71,20 @@ export class SessionLauncher {
 			throw new Error(OFFLINE);
 		}
 
-		await this._remote.store().sendCommand(deviceId, { type: 'message', sessionId, text: prompt });
+		if (commandId) {
+			try {
+				return await messageTaken(this._remote.store(), deviceId, commandId);
+			} catch (error) {
+				if (!(error instanceof MessageRefused)) {
+					throw error;
+				}
+			}
+		}
+
+		const id = await this._remote.store().sendCommand(deviceId, { type: 'message', sessionId, text: prompt });
+
+		sent?.(id);
+		await messageTaken(this._remote.store(), deviceId, id);
 	}
 
 	/** Everything the agent has said in a session. */

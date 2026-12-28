@@ -307,7 +307,7 @@ export class IssueTasksComponent {
 
 	private async _begin(key: string, session: PlanSession, prompt: string, stays: () => boolean): Promise<void> {
 		try {
-			await this._launcher.begin(session, prompt);
+			await this._launcher.begin(session, prompt, (commandId) => writePlan(key, { sessionId: session.sessionId, place: session.place, link: session.link, commandId }));
 			writePlan(key, null);
 		} finally {
 			this._delivered.update((count) => count + 1);
