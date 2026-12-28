@@ -23,7 +23,7 @@ export class WorkerService {
 				name,
 				model,
 				device: state && { id: state.id, name: state.name, agents: [...state.accounts, ...state.agents] },
-				app: { id: this._host.deviceId(), name: this._host.deviceName() },
+				app: { id: this._host.computerOf(url) || this._host.deviceId(), name: this._host.deviceName() },
 			}),
 		);
 	}

@@ -8,7 +8,7 @@ import { DeviceGuideComponent } from '../../feature/device/device-guide.componen
 import { OrganizationsService } from '../../feature/organizations/organizations.service';
 import { cleanEmail, NAME_LIMIT, type OrganizationDevice } from '../../feature/organizations/organizations.utils';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
-import { isOnline } from '../../feature/relay/relay.model';
+import { hasDevicePackage, isOnline } from '../../feature/relay/relay.model';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
@@ -44,7 +44,7 @@ export class OrganizationComponent {
 
 		return this._remote
 			.machines()
-			.filter((machine) => machine.agents.some((agent) => agent.machineId) && !listed.has(`${this.uid()}_${machine.id}`))
+			.filter((machine) => machine.agents.some((agent) => hasDevicePackage(agent.machineId)) && !listed.has(`${this.uid()}_${machine.id}`))
 			.map((machine) => ({ id: machine.id, name: machine.name }));
 	});
 	/** The account's own devices are still loading. */

@@ -9,8 +9,8 @@ import { ProjectAgentsService } from '../choice/project-agents.service';
 import { GithubMemoryService } from '../github/github-memory.service';
 import { openPullRequests, type PullRequest } from '../github/github.api';
 import { RelayRemoteService } from '../relay/relay.remote.service';
-import { planKey, readPlan, writePlan, type PlanSession } from './plan-memory';
-import { SessionLauncher, type Launched } from './session-launcher';
+import { deliveryKey, planKey, readPlan, writePlan, type PlanSession } from './plan-memory';
+import { SessionLauncher } from './session-launcher';
 import { cleanDraft, parsePlan, planPrompt, TASK_LIMIT, TASK_STATE_LABELS, TASK_STATES, TASK_TEXT_MAX, TASK_TITLE_MAX, taskPrompt, type AgentTask, type IssueText, type TaskDraft, type TaskState } from './task.model';
 import { injectTasks } from './tasks';
 import type { Worker } from './worker';
@@ -90,7 +90,7 @@ const choiceKey = (task: AgentTask) => `task:${task.id}`;
 					}
 					@if (task.worker; as worker) {
 						<p class="mt-2 break-words text-[var(--c-text-muted)]">{{ 'Done by' | tr }}: {{ worker.agent }}{{ worker.model && worker.model !== worker.agent ? ', ' + worker.model : '' }}, {{ worker.device }}</p>
-						@if (unsent()?.id === task.id) {
+						@if (unsent().has(task.id) && busy() !== task.id) {
 							<button class="mt-2" wbutton size="small" [isMultipleClicksAllowed]="true" [disabled]="busy() !== ''" (wClick)="resend(task)">{{ 'Send the task again' | tr }}</button>
 						}
 						<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -185,8 +185,19 @@ export class IssueTasksComponent {
 	protected readonly removing = signal('');
 	/** The task that is getting its pull request. */
 	protected readonly linking = signal('');
-	/** A started task whose text did not reach its agent. */
-	protected readonly unsent = signal<{ id: string; session: Launched } | null>(null);
+	private readonly _delivered = signal(0);
+	/** Started tasks whose text did not reach their agent. Kept on this device, so a reload does not lose them. */
+	protected readonly unsent = computed(() => {
+		this._delivered();
+
+		return new Map(
+			(this.store.tasks() ?? []).flatMap((task) => {
+				const session = readPlan(deliveryKey(this._planKey(), task.id));
+
+				return session && session.sessionId === task.sessionId ? [[task.id, session] as const] : [];
+			}),
+		);
+	});
 	protected readonly pulls = signal<PullRequest[] | null>(null);
 	private readonly _planKey = computed(() => planKey(this.projectId(), this.issueKey()));
 
@@ -201,7 +212,6 @@ export class IssueTasksComponent {
 				}
 
 				this.drafts.set(null);
-				this.unsent.set(null);
 				this.pulls.set(null);
 				this.planned.set(readPlan(key));
 			});
@@ -212,11 +222,12 @@ export class IssueTasksComponent {
 		return this._run('plan', async (stays) => {
 			const key = this._planKey();
 			const issue = this.issue();
-			const session = await this._launcher.open(this.projectId(), this.projectId(), `Plan #${issue.number}`, planPrompt(issue));
+			const prompt = planPrompt(issue);
+			const session = await this._launcher.open(this.projectId(), this.projectId(), `Plan #${issue.number}`, prompt);
 			const plan = { sessionId: session.sessionId, place: session.place, link: session.link };
 
 			writePlan(key, plan);
-			await session.begin();
+			await this._launcher.begin(session, prompt);
 
 			if (stays()) {
 				this.planned.set(plan);
@@ -273,28 +284,36 @@ export class IssueTasksComponent {
 	/** Starts the task on exactly the chosen agent. Who does it is saved before the agent gets the work. */
 	protected start(task: AgentTask): Promise<void> {
 		return this._run(task.id, async (stays) => {
-			const session = await this._launcher.open(this.projectId(), choiceKey(task), task.title, taskPrompt(this.issue(), task));
+			const key = deliveryKey(this._planKey(), task.id);
+			const prompt = taskPrompt(this.issue(), task);
+			const session = await this._launcher.open(this.projectId(), choiceKey(task), task.title, prompt);
+
+			writePlan(key, { sessionId: session.sessionId, place: session.place, link: session.link });
 
 			if (!(await this.store.update(task.id, { worker: session.worker, sessionId: session.sessionId, state: 'working' }))) {
+				writePlan(key, null);
 				return;
 			}
 
 			this._agents.forget(choiceKey(task));
-			this.unsent.set(stays() ? { id: task.id, session } : null);
-			await this._begin(session, stays);
+			await this._begin(key, session, prompt, stays);
 		});
 	}
 
 	/** The same session gets the text again: who does the task is saved already and stays. */
 	protected resend(task: AgentTask): Promise<void> {
-		return this._run(task.id, (stays) => this._begin(this.unsent()!.session, stays));
+		return this._run(task.id, (stays) => this._begin(deliveryKey(this._planKey(), task.id), this.unsent().get(task.id)!, taskPrompt(this.issue(), task), stays));
 	}
 
-	private async _begin(session: Launched, stays: () => boolean): Promise<void> {
-		await session.begin();
+	private async _begin(key: string, session: PlanSession, prompt: string, stays: () => boolean): Promise<void> {
+		try {
+			await this._launcher.begin(session, prompt);
+			writePlan(key, null);
+		} finally {
+			this._delivered.update((count) => count + 1);
+		}
 
 		if (stays()) {
-			this.unsent.set(null);
 			await this._router.navigate(session.link);
 		}
 	}
@@ -313,6 +332,7 @@ export class IssueTasksComponent {
 
 		if (await this.store.remove(task.id)) {
 			this._agents.forget(choiceKey(task));
+			writePlan(deliveryKey(this._planKey(), task.id), null);
 		}
 	}
 
