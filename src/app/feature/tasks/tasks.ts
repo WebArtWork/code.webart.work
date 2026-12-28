@@ -49,10 +49,10 @@ export function injectTasks(projectId: Signal<string>, issue: Signal<string>) {
 	});
 
 	/** False when it was not saved; `error` says so. */
-	const save = async (action: (current: NonNullable<ReturnType<typeof owner>>) => Promise<void>): Promise<boolean> => {
-		const current = owner();
-
-		error.set('');
+	const save = async (action: (current: NonNullable<ReturnType<typeof owner>>) => Promise<void>, current = owner(), here = () => true): Promise<boolean> => {
+		if (here()) {
+			error.set('');
+		}
 
 		try {
 			if (!current) {
@@ -64,10 +64,23 @@ export function injectTasks(projectId: Signal<string>, issue: Signal<string>) {
 			return true;
 		} catch (reason) {
 			console.error(reason);
-			error.set(SAVE_ERROR);
+
+			if (here()) {
+				error.set(SAVE_ERROR);
+			}
 
 			return false;
 		}
+	};
+
+	type Change = Parameters<typeof updateTask>[4];
+
+	/** Changes tasks of the issue that is open now, also later when another one is open. */
+	const updateHere = () => {
+		const [current, project, issueKey] = [owner(), projectId(), issue()];
+		const here = () => projectId() === project && issue() === issueKey;
+
+		return (id: string, change: Change) => save((to) => updateTask(to, project, issueKey, id, change), current, here);
 	};
 
 	return {
@@ -75,7 +88,8 @@ export function injectTasks(projectId: Signal<string>, issue: Signal<string>) {
 		error,
 		add: (drafts: readonly TaskDraft[], newIssue: boolean) =>
 			save((current) => addTasks(current, projectId(), issue(), drafts, Math.max(0, ...(tasks() ?? []).map((task) => task.order)) + 1, newIssue)),
-		update: (id: string, change: Parameters<typeof updateTask>[4]) => save((current) => updateTask(current, projectId(), issue(), id, change)),
+		updateHere,
+		update: (id: string, change: Change) => updateHere()(id, change),
 		remove: (id: string) => save((current) => deleteTask(current, projectId(), issue(), id)),
 	};
 }

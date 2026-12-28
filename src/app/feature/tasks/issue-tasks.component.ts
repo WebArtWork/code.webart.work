@@ -27,7 +27,7 @@ const choiceKey = (task: AgentTask) => `task:${task.id}`;
 	template: `
 		<div class="flex flex-wrap items-center gap-2">
 			<h2 class="min-w-0 flex-1 basis-28 text-sm font-semibold text-[var(--c-text-strong)]">{{ 'Tasks' | tr }}</h2>
-			<app-agent-select [key]="projectId()" [remote]="true" [strict]="true" [label]="'Agent for the plan' | tr" />
+			<app-agent-select [key]="projectId()" [projectId]="projectId()" [remote]="true" [strict]="true" [label]="'Agent for the plan' | tr" />
 			<button wbutton type="secondary" [outlined]="true" [isMultipleClicksAllowed]="true" [disabled]="busy() !== ''" (wClick)="plan()">{{ (planned() ? 'Plan again' : 'Plan tasks') | tr }}</button>
 		</div>
 		@if (planned(); as session) {
@@ -123,7 +123,7 @@ const choiceKey = (task: AgentTask) => `task:${task.id}`;
 						</div>
 					} @else {
 						<div class="mt-2 flex flex-wrap items-center gap-2">
-							<app-agent-select [key]="choiceKey(task)" [remote]="true" [shared]="false" [strict]="true" [label]="('Agent for the task' | tr) + ' ' + task.title" />
+							<app-agent-select [key]="choiceKey(task)" [projectId]="projectId()" [remote]="true" [shared]="false" [strict]="true" [label]="('Agent for the task' | tr) + ' ' + task.title" />
 							<button wbutton size="small" [isMultipleClicksAllowed]="true" [disabled]="busy() !== ''" (wClick)="start(task)">{{ 'Start' | tr }}</button>
 						</div>
 					}
@@ -285,12 +285,14 @@ export class IssueTasksComponent {
 	protected start(task: AgentTask): Promise<void> {
 		return this._run(task.id, async (stays) => {
 			const key = deliveryKey(this._planKey(), task.id);
+			// The task stays the one of this issue, also when the person opens another issue meanwhile.
+			const update = this.store.updateHere();
 			const prompt = taskPrompt(this.issue(), task);
 			const session = await this._launcher.open(this.projectId(), choiceKey(task), task.title, prompt);
 
 			writePlan(key, { sessionId: session.sessionId, place: session.place, link: session.link });
 
-			if (!(await this.store.update(task.id, { worker: session.worker, sessionId: session.sessionId, state: 'working' }))) {
+			if (!(await update(task.id, { worker: session.worker, sessionId: session.sessionId, state: 'working' }))) {
 				writePlan(key, null);
 				return;
 			}

@@ -121,6 +121,8 @@ export interface Machine {
 	/** Another member's, shared with an organization: only its local models. */
 	shared?: boolean;
 	agents: (RelayDevice & { online: boolean })[];
+	/** The organization it is shared with; not there for the account's own computers. */
+	organization?: { id: string; name: string };
 	/** Where the sessions of a shared computer are, whichever models it has ready now. */
 	sessions?: RelayDevice & { online: boolean };
 }
