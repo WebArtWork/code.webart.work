@@ -41,6 +41,8 @@ export interface RelayDevice {
 	lastSeen: number;
 	/** The same for all agents of one computer (@wawjs/waw-code-device). */
 	machineId?: string;
+	/** The model that new sessions run on; missing for an older device. */
+	model?: string;
 	/** The longest prompt the device takes; also says it lets another device refuse an approval. */
 	maxPrompt?: number;
 	/** The limits of the account behind the agent, as JSON (`parseUsage`). */

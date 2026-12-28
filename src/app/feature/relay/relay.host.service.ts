@@ -37,6 +37,9 @@ export class RelayHostService {
 
 	private readonly _deviceShares = computed(() => this._device.shares(this._agent.connection()?.url ?? '', this._auth.account()?.email ?? ''));
 
+	/** The connected agent when waw-code-device runs it but does not share it itself; as text, so that its state does not restart the bridge. */
+	private readonly _place = computed(() => JSON.stringify(this._device.place(this._agent.connection()?.url ?? '')));
+
 	constructor() {
 		if (!this._browser) {
 			return;
@@ -52,7 +55,9 @@ export class RelayHostService {
 			this.allowRemoteApprovals();
 			this.deviceName();
 
-			untracked(() => void this._apply(on ? uid : undefined, client, info?.agent.name ?? ''));
+			const place = JSON.parse(this._place()) as ReturnType<DeviceService['place']>;
+
+			untracked(() => void this._apply(on ? uid : undefined, client, place?.agentName ?? info?.agent.name ?? '', { machineId: place?.machineId, model: info?.model }));
 		});
 	}
 
@@ -81,6 +86,7 @@ export class RelayHostService {
 		uid: string | undefined,
 		client: ReturnType<AiAgentStore['client']>,
 		agentName: string,
+		extra: { machineId?: string; model?: string },
 	) {
 		const run = ++this._run;
 		const old = this._bridge;
@@ -108,6 +114,7 @@ export class RelayHostService {
 				platform: isDesktopApp() ? 'app' : 'browser',
 				agentName,
 				maxPrompt: MAX_PROMPT,
+				...extra,
 			},
 			allowRemoteApprovals: () => this.allowRemoteApprovals(),
 			onPending: (list) => this.pending.set(list),

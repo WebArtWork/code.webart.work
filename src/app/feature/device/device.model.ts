@@ -61,6 +61,8 @@ export interface DeviceApproval {
 
 export interface DeviceState {
 	version: string;
+	/** This computer in the account, the same for all its agents. */
+	id?: string;
 	name: string;
 	allowRemoteApprovals: boolean;
 	linked?: { email: string };

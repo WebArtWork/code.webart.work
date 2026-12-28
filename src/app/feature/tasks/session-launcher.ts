@@ -1,0 +1,175 @@
+import { inject, Service } from '@angular/core';
+import { AgentClient, type Session } from '@wawjs/ai-client';
+import { AiAgentStore } from '@wawjs/ai-ngx';
+import { ChoiceService } from '../choice/choice.service';
+import { ProjectAgentsService } from '../choice/project-agents.service';
+import { AccountProjectsService } from '../projects/account-projects.service';
+import { MAX_PROMPT, transcriptFromLog } from '../relay/relay.model';
+import { RelayRemoteService } from '../relay/relay.remote.service';
+import { sessionHome } from '../relay/relay.shared';
+import { StartService } from '../start/start.service';
+import { FirstMessageService } from './first-message.service';
+import type { Worker } from './worker';
+import { WorkerService } from './worker.service';
+
+/** A session that is ready to work and has not been asked anything yet. */
+export interface Launched {
+	sessionId: string;
+	/** The address of its agent, or `relay:` and the id of the other device. */
+	place: string;
+	worker: Worker;
+	link: string[];
+	/** Sends the prompt; on this computer the chat sends it when it opens. */
+	begin(): Promise<void>;
+}
+
+const RELAY = 'relay:';
+
+/** Errors with these texts are for the person. */
+const OFFLINE = 'The device of the chosen agent is offline. Turn it on, or choose another agent.';
+const NOT_RUNNING = 'The chosen agent does not run. Start it, or choose another agent.';
+const NO_AGENT = 'No agent is connected. Choose one, or add a device.';
+
+/** Opens a project's session with a first prompt, on exactly the agent that was chosen and never on another one. */
+@Service()
+export class SessionLauncher {
+	private readonly _agent = inject(AiAgentStore);
+	private readonly _agents = inject(ProjectAgentsService);
+	private readonly _choice = inject(ChoiceService);
+	private readonly _first = inject(FirstMessageService);
+	private readonly _projects = inject(AccountProjectsService);
+	private readonly _remote = inject(RelayRemoteService);
+	private readonly _start = inject(StartService);
+	private readonly _workers = inject(WorkerService);
+
+	/** `key` is the choice to use: a project's id or a task's. */
+	async open(projectId: string, key: string, title: string, prompt: string): Promise<Launched> {
+		const remote = this._agents.remote(key);
+		const launched = await (remote ? this._onDevice(projectId, remote, prompt) : this._here(projectId, key, title, prompt));
+
+		void this._projects.addSession(projectId, launched.sessionId).catch((error) => console.error(error));
+
+		return launched;
+	}
+
+	/** Everything the agent has said in a session. */
+	async answers(sessionId: string, place: string): Promise<string> {
+		if (place.startsWith(RELAY)) {
+			const deviceId = place.slice(RELAY.length);
+
+			await this._remote.ready(deviceId);
+
+			return this._logged(deviceId, sessionId);
+		}
+
+		await this._agents.known();
+
+		const option = this._choice.options().find((item) => item.url === place);
+
+		if (!option) {
+			throw new Error(NOT_RUNNING);
+		}
+
+		return said(await new AgentClient(option).getSession(sessionId));
+	}
+
+	private async _here(projectId: string, key: string, title: string, prompt: string): Promise<Launched> {
+		const connected = await this._start.connect();
+		const chosen = this._agents.chosen(key);
+		const option = await this._agents.find(key);
+
+		if (chosen && !option) {
+			throw new Error(NOT_RUNNING);
+		}
+
+		if (option && option.url !== this._agent.connection()?.url) {
+			await this._choice.useAgent(option);
+		}
+
+		const client = connected || option ? this._agent.client() : null;
+		const url = this._agent.connection()?.url;
+
+		if (!client || !url) {
+			throw new Error(NO_AGENT);
+		}
+
+		const model = this._choice.model();
+		const session = await client.createSession(model ? { model } : {});
+		const info = this._agent.info();
+
+		await client.updateSession(session.id, { title }).catch(() => undefined);
+
+		return {
+			sessionId: session.id,
+			place: url,
+			// A session on the agent's default may only say "auto"; the agent knows what that is.
+			worker: this._workers.direct(url, info?.agent.name ?? '', session.model === 'auto' || session.model === 'default' ? info?.model : session.model),
+			link: ['/project', projectId, 'session', session.id],
+			begin: async () => this._first.hold(session.id, prompt),
+		};
+	}
+
+	private async _onDevice(projectId: string, deviceId: string, prompt: string): Promise<Launched> {
+		await this._remote.ready(deviceId);
+
+		const agent = this._remote.agent(deviceId);
+		const worker = this._workers.remote(deviceId);
+
+		if (!agent?.online || !worker) {
+			throw new Error(OFFLINE);
+		}
+
+		if (prompt.length > (agent.maxPrompt ?? MAX_PROMPT)) {
+			throw new Error('This text is too long for the chosen agent.');
+		}
+
+		const sessionId = await this._remote.createSession(deviceId);
+
+		return {
+			sessionId,
+			place: RELAY + deviceId,
+			worker,
+			link: ['/project', projectId, 'remote', sessionHome(deviceId), sessionId],
+			begin: async () => void (await this._remote.store().sendCommand(deviceId, { type: 'message', sessionId, text: prompt })),
+		};
+	}
+
+	private _logged(deviceId: string, sessionId: string): Promise<string> {
+		return new Promise((resolve, reject) => {
+			let stop: (() => void) | undefined;
+			let over = false;
+			const end = () => {
+				over = true;
+				stop?.();
+			};
+
+			this._remote
+				.store()
+				.watchLog(
+					deviceId,
+					sessionId,
+					(entries) => {
+						if (!over) {
+							end();
+							resolve(
+								transcriptFromLog(entries)
+									.items.map((item) => (item.kind === 'text' ? item.text : ''))
+									.join('\n'),
+							);
+						}
+					},
+					(error) => {
+						end();
+						reject(error);
+					},
+				)
+				.then((unsubscribe) => (over ? unsubscribe() : (stop = unsubscribe)), reject);
+		});
+	}
+}
+
+const said = (session: Session) =>
+	session.messages
+		.filter((message) => message.role === 'assistant')
+		.flatMap((message) => message.content.map((part) => (part.type === 'text' ? part.text : '')))
+		.join('\n');

@@ -8,6 +8,7 @@ import { AttachService } from '../../feature/attach/attach.service';
 import { PreviewService } from '../../feature/preview/preview.service';
 import { activityOf, whenLabel } from '../../feature/shell/shell.model';
 import { ShellService } from '../../feature/shell/shell.service';
+import { FirstMessageService } from '../../feature/tasks/first-message.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /**
@@ -219,6 +220,7 @@ export class SessionComponent {
 
 	protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	private readonly _agent = inject(AiAgentStore);
+	private readonly _first = inject(FirstMessageService);
 	private readonly _languages = inject(LanguageService);
 
 	protected readonly preview = inject(PreviewService);
@@ -319,6 +321,7 @@ export class SessionComponent {
 
 	protected onLoaded(session: Session): void {
 		this.session.set(session);
+		void this._first.send(session.id, this.host);
 	}
 
 	/** After a turn: the agent wrote more messages and maybe a title; the panel and the sidebar follow. */

@@ -62,6 +62,14 @@ export class DeviceService {
 		return !!state?.linked && !!email && state.linked.email.toLowerCase() === email.toLowerCase() && [...state.accounts, ...state.agents].some((agent) => agent.url === url);
 	}
 
+	/** The agent with this address as other devices see it, when waw-code-device runs it. */
+	place(url: string): { machineId: string; agentName: string } | null {
+		const state = this.state();
+		const agent = state && [...state.accounts, ...state.agents].find((item) => item.url === url);
+
+		return state?.id && agent ? { machineId: state.id, agentName: agent.title } : null;
+	}
+
 	addAccount(kind: AccountKind, name: string): Promise<boolean> {
 		return this._do(kind, () => this._call('POST', '/accounts', { kind, ...(name.trim() ? { name: name.trim() } : {}) }));
 	}
