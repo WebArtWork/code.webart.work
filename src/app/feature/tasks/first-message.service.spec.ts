@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FirstMessageService } from './first-message.service';
 
 /** A chat with a field, as far as the service touches it. */
@@ -9,7 +9,20 @@ function chat() {
 	return { sent, field, host: { querySelector: () => field } as unknown as HTMLElement };
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 describe('the first message of a session', () => {
+	it('survives a reload', async () => {
+		const saved = new Map<string, string>();
+		const { host, sent } = chat();
+
+		vi.stubGlobal('localStorage', { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value), removeItem: (key: string) => saved.delete(key) });
+		new FirstMessageService().hold('a', 'Do it');
+		await new FirstMessageService().send('a', host, () => true);
+		await new FirstMessageService().send('a', host, () => true);
+		expect(sent).toEqual(['Do it']);
+	});
+
 	it('is sent once', async () => {
 		const { host, sent } = chat();
 		const first = new FirstMessageService();

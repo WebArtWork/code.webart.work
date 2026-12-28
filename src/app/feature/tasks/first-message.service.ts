@@ -1,8 +1,10 @@
 import { Service } from '@angular/core';
+import { environment } from '../../../environments/environment';
 
 /** How long the chat may take to show its field. */
 const TRIES = 40;
 const DELAY_MS = 50;
+const KEY = `${environment.appId}.first.`;
 
 /**
  * The first message of a session that was opened to do something. The chat sends it itself, so that its answer and
@@ -10,11 +12,36 @@ const DELAY_MS = 50;
  */
 @Service()
 export class FirstMessageService {
+	/** Also in the storage of this device: a reload before the chat has opened must not lose the text. */
 	private readonly _held = new Map<string, string>();
 	private readonly _sending = new Set<string>();
 
 	hold(sessionId: string, text: string): void {
 		this._held.set(sessionId, text);
+
+		try {
+			localStorage.setItem(KEY + sessionId, text);
+		} catch {
+			// Private mode or a full storage: the text lasts until the page closes.
+		}
+	}
+
+	private _read(sessionId: string): string {
+		try {
+			return this._held.get(sessionId) ?? localStorage.getItem(KEY + sessionId) ?? '';
+		} catch {
+			return '';
+		}
+	}
+
+	private _drop(sessionId: string): void {
+		this._held.delete(sessionId);
+
+		try {
+			localStorage.removeItem(KEY + sessionId);
+		} catch {
+			// Nothing was saved then.
+		}
 	}
 
 	/**
@@ -22,7 +49,7 @@ export class FirstMessageService {
 	 * `current` says that it shows another session now, the message waits until its session is opened again.
 	 */
 	async send(sessionId: string, host: HTMLElement, current: () => boolean): Promise<void> {
-		const text = this._held.get(sessionId);
+		const text = this._read(sessionId);
 
 		if (!text || this._sending.has(sessionId)) {
 			return;
@@ -30,7 +57,7 @@ export class FirstMessageService {
 
 		this._sending.add(sessionId);
 		await this._deliver(text, host, current)
-			.then((sent) => sent && this._held.delete(sessionId))
+			.then((sent) => sent && this._drop(sessionId))
 			.finally(() => this._sending.delete(sessionId));
 	}
 

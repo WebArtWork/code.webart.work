@@ -1,6 +1,6 @@
 import { environment } from '../../../environments/environment';
 
-/** The session that plans an issue. It stays on this device: the agent that ran it is only known here. */
+/** The session that plans an issue, or one that waits for its task's text. It stays on this device: the agent that ran it is only known here. */
 export interface PlanSession {
 	sessionId: string;
 	/** As in `Launched`. */
@@ -17,6 +17,9 @@ function all(): Record<string, PlanSession> {
 		return {};
 	}
 }
+
+/** A started task whose text has not reached its agent yet. */
+export const deliveryKey = (plan: string, taskId: string) => `${plan}/${taskId}`;
 
 export const planKey = (projectId: string, issue: string) => `${projectId}/${issue}`;
 
