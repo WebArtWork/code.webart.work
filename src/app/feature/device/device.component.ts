@@ -176,6 +176,11 @@ import { UsageComponent } from './usage.component';
 							{{ 'No model runs well on it.' | tr }}
 						}
 					</p>
+				} @else {
+					<!-- Before device 0.5.0. -->
+					<p class="mt-2 text-sm">{{ 'This device is an older version and cannot suggest a model. Choose one below that fits, or update the device in a terminal:' | tr }}</p>
+					<p class="mt-1 break-words text-sm"><code>npm install -g &#64;wawjs/waw-code-device&#64;latest</code></p>
+					<p class="mt-1 break-words text-sm"><code>waw-code-device setup</code></p>
 				}
 				<ul class="mt-2 grid gap-2" role="list">
 					@for (model of state.models.models; track model.name) {

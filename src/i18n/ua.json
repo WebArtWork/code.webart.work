@@ -239,6 +239,7 @@
 	"Download the Qwen that suits this computer": "Завантажте Qwen, яка підходить цьому комп’ютеру",
 	"This computer is too weak for it: very slow.": "Цей комп’ютер заслабкий для неї: дуже повільно.",
 	"Suggested": "Рекомендовано",
+	"This device is an older version and cannot suggest a model. Choose one below that fits, or update the device in a terminal:": "Це старіша версія пристрою, і вона не може порадити модель. Оберіть нижче ту, що підходить, або оновіть пристрій у терміналі:",
 	"Not enough memory. Needed at least, in GB:": "Замало пам’яті. Потрібно щонайменше, у ГБ:",
 	"Not enough free disk space. Needed, in GB:": "Замало вільного місця на диску. Потрібно, у ГБ:",
 	"of memory": "пам’яті",
