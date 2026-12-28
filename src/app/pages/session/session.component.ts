@@ -1,11 +1,13 @@
-import { Component, computed, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AgentApiError, type Session } from '@wawjs/ai-client';
 import { AiAgentStore, AiChatComponent } from '@wawjs/ai-ngx';
 import { LanguageService } from '@wawjs/ngx-translate';
+import { showApprovals } from '../../feature/approval/approval-scroll';
 import { AttachComponent } from '../../feature/attach/attach.component';
 import { AttachService } from '../../feature/attach/attach.service';
 import { PreviewService } from '../../feature/preview/preview.service';
+import { showReplies } from '../../feature/reply/reply.view';
 import { activityOf, whenLabel } from '../../feature/shell/shell.model';
 import { ShellService } from '../../feature/shell/shell.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
@@ -139,15 +141,17 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 					}
 				</section>
 
-				<section class="panel-block">
-					<h2 class="panel-title">{{ 'What it may do' | tr }}</h2>
-					<ul class="flex flex-wrap gap-1.5">
-						@for (kind of access(); track kind.name) {
-							<li class="app-badge" [class.app-badge--warning]="kind.asks">{{ kind.label | tr }}</li>
-						}
-					</ul>
-					<p class="app-hint">{{ 'Highlighted kinds wait for your Approve.' | tr }}</p>
-				</section>
+				@if (access().length) {
+					<section class="panel-block">
+						<h2 class="panel-title">{{ 'What it may do' | tr }}</h2>
+						<ul class="flex flex-wrap gap-1.5">
+							@for (kind of access(); track kind.name) {
+								<li class="app-badge" [class.app-badge--warning]="kind.asks">{{ kind.label | tr }}</li>
+							}
+						</ul>
+						<p class="app-hint">{{ 'Highlighted kinds wait for your Approve.' | tr }}</p>
+					</section>
+				}
 
 				<section class="panel-block">
 					<h2 class="panel-title">{{ 'Preview' | tr }}</h2>
@@ -280,6 +284,13 @@ export class SessionComponent {
 	});
 
 	constructor() {
+		const destroyed = inject(DestroyRef);
+
+		afterNextRender(() => {
+			destroyed.onDestroy(showReplies(this.host));
+			destroyed.onDestroy(showApprovals(this.host));
+		});
+
 		// A new session in the sidebar: forget the last one at once, then load this one.
 		effect(() => {
 			this.id();

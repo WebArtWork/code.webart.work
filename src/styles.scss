@@ -456,6 +456,141 @@ ai-chat .composer .composer-box:has(.attach-cards:not([hidden])) {
 	font-size: 0.875rem;
 }
 
+/* A reply of an agent, drawn from its Markdown (feature/reply); the plain text of the chat stays hidden beside it. */
+ai-chat .msg-agent > .reply:has(+ .reply-view) {
+	display: none;
+}
+
+ai-chat .reply.streaming + .reply-view > :last-child::after {
+	content: '';
+	display: inline-block;
+	width: 0.5em;
+	height: 1em;
+	margin-left: 0.125rem;
+	vertical-align: text-bottom;
+	background: var(--c-text-strong);
+	opacity: 0.5;
+}
+
+.reply-view {
+	min-width: 0;
+	max-width: 46rem;
+	font-size: 0.9375rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+
+	> * + * {
+		margin-top: 0.5rem;
+	}
+
+	p,
+	li {
+		white-space: pre-line;
+	}
+
+	strong,
+	.reply-heading {
+		font-weight: 600;
+		color: var(--c-text-strong);
+	}
+
+	.reply-heading {
+		font-size: 1rem;
+	}
+
+	> * + .reply-heading {
+		margin-top: 0.875rem;
+	}
+
+	ul,
+	ol {
+		padding-left: 1.25rem;
+		list-style: disc;
+	}
+
+	ol {
+		list-style: decimal;
+	}
+
+	li + li,
+	li > ul,
+	li > ol,
+	li > pre {
+		margin-top: 0.1875rem;
+	}
+
+	li::marker {
+		color: var(--c-text-muted);
+	}
+
+	code {
+		padding: 0.0625rem 0.3125rem;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 0.875em;
+		background: var(--c-bg-tertiary);
+		border-radius: 0.375rem;
+	}
+
+	pre {
+		max-height: 24rem;
+		padding: 0.625rem 0.75rem;
+		overflow: auto;
+		line-height: 1.45;
+		background: var(--c-bg-tertiary);
+		border-radius: 0.625rem;
+
+		code {
+			padding: 0;
+			overflow-wrap: normal;
+			white-space: pre;
+			background: none;
+		}
+	}
+
+	a {
+		color: var(--c-accent);
+		text-decoration: underline;
+		text-underline-offset: 2px;
+	}
+
+	blockquote {
+		padding-left: 0.75rem;
+		color: var(--c-text-muted);
+		border-left: 3px solid var(--c-border);
+	}
+
+	hr {
+		border-color: var(--c-border);
+	}
+
+	.reply-table {
+		overflow-x: auto;
+	}
+
+	th,
+	td {
+		padding: 0.25rem 0.75rem 0.25rem 0;
+		text-align: left;
+		vertical-align: top;
+		border-bottom: 1px solid var(--c-border);
+		overflow-wrap: normal;
+	}
+}
+
+/* What a tool answered is there to look into, not to push the reply away. */
+ai-chat .tool .tool-output {
+	max-height: 7rem;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+}
+
+/* A long command scrolls inside its card, so the buttons under it stay in view. */
+ai-chat .approval .approval-summary {
+	max-height: min(12rem, 30vh);
+	overflow-y: auto;
+	overflow-wrap: anywhere;
+}
+
 /* A sent message: photos and files, and the text under them. */
 ai-chat .msg-user:has(> .attach-sent) {
 	flex-direction: column;
