@@ -54,4 +54,16 @@ describe('a review on a linked device', () => {
 		await expect(runRelayReview(store, 'dhome', 's_one', 'Review it', 2000)).rejects.toThrow('The review stopped: error');
 		await bridge.stop();
 	});
+
+	it('stops the turn on the device when it takes too long', async () => {
+		const sent: string[] = [];
+		const store = {
+			sendCommand: async (_: string, command: { type: string }) => (sent.push(command.type), 'c1'),
+			watchCommand: async () => () => undefined,
+			watchLog: async () => () => undefined,
+		};
+
+		await expect(runRelayReview(store, 'dhome', 's_one', 'Review it', 5)).rejects.toThrow('did not finish');
+		expect(sent).toEqual(['message', 'cancel']);
+	});
 });

@@ -490,7 +490,7 @@
 	"Share models:": "Поділитися моделями:",
 	"Nothing is shared from it": "З нього нічого не доступно",
 	"Offline, or no local model is ready on it": "Не в мережі або на ньому немає готової локальної моделі",
-	"Reviewed by the shared model": "Перевірила спільна модель",
+	"Shared model:": "Спільна модель:",
 	"The title and the changes go to the computer of another member, who can read them:": "Назва та зміни надсилаються на комп’ютер іншого учасника, який може їх прочитати:",
 	"This model runs on the computer of another member, who can read this session. It has no files, commands or internet.": "Ця модель працює на комп’ютері іншого учасника, і він може прочитати цю сесію. Вона не має доступу до файлів, команд та інтернету.",
 	"This pull request is too large for a shared model.": "Цей pull request завеликий для спільної моделі."

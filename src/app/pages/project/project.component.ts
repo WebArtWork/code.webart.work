@@ -97,7 +97,7 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
 									<span class="line-clamp-2 break-words">{{ pull.title }}</span>
 									<span class="truncate text-xs text-[var(--c-text-muted)]">{{ pull.repository }} #{{ pull.number }}</span>
 									@if (review?.by; as by) {
-										<span class="truncate text-xs text-[var(--c-text-muted)]">{{ 'Reviewed by the shared model' | tr }} {{ by }}</span>
+										<span class="truncate text-xs text-[var(--c-text-muted)]">{{ 'Shared model:' | tr }} {{ by }}</span>
 									}
 								</span>
 								@if (status) {

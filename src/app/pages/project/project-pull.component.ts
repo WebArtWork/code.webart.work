@@ -56,7 +56,7 @@ import { PullReviewsComponent } from './pull-reviews.component';
 						<p class="mt-2 break-words text-sm text-[var(--c-text-muted)]">{{ 'The title and the changes go to the computer of another member, who can read them:' | tr }} {{ name }}</p>
 					}
 					@if (review()?.by; as by) {
-						<p class="mt-2 break-words text-sm">{{ 'Reviewed by the shared model' | tr }} {{ by }}</p>
+						<p class="mt-2 break-words text-sm">{{ 'Shared model:' | tr }} {{ by }}</p>
 					}
 					@if (review()?.text; as text) {
 						<p class="mt-3 whitespace-pre-wrap break-words text-sm">{{ review()?.status === 'failed' ? (text | tr) : text }}</p>
