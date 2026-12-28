@@ -168,8 +168,9 @@ export class ProjectPullComponent {
 	protected readonly noDevice = signal(false);
 
 	constructor() {
-		// The router keeps this page when another pull request is opened.
+		// The router keeps this page when another pull request is opened. Another reviewer needs no old refusal.
 		effect(() => {
+			this._agents.chosen(REVIEWER);
 			this.repository();
 			this.number();
 			untracked(() => {
