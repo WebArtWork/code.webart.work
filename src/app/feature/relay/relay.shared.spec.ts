@@ -1,5 +1,5 @@
 import type { OrganizationDevice } from '../organizations/organizations.utils';
-import { parseSharedId, sharedId, sharedMachines } from './relay.shared';
+import { parseSharedId, sessionHome, sharedId, sharedMachines } from './relay.shared';
 
 const device = (extra: Partial<OrganizationDevice> = {}): OrganizationDevice => ({
 	id: 'host_d1',
@@ -44,6 +44,15 @@ describe('models shared with an organization', () => {
 
 		expect(machines.map(({ name }) => name)).toEqual(['PC (host@example.com, One)', 'PC (host@example.com, Two)']);
 		expect(new Set(machines.flatMap(({ agents }) => agents.map(({ id }) => id))).size).toBe(4);
+	});
+
+	it('finds the sessions of a computer at one address, also when no model is ready', () => {
+		const home = sessionHome(sharedId({ orgId: 'o1', documentId: 'host_d1', model: 'waw-llm-phi:4-mini' }));
+		const machine = (agents: string[]) => sharedMachines({ o1: [device({ agents })] }, 'me', {}, 1000)[0];
+
+		expect(machine([]).sessions).toMatchObject({ id: home, online: true });
+		expect(machine(['waw-llm-qwen:3.5-4b']).sessions?.id).toBe(home);
+		expect(sessionHome('d1-waw-code')).toBe('d1-waw-code');
 	});
 
 	it('is offline without a heartbeat or without a model', () => {

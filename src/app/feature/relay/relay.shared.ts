@@ -18,6 +18,16 @@ export interface SharedModel {
 /** One id for a shared model, used wherever the id of a linked device is. */
 export const sharedId = ({ orgId, documentId, model }: SharedModel) => [PREFIX, orgId, documentId, model].join(SEPARATOR);
 
+/** Stands in the place of the model for all the sessions of a computer. */
+const SESSIONS = 'sessions';
+
+/** The address of a session: on a shared computer the same for every model, else the agent's own. */
+export function sessionHome(id: string): string {
+	const shared = parseSharedId(id);
+
+	return shared ? sharedId({ ...shared, model: SESSIONS }) : id;
+}
+
 export function parseSharedId(id: string): SharedModel | null {
 	const [prefix, orgId, documentId, model, ...rest] = id.split(SEPARATOR);
 
@@ -37,23 +47,25 @@ export function sharedMachines(devices: Record<string, OrganizationDevice[]>, ow
 		.map(({ orgId, device }) => {
 			const twice = all.some((other) => other.orgId !== orgId && other.device.id === device.id && other.device.shareModels);
 			const name = `${device.name} (${device.ownerEmail}${twice ? `, ${orgNames[orgId] ?? orgId}` : ''})`;
-			const online = device.agents.length > 0 && isOnline(device, now);
+			const up = isOnline(device, now);
+			const at = (model: string, online: boolean) => ({
+				id: sharedId({ orgId, documentId: device.id, model }),
+				name,
+				platform: '',
+				agentName: model === SESSIONS ? '' : model,
+				allowRemoteApprovals: false,
+				lastSeen: device.lastSeen,
+				maxPrompt: MAX_SHARED_PROMPT,
+				online,
+			});
 
 			return {
 				id: `${PREFIX}${SEPARATOR}${orgId}${SEPARATOR}${device.id}`,
 				name,
-				online,
+				online: up && device.agents.length > 0,
 				shared: true,
-				agents: device.agents.map((model) => ({
-					id: sharedId({ orgId, documentId: device.id, model }),
-					name,
-					platform: '',
-					agentName: model,
-					allowRemoteApprovals: false,
-					lastSeen: device.lastSeen,
-					maxPrompt: MAX_SHARED_PROMPT,
-					online,
-				})),
+				sessions: at(SESSIONS, up),
+				agents: device.agents.map((model) => at(model, up)),
 			};
 		})
 		.sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));

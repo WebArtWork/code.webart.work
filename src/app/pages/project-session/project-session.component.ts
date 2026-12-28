@@ -7,6 +7,7 @@ import { ProjectAgentsService } from '../../feature/choice/project-agents.servic
 import { DeviceGuideComponent } from '../../feature/device/device-guide.component';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
+import { sessionHome } from '../../feature/relay/relay.shared';
 import { ShellService } from '../../feature/shell/shell.service';
 import { StartService } from '../../feature/start/start.service';
 import { agentError } from '../../shared/agent-error/agent-error';
@@ -117,7 +118,7 @@ export class ProjectSessionComponent {
 			void this._projects.addSession(this._id, sessionId).catch((error) => console.error(error));
 
 			if (!this._left) {
-				await this._router.navigate(['/project', this._id, 'remote', deviceId, sessionId], { replaceUrl: true });
+				await this._router.navigate(['/project', this._id, 'remote', sessionHome(deviceId), sessionId], { replaceUrl: true });
 			}
 		} catch (error) {
 			console.error(error);

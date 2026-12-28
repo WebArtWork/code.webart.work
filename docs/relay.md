@@ -63,4 +63,5 @@ A member can share the local models of a computer with `@wawjs/waw-code-device` 
 - In the app a shared model has one id, `org~{orgId}~{documentId}~{model}` (`relay.shared.ts`), and
   `firestoreRelayStore()` sends such ids to the organization's documents. `RelayRemoteService.machines()` are the own
   devices, `shared()` those of other members, `all()` both.
+- Its sessions have one address for all its models (`sessionHome()`), so they stay when a model is removed.
 - The owner of the computer can read these sessions. The page of such a session says so.

@@ -139,7 +139,7 @@ export class RemoteSessionComponent {
 	protected readonly deviceLabel = computed(() => {
 		const device = this._device();
 
-		return device ? `${device.name}: ${device.agentName}` : '';
+		return device ? [device.name, device.agentName].filter(Boolean).join(': ') : '';
 	});
 	/** The device lets the account's other devices answer its approvals. */
 	protected readonly canApprove = computed(() => this._device()?.allowRemoteApprovals === true);

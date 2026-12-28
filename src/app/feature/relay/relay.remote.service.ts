@@ -49,7 +49,7 @@ export class RelayRemoteService {
 	/** The agent with this id on any of them. */
 	agent(id: string) {
 		return this.all()
-			.flatMap((machine) => machine.agents)
+			.flatMap((machine) => [...machine.agents, ...(machine.sessions ? [machine.sessions] : [])])
 			.find((agent) => agent.id === id);
 	}
 
