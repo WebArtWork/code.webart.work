@@ -1,5 +1,5 @@
 import type { Session } from '@wawjs/ai-client';
-import { addAttachments, type Attachment, extension, isLocalAgent, marked, sentOf, withMarks, withoutMark, withoutMarks, withoutPaths, withPaths } from './attach.model';
+import { addAttachments, type Attachment, extension, isLocalAgent, marked, readsPaths, sentOf, withMarks, withoutMark, withoutMarks, withoutPaths, withPaths } from './attach.model';
 
 const item = (name: string, path = `C:/a/${name}`, kind: Attachment['kind'] = 'file'): Attachment => ({ kind, path, name });
 
@@ -48,6 +48,10 @@ describe('attachments', () => {
 		]);
 		expect(withoutMarks(text)).toBe('Look');
 		expect(withoutMarks('📎 a.png')).toBe('');
+	});
+
+	it('goes to wawCode and to Claude accounts only', () => {
+		expect([undefined, 'claude' as const, 'codex' as const, 'grok' as const].map(readsPaths)).toEqual([true, true, false, false]);
 	});
 
 	it('knows an agent on this computer', () => {
