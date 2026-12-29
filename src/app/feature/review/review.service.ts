@@ -15,6 +15,7 @@ import { didWork } from '../tasks/authors';
 import { realModel, type Worker } from '../tasks/worker';
 import { WorkerService } from '../tasks/worker.service';
 import { runRelayReview } from './relay-review';
+import { agentLabel } from '../relay/model-label';
 import { reviewPrompt, reviewSessions, reviewVerdict, runReview, type Review } from './review.model';
 
 /** A shared computer answers one person at a time, and often without a graphics card. */
@@ -152,7 +153,7 @@ export class ReviewService {
 
 		return {
 			worker,
-			...(shared ? { by: `${agent.agentName}, ${agent.name}` } : {}),
+			...(shared ? { by: `${agentLabel(agent.agentName)}, ${agent.name}` } : {}),
 			createSession: () => this._remote.createSession(deviceId),
 			run: (sessionId, prompt) => {
 				// A device that says no limit cannot take a diff, nor be refused an approval from here.

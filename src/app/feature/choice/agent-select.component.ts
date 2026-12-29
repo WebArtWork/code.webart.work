@@ -7,6 +7,7 @@ import { didWork } from '../tasks/authors';
 import type { Worker } from '../tasks/worker';
 import { WorkerService } from '../tasks/worker.service';
 import { AccountProjectsService } from '../projects/account-projects.service';
+import { agentLabel } from '../relay/model-label';
 import { projectMachines } from '../relay/relay.shared';
 import { ProjectAgentsService } from './project-agents.service';
 
@@ -57,14 +58,14 @@ export class AgentSelectComponent {
 	private readonly _agent = inject(AiAgentStore);
 	private readonly _remote = inject(RelayRemoteService);
 	private readonly _workers = inject(WorkerService);
-	protected readonly own = computed(() => this.choice.options().map((option) => ({ ...option, author: didWork(this.authors(), this._workers.option(option)) })));
+	protected readonly own = computed(() => this.choice.options().map((option) => ({ ...option, label: this._workers.label(option), author: didWork(this.authors(), this._workers.option(option)) })));
 	private readonly _projects = inject(AccountProjectsService);
 	protected readonly others = computed(() =>
 		this.remote()
 			? this._machines().flatMap((machine) =>
 					// A shared computer that is off may list no models: it is still there to see.
 					machine.agents.length
-						? machine.agents.map((agent) => ({ id: agent.id, label: `${machine.name}: ${agent.agentName}`, online: agent.online, organization: machine.organization, author: this._isAuthor(agent.id) }))
+						? machine.agents.map((agent) => ({ id: agent.id, label: `${machine.name}: ${agentLabel(agent.agentName, agent.model)}`, online: agent.online, organization: machine.organization, author: this._isAuthor(agent.id) }))
 						: [{ id: machine.id, label: machine.name, online: false, organization: machine.organization, author: false }],
 				)
 			: [],

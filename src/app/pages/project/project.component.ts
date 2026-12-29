@@ -7,7 +7,9 @@ import { openPullRequests, type PullRequest } from '../../feature/github/github.
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { projectPin } from '../../feature/projects/account-projects.utils';
 import { REVIEW_LABELS, reviewStatus } from '../../feature/review/review.model';
+import { agentLabel } from '../../feature/relay/model-label';
 import type { Machine, RelaySessionInfo } from '../../feature/relay/relay.model';
+import { WorkerService } from '../../feature/tasks/worker.service';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
 import { ReviewService } from '../../feature/review/review.service';
 import { SessionNamesService } from '../../feature/session-names/session-names.service';
@@ -61,11 +63,13 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
 						</a>
 					</div>
 					@for (session of sessions(); track session.id) {
-						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 text-sm" [routerLink]="session.deviceId ? ['/project', item.id, 'remote', session.deviceId, session.id] : ['/project', item.id, 'session', session.id]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
-							<span class="min-w-0 flex-1 truncate">{{ names.name(session.id) || session.title || ('Untitled session' | tr) }}</span>
-							@if (session.agent) {
-								<span class="shrink-0 text-xs text-[var(--c-text-muted)]">{{ session.agent }}</span>
-							}
+						<a class="theme-interactive theme-focus flex min-h-11 items-center rounded-xl px-2 py-1 text-sm" [routerLink]="session.deviceId ? ['/project', item.id, 'remote', session.deviceId, session.id] : ['/project', item.id, 'session', session.id]" routerLinkActive="bg-[var(--c-bg-tertiary)] font-medium" ariaCurrentWhenActive="page">
+							<span class="flex min-w-0 flex-1 flex-col">
+								<span class="truncate">{{ names.name(session.id) || session.title || ('Untitled session' | tr) }}</span>
+								@if (session.agent) {
+									<span class="break-words text-xs text-[var(--c-text-muted)]">{{ session.agent }}</span>
+								}
+							</span>
 						</a>
 					} @empty {
 						<p class="text-sm text-[var(--c-text)]">
@@ -74,8 +78,10 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
 					}
 				</section>
 
-				<!-- Pull requests come from the repositories, so without one there is nothing to show. -->
+				<!-- Issues and pull requests come from the repositories, so without one there is nothing to show. -->
 				@if (repositories().length) {
+					<app-project-issues class="block" [projectId]="item.id" [repositories]="repositories()" />
+
 					<section class="app-card mt-4 p-5">
 						<div class="flex items-center gap-2">
 							<h2 class="min-w-0 flex-1 text-sm font-semibold uppercase tracking-[0.16em] text-[var(--c-text-muted)]">{{ 'Pull requests' | tr }}</h2>
@@ -113,8 +119,6 @@ const sessionPlaces = (machine: Machine) => (machine.sessions ? [machine.session
 							<p class="mt-2 text-sm text-[var(--c-text-muted)]">{{ 'Could not check' | tr }}: {{ unchecked().join(', ') }}</p>
 						}
 					</section>
-
-					<app-project-issues class="block" [projectId]="item.id" [repositories]="repositories()" />
 				}
 
 				<section class="app-card mt-4 p-5">
@@ -187,6 +191,7 @@ export class ProjectComponent {
 	private readonly _remote = inject(RelayRemoteService);
 	/** The agents of the other devices; text, so a heartbeat does not start the listeners again. */
 	private readonly _remoteIds = computed(() => (this.id() ? this._remote.all().flatMap((machine) => sessionPlaces(machine).map((agent) => agent.id)).sort().join(' ') : ''));
+	private readonly _workers = inject(WorkerService);
 	private readonly _remoteSessions = signal<Record<string, RelaySessionInfo[]>>({});
 	/** The project's sessions on the connected agent, on the other agents of this computer and on other devices. */
 	protected readonly sessions = computed(() => {
@@ -197,12 +202,12 @@ export class ProjectComponent {
 
 		return [
 			...connected.map((item) => ({ ...item, agent: '', deviceId: '' })),
-			...this._shell.others().filter(({ session }) => !known.has(session.id)).map(({ session, agent }) => ({ ...session, agent: agent.label, deviceId: '' })),
+			...this._shell.others().filter(({ session }) => !known.has(session.id)).map(({ session, agent }) => ({ ...session, agent: this._workers.label(agent), deviceId: '' })),
 			...this._remote.all().flatMap((machine) =>
 				sessionPlaces(machine).flatMap((agent) =>
 					(this._remoteSessions()[agent.id] ?? [])
 						.filter((item) => !known.has(item.id))
-						.map((item) => ({ id: item.id, title: item.title, updatedAt: new Date(item.updatedAt).toISOString(), agent: machine.shared ? machine.name : `${machine.name}: ${agent.agentName}`, deviceId: agent.id })),
+						.map((item) => ({ id: item.id, title: item.title, updatedAt: new Date(item.updatedAt).toISOString(), agent: machine.shared ? machine.name : `${machine.name}: ${agentLabel(agent.agentName, agent.model)}`, deviceId: agent.id })),
 				),
 			),
 		]

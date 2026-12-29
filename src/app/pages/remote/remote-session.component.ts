@@ -1,6 +1,7 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { compactInput } from '@wawjs/ai-client';
+import { agentLabel } from '../../feature/relay/model-label';
 import { commandOutcome, isOnline, MAX_PROMPT, transcriptFromLog, turnRunning, visibleItems, type LogEntry } from '../../feature/relay/relay.model';
 import { MAX_SHARED_PROMPT, parseSharedId } from '../../feature/relay/relay.shared';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
@@ -139,7 +140,7 @@ export class RemoteSessionComponent {
 	protected readonly deviceLabel = computed(() => {
 		const device = this._device();
 
-		return device ? [device.name, device.agentName].filter(Boolean).join(': ') : '';
+		return device ? [device.name, agentLabel(device.agentName, device.model)].filter(Boolean).join(': ') : '';
 	});
 	/** The device lets the account's other devices answer its approvals. */
 	protected readonly canApprove = computed(() => this._device()?.allowRemoteApprovals === true);
