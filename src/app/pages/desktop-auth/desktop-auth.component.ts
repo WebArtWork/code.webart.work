@@ -1,12 +1,13 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { TranslateDirective } from '@wawjs/ngx-translate';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import {
 	desktopAuthRequest,
 	returnToDesktopApp,
 } from '../../feature/auth/desktop-google-auth';
-import { getFirebaseApp } from '../../feature/auth/firebase';
+import { AuthService } from '../../feature/auth/auth.service';
+import { googlePopupTokens } from '../../feature/auth/google-popup';
 
 /**
  * Opened in the system browser by the desktop app and by `waw-code-device link`: signs in with the Google pop-up (which does not
@@ -34,7 +35,7 @@ import { getFirebaseApp } from '../../feature/auth/firebase';
 
 				@if (request) {
 					<p class="mt-3 text-sm leading-6 text-[var(--c-text)]" translate>
-						Choose your Google account to connect the wawCode app or device on this computer. Google asks also when you are signed in here.
+						The wawCode app or device on this computer gets its own sign-in to your account. A Google window may open for a moment.
 					</p>
 
 					@if (error(); as message) {
@@ -46,15 +47,27 @@ import { getFirebaseApp } from '../../feature/auth/firebase';
 						</div>
 					}
 
+					@if (account()?.email; as email) {
+						<p class="mt-5 break-all text-sm font-semibold text-[var(--c-text-strong)]">{{ email }}</p>
+					}
 					<button
 						wbutton
 						class="mt-6 w-full"
 						icon="login"
 						[loading]="busy()"
-						(wClick)="signIn()"
+						(wClick)="signIn(account()?.email)"
 					>
-						<span translate>Sign in with Google</span>
+						@if (account()?.email) {
+							<span translate>Connect with this account</span>
+						} @else {
+							<span translate>Sign in with Google</span>
+						}
 					</button>
+					@if (account()?.email) {
+						<button wbutton class="mt-3 w-full" type="secondary" [text]="true" (wClick)="signIn()">
+							<span translate>Use another account</span>
+						</button>
+					}
 					<button wbutton class="mt-3 w-full" type="secondary" [text]="true" (wClick)="cancel()">
 						<span translate>Cancel</span>
 					</button>
@@ -72,10 +85,11 @@ export class DesktopAuthComponent {
 		typeof window === 'undefined'
 			? null
 			: desktopAuthRequest(new URLSearchParams(window.location.search));
+	protected readonly account = inject(AuthService).account;
 	protected readonly busy = signal(false);
 	protected readonly error = signal('');
 
-	protected async signIn() {
+	protected async signIn(email?: string) {
 		if (!this.request || this.busy()) {
 			return;
 		}
@@ -84,21 +98,13 @@ export class DesktopAuthComponent {
 		this.busy.set(true);
 
 		try {
-			const [app, { getAuth, GoogleAuthProvider, signInWithPopup }] = await Promise.all([
-				getFirebaseApp(),
-				import('firebase/auth'),
-			]);
-			const result = await signInWithPopup(getAuth(app), new GoogleAuthProvider());
-			const credential = GoogleAuthProvider.credentialFromResult(result);
+			const tokens = await googlePopupTokens(email);
 
-			if (!credential?.idToken && !credential?.accessToken) {
+			if (!tokens.idToken && !tokens.accessToken) {
 				throw new Error('No Google credential');
 			}
 
-			returnToDesktopApp(this.request, {
-				idToken: credential.idToken,
-				accessToken: credential.accessToken,
-			});
+			returnToDesktopApp(this.request, tokens);
 		} catch (error) {
 			const code = (error as { code?: string }).code;
 
