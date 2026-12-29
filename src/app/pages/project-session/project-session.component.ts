@@ -7,10 +7,12 @@ import { ProjectAgentsService } from '../../feature/choice/project-agents.servic
 import { DeviceGuideComponent } from '../../feature/device/device-guide.component';
 import { AccountProjectsService } from '../../feature/projects/account-projects.service';
 import { RelayRemoteService } from '../../feature/relay/relay.remote.service';
+import { agentLabel } from '../../feature/relay/model-label';
 import { otherComputer } from '../../feature/relay/relay.model';
 import { projectMachines, sessionHome } from '../../feature/relay/relay.shared';
 import { ShellService } from '../../feature/shell/shell.service';
 import { StartService } from '../../feature/start/start.service';
+import { WorkerService } from '../../feature/tasks/worker.service';
 import { agentError } from '../../shared/agent-error/agent-error';
 import { TrPipe } from '../../shared/translate/tr.pipe';
 
@@ -89,6 +91,7 @@ export class ProjectSessionComponent {
 	private readonly _remote = inject(RelayRemoteService);
 	private readonly _shell = inject(ShellService);
 	private readonly _start = inject(StartService);
+	private readonly _workers = inject(WorkerService);
 	private readonly _id = inject(ActivatedRoute).snapshot.parent?.paramMap.get('id') ?? '';
 
 	/** Set when the user has left: a start still waiting then does nothing more. */
@@ -102,7 +105,7 @@ export class ProjectSessionComponent {
 		const direct = this._choice
 			.options()
 			.filter((option) => option.local || this._agent.connected())
-			.map((option) => ({ id: option.url, name: option.label, online: true, option }));
+			.map((option) => ({ id: option.url, name: this._workers.label(option), online: true, option }));
 		const own = direct.filter((agent) => !otherComputer(agent.id));
 		const connected = direct.filter((agent) => otherComputer(agent.id));
 		const machines = project ? projectMachines(this._remote.all(), project.orgId) : [];
@@ -110,7 +113,7 @@ export class ProjectSessionComponent {
 		return [
 			...(own.length ? [{ id: 'here', name: 'This computer', online: true, agents: own }] : []),
 			...(connected.length ? [{ id: 'connected', name: 'Connected agent', online: true, agents: connected }] : []),
-			...machines.map(({ id, name, online, agents }) => ({ id, name, online, agents: agents.map((agent) => ({ id: agent.id, name: agent.agentName, online: agent.online })) })),
+			...machines.map(({ id, name, online, agents }) => ({ id, name, online, agents: agents.map((agent) => ({ id: agent.id, name: agentLabel(agent.agentName, agent.model), online: agent.online })) })),
 		];
 	});
 	protected readonly anyOnline = computed(() => this.groups().some((group) => group.agents.some((agent) => agent.online)));

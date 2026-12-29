@@ -5,6 +5,7 @@ import { parseUsage } from '../device/device.model';
 import { UsageComponent } from '../device/usage.component';
 import { ReviewService } from '../review/review.service';
 import { TrPipe } from '../../shared/translate/tr.pipe';
+import { agentLabel } from './model-label';
 import type { Machine, RelaySessionInfo } from './relay.model';
 import { RelayRemoteService } from './relay.remote.service';
 
@@ -24,7 +25,7 @@ import { RelayRemoteService } from './relay.remote.service';
 				<ul class="mt-3 grid gap-3" role="list">
 					@for (agent of machine.agents; track agent.id) {
 						<li class="rounded-[var(--radius)] border border-[var(--c-border)] p-3">
-							<p class="font-medium text-[var(--c-text-strong)]">{{ agent.agentName || ('Agent' | tr) }}</p>
+							<p class="font-medium text-[var(--c-text-strong)]">{{ agent.label || ('Agent' | tr) }}</p>
 							@if (agent.limits; as limits) {
 								<app-usage class="mt-2 block" [usage]="limits" />
 							}
@@ -71,7 +72,7 @@ export class MachinesComponent {
 	protected readonly listed = computed(() => this.sessions().filter((session) => !this._reviews.sessionIds().has(session.id)));
 
 	protected readonly machines = computed(() =>
-		this._remote.machines().map((machine) => ({ ...machine, agents: machine.agents.map((agent) => ({ ...agent, limits: parseUsage(agent.usage) })) })),
+		this._remote.machines().map((machine) => ({ ...machine, agents: machine.agents.map((agent) => ({ ...agent, label: agentLabel(agent.agentName, agent.model), limits: parseUsage(agent.usage) })) })),
 	);
 	/** The device whose Remove was pressed once; a second press removes it. */
 	protected readonly removing = signal('');

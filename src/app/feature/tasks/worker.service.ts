@@ -3,6 +3,7 @@ import { AiAgentStore } from '@wawjs/ai-ngx';
 import { ChoiceService } from '../choice/choice.service';
 import { ProjectAgentsService } from '../choice/project-agents.service';
 import { DeviceService } from '../device/device.service';
+import { agentLabel } from '../relay/model-label';
 import { RelayHostService } from '../relay/relay.host.service';
 import { otherComputer } from '../relay/relay.model';
 import { RelayRemoteService } from '../relay/relay.remote.service';
@@ -59,5 +60,13 @@ export class WorkerService {
 		const info = this._agent.connection()?.url === url ? this._agent.info() : null;
 
 		return this.direct(url, info?.agent.name ?? label, info?.model);
+	}
+
+	/** One of the agents to choose from with its model, which an agent that is not connected tells through the account. */
+	label(option: { url: string; label: string }): string {
+		const worker = this.option(option);
+		const same = worker.model ? null : (this._remote.devices() ?? []).find((item) => workerOf(placeOfRemote(item)).id === worker.id);
+
+		return agentLabel(option.label, worker.model || same?.model);
 	}
 }

@@ -11,6 +11,7 @@ import { openPullRequests, type PullRequest } from '../github/github.api';
 import { RelayRemoteService } from '../relay/relay.remote.service';
 import { deliveryKey, planKey, readPlan, writePlan, type PlanSession } from './plan-memory';
 import { SessionLauncher } from './session-launcher';
+import { agentLabel } from '../relay/model-label';
 import { cleanDraft, parsePlan, planPrompt, TASK_LIMIT, TASK_STATE_LABELS, TASK_STATES, TASK_TEXT_MAX, TASK_TITLE_MAX, taskPrompt, type AgentTask, type IssueText, type TaskDraft, type TaskState } from './task.model';
 import { injectTasks } from './tasks';
 import type { Worker } from './worker';
@@ -89,7 +90,7 @@ const choiceKey = (task: AgentTask) => `task:${task.id}`;
 						<p class="mt-2 whitespace-pre-wrap break-words">{{ task.text }}</p>
 					}
 					@if (task.worker; as worker) {
-						<p class="mt-2 break-words text-[var(--c-text-muted)]">{{ 'Done by' | tr }}: {{ worker.agent }}{{ worker.model && worker.model !== worker.agent ? ', ' + worker.model : '' }}, {{ worker.device }}</p>
+						<p class="mt-2 break-words text-[var(--c-text-muted)]">{{ 'Done by' | tr }}: {{ agentLabel(worker.agent, worker.model) }}, {{ worker.device }}</p>
 						@if (unsent().has(task.id) && busy() !== task.id) {
 							<button class="mt-2" wbutton size="small" [isMultipleClicksAllowed]="true" [disabled]="busy() !== ''" (wClick)="resend(task)">{{ 'Send the task again' | tr }}</button>
 						}
@@ -150,6 +151,7 @@ const choiceKey = (task: AgentTask) => `task:${task.id}`;
 	`,
 })
 export class IssueTasksComponent {
+	protected readonly agentLabel = agentLabel;
 	readonly projectId = input.required<string>();
 	/** The key of the issue's document. */
 	readonly issueKey = input.required<string>();

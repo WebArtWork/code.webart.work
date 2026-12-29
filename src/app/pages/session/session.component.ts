@@ -9,6 +9,8 @@ import { AttachService } from '../../feature/attach/attach.service';
 import { PreviewService } from '../../feature/preview/preview.service';
 import { showReplies } from '../../feature/reply/reply.view';
 import { SessionTitleComponent } from '../../feature/session-names/session-title.component';
+import { agentLabel } from '../../feature/relay/model-label';
+import { realModel } from '../../feature/tasks/worker';
 import { activityOf, whenLabel } from '../../feature/shell/shell.model';
 import { ShellService } from '../../feature/shell/shell.service';
 import { FirstMessageService } from '../../feature/tasks/first-message.service';
@@ -24,7 +26,7 @@ import { TrPipe } from '../../shared/translate/tr.pipe';
 	template: `
 		<section class="flex min-w-0 flex-1 flex-col">
 			<header class="flex shrink-0 items-center gap-2 border-b border-[var(--c-border)] px-4 py-2">
-				<app-session-title [sessionId]="id()" [title]="title() ?? ''" [agent]="info()?.agent?.name ?? ''" />
+				<app-session-title [sessionId]="id()" [title]="title() ?? ''" [agent]="agentTitle()" />
 				<button
 					class="theme-interactive theme-focus inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--c-text)] hover:bg-[var(--c-bg-tertiary)]"
 					[attr.aria-label]="(panel() ? 'Hide details' : 'Show details') | tr"
@@ -239,6 +241,8 @@ export class SessionComponent {
 	});
 	protected readonly info = this._agent.info;
 	protected readonly agentName = computed(() => this._agent.info()?.agent.name || 'Agent');
+	/** With the model of this session, or the agent's own when the session has none. */
+	protected readonly agentTitle = computed(() => agentLabel(this.info()?.agent.name ?? '', realModel(this.session()?.model ?? '', this.info()?.model)));
 	protected readonly session = signal<Session | null>(null);
 	/** The agent has no such session: it was deleted, maybe on another device, or the link is old. */
 	protected readonly missing = signal(false);
