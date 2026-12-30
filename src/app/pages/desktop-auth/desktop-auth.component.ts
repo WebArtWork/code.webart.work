@@ -1,6 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
-import { TranslateDirective } from '@wawjs/ngx-translate';
+import { afterNextRender, Component, inject, signal } from '@angular/core';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import {
 	desktopAuthRequest,
@@ -8,13 +7,14 @@ import {
 } from '../../feature/auth/desktop-google-auth';
 import { AuthService } from '../../feature/auth/auth.service';
 import { googlePopupTokens } from '../../feature/auth/google-popup';
+import { TrPipe } from '../../shared/translate/tr.pipe';
 
 /**
  * Opened in the system browser by the desktop app and by `waw-code-device link`: signs in with the Google pop-up (which does not
  * work inside the desktop app) and sends the Google tokens back to it.
  */
 @Component({
-	imports: [NgOptimizedImage, ButtonDirective, TranslateDirective],
+	imports: [NgOptimizedImage, ButtonDirective, TrPipe],
 	template: `
 		<div class="app-page flex flex-1 items-center justify-center">
 			<section class="app-card w-full max-w-md p-8 text-center" aria-labelledby="desktop-auth-title">
@@ -30,12 +30,12 @@ import { googlePopupTokens } from '../../feature/auth/google-popup';
 					id="desktop-auth-title"
 					class="mt-5 text-2xl font-semibold tracking-[-0.02em] text-[var(--c-text-strong)]"
 				>
-					<span translate>Connect this computer to wawCode</span>
+					<span>{{ 'Connect this computer to wawCode' | tr }}</span>
 				</h1>
 
-				@if (request) {
-					<p class="mt-3 text-sm leading-6 text-[var(--c-text)]" translate>
-						The wawCode app or device on this computer gets its own sign-in to your account. A Google window may open for a moment.
+				@if (request()) {
+					<p class="mt-3 text-sm leading-6 text-[var(--c-text)]">
+						{{ 'The wawCode app or device on this computer gets its own sign-in to your account. A Google window may open for a moment.' | tr }}
 					</p>
 
 					@if (error(); as message) {
@@ -43,7 +43,7 @@ import { googlePopupTokens } from '../../feature/auth/google-popup';
 							<span class="material-symbols-outlined text-[20px]" aria-hidden="true"
 								>error</span
 							>
-							<p [translate]="message">{{ message }}</p>
+							<p>{{ message | tr }}</p>
 						</div>
 					}
 
@@ -58,22 +58,22 @@ import { googlePopupTokens } from '../../feature/auth/google-popup';
 						(wClick)="signIn(account()?.email)"
 					>
 						@if (account()?.email) {
-							<span translate>Connect with this account</span>
+							<span>{{ 'Connect with this account' | tr }}</span>
 						} @else {
-							<span translate>Sign in with Google</span>
+							<span>{{ 'Sign in with Google' | tr }}</span>
 						}
 					</button>
 					@if (account()?.email) {
 						<button wbutton class="mt-3 w-full" type="secondary" [text]="true" (wClick)="signIn()">
-							<span translate>Use another account</span>
+							<span>{{ 'Use another account' | tr }}</span>
 						</button>
 					}
 					<button wbutton class="mt-3 w-full" type="secondary" [text]="true" (wClick)="cancel()">
-						<span translate>Cancel</span>
+						<span>{{ 'Cancel' | tr }}</span>
 					</button>
-				} @else {
-					<p class="mt-3 text-sm leading-6 text-[var(--c-text)]" translate>
-						This link has expired. Start again on the computer you want to connect.
+				} @else if (request() === null) {
+					<p class="mt-3 text-sm leading-6 text-[var(--c-text)]">
+						{{ 'This link has expired. Start again on the computer you want to connect.' | tr }}
 					</p>
 				}
 			</section>
@@ -81,16 +81,21 @@ import { googlePopupTokens } from '../../feature/auth/google-popup';
 	`,
 })
 export class DesktopAuthComponent {
-	protected readonly request =
-		typeof window === 'undefined'
-			? null
-			: desktopAuthRequest(new URLSearchParams(window.location.search));
+	protected readonly request = signal<ReturnType<typeof desktopAuthRequest> | undefined>(undefined);
 	protected readonly account = inject(AuthService).account;
 	protected readonly busy = signal(false);
 	protected readonly error = signal('');
 
+	constructor() {
+		// The prerendered shell has no connection request. Read the live query after the first render.
+		afterNextRender(() => {
+			this.request.set(desktopAuthRequest(new URLSearchParams(window.location.search)));
+		});
+	}
+
 	protected async signIn(email?: string) {
-		if (!this.request || this.busy()) {
+		const request = this.request();
+		if (!request || this.busy()) {
 			return;
 		}
 
@@ -104,7 +109,7 @@ export class DesktopAuthComponent {
 				throw new Error('No Google credential');
 			}
 
-			returnToDesktopApp(this.request, tokens);
+			returnToDesktopApp(request, tokens);
 		} catch (error) {
 			const code = (error as { code?: string }).code;
 
@@ -121,8 +126,9 @@ export class DesktopAuthComponent {
 	}
 
 	protected cancel() {
-		if (this.request) {
-			returnToDesktopApp(this.request, { error: 'cancelled' });
+		const request = this.request();
+		if (request) {
+			returnToDesktopApp(request, { error: 'cancelled' });
 		}
 	}
 }
