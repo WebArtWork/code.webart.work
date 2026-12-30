@@ -1,0 +1,1 @@
+import{Ct as g,Zn as p,sn as Ke,tt as L}from"./main-XXPNPJ5M.js";function a(u){let s=p(g),p$1=p(L),e=Ke(()=>{let o=p$1.projects()?.find(d=>d.id===u()),r=s.account()?.uid;return!o||!r?``:o.orgId?`orgs:${o.orgId}`:`users:${r}`});return{key:e,owner(){let[o,r]=e().split(`:`);return r?o===`orgs`?{orgId:r}:{uid:r}:null}}}export{a as t};
