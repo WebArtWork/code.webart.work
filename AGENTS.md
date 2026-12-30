@@ -29,7 +29,7 @@ and code reviews stay on the device).
 
 Kind of project (App ITKP rules, `frameworks/app/AGENTS.md`): an **app** with **prerendered public
 pages**. Built on the full [ngx-default](https://github.com/IT-Kamianets/ngx-default) template: the
-landing, sign-in and not-found pages are prerendered with their SEO tags; every page behind the sign-in
+landing, sign-in, device linking and not-found pages are prerendered with their SEO tags; every page behind the sign-in
 renders in the browser only (`RenderMode.Client`, served from `index.csr.html`) and is `noindex`.
 
 Status: 0.5.0 (desktop 0.5.0), on the Agent App starter 0.5.0, for `ai-api-schema` 0.2 (`@wawjs/ai-ngx` 0.1.2,
@@ -71,7 +71,7 @@ it a task. There is no form for an agent's address and token.
 - App identity: `src/data/company/company.json` (name, SEO title and description, `siteUrl`, social image,
   JSON-LD), `CNAME`, `src/index.html` (seed tags), `src/environments/environment.prod.ts` (`appId`,
   `defaultAgentUrl`, languages, Firebase web config), `src/assets/logo.png`, `favicon.png`,
-  `images/social.png` (1200 x 630)
+  `images/seo/` (default and per-page share images, 1200 x 630)
 
 ## Pages
 
@@ -80,8 +80,8 @@ it a task. There is no form for an agent's address and token.
 | `/` | Landing: what the app does, how it works, Get started. | prerendered, indexed | none |
 | `/auth` | Sign in with Google (Firebase Auth popup; in the desktop app, the system browser). Goes back to `?next=` after sign-in. | prerendered, `noindex` | signed out |
 | `/devices` (`/connect`) | Reached from **Add a device** (`app-devices-section`, on the profile and on a personal project in the second column of Projects): the model for new sessions of a connected agent, each linked agent's sessions (**Sessions**), and the devices linked to the account, each with all its agents and their limits (`<app-machines>`). Without any device `<app-device-guide>` says what a device is and how to add one; later it opens with **Add a device** (or `?next=`). The guide has steps for Codex, Claude, Grok and the waw LLM models. In the desktop app, the agents running on this computer first (Use, no token to paste). There is no address and token form: addresses saved earlier are still listed (connect with this device's token or paste one, remove). | browser | signed in |
-| `/desktop-auth` | Opened in the system browser by the desktop app: Google sign-in, then the tokens go back to the app's server on `127.0.0.1`. | browser, `noindex` | none |
-| `/link-device` | Links a server without a browser to the account: Google sign-in, then a code (the Google ID token, one hour) to paste into `waw-code-device link` there. | browser, `noindex` | none |
+| `/desktop-auth` | Opened in the system browser by the desktop app: Google sign-in, then the tokens go back to the app's server on `127.0.0.1`. | prerendered, `noindex` | none |
+| `/link-device` | Links a server without a browser to the account: Google sign-in, then a code (the Google ID token, one hour) to paste into `waw-code-device link` there. | prerendered, `noindex` | none |
 | `/projects`, `/projects/org/:orgId`, `/projects/new-org`, `/projects/new`, `/projects/project/:projectId` | Organizations, then the account's own projects (Firestore, no agent needed), each section with a plus that opens its form in the second column. A clicked project opens there too, with pin, rename, delete (in an organization, its owner only) and **Open project**. An organization opens in a second column: its projects (shared with members, `/projects/new?org=<id>`), its members (the owner adds and removes them by email, a member can leave) and its devices (a member shares the local models of an own `waw-code-device`; the others use them in projects and reviews like an agent of a linked device, `feature/relay/relay.shared.ts`; Codex, Claude and Grok accounts are never shared or named). Without any device `<app-device-guide>` shows there; later **How to add a device** below the list opens it. With an agent connected, `<ai-projects>` (the agent's projects and sessions) shows below the list. | browser | signed in |
 | `/project/:id` | `/project/:id` lists the project's sessions (plus starts one), open pull requests and issues (only with repositories, looked up each time the project opens) and repositories (plus opens `/project/:id/repository`), and pins the project. `/project/:id/repository` adds repositories: organizations and profiles added by name, one GitHub search across all of them (public, 20 newest), or a link for a private one. The organizations and profiles are kept on this device (`feature/github/`), the repositories in the project (`ProjectRepositoriesService`), so all members and devices see them; those an earlier version kept on the device are copied there once. `/project/:id/session` creates a session on the agent chosen for the project or the connected one and notes it on the project; when the chosen agent is on a device that is offline it says so and never takes another by itself; without one it offers the agents of the account's linked devices, and without any device the guide (`<app-device-guide>`). `/project/:id/remote/:deviceId/:sessionId` is a session on a linked device (`RemoteSessionComponent`). `/project/:id/session/:id` is the session itself (`SessionComponent`); `/project/:id/pull/:owner/:name/:number` is a pull request: its description, **Code review** (a session on the linked device or agent chosen for reviews that reads the diff, refuses every approval and is left out of the session lists, `feature/review/`; statuses: reviewing, no problems, changes needed, reviewed, failed, outdated) and the reviews on GitHub with their findings and replies (`github.reviews.ts`). `/project/:id/issue/:owner/:name/:number` is an issue with its progress (New, Planning, Ready, In progress, In review, Testing, Approved, Done; moved by hand for now, `feature/issues/`, also a badge in the list) and its comments. All of these open in the page's second column, which is not there without them, and a narrow screen shows one column at a time. The columns are half and half until the line between them is dragged; like the sidebar's width, the size stays on the device (`shared/resizer/`). The sidebar opens a project's sessions there too. Old `/profile/:id` links redirect. The sidebar shows up to 5 projects, or all the pinned ones when there are more (pins stay on the device). | browser | signed in |
 | `/session/:id` | A session outside the account's projects. `<ai-chat>`: streamed replies, tool calls, approvals, Stop. | browser | signed in, connected |
@@ -176,7 +176,7 @@ applied (`provideStartupTask('settings')`, at most 3 s), so guards never flash t
 2. Keep wawCode's identity in conflicts: `package.json` name, version and the `electron:*` scripts and
    Capacitor packages, `company.json`, `index.html`, `CNAME`, `environment.prod.ts` (`appId`,
    `defaultAgentUrl`), the landing text and its translations, the connect hint (`waw-code --serve`),
-   `images/social.png`, port 53012 in `scripts/dev-agent.mjs`, this guide and `README.md`.
+   `images/seo/`, port 53012 in `scripts/dev-agent.mjs`, this guide and `README.md`.
 3. Keep the desktop sign-in (`desktop-auth` route, the desktop branch in `AuthService`).
 4. `npm install`, `npm run build`, `npm test`, then check the landing, `/auth` and the connect page
    against `npm run dev-agent`.

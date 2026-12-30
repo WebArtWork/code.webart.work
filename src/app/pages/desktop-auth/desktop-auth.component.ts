@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { afterNextRender, Component, inject, signal } from '@angular/core';
 import { TranslateDirective } from '@wawjs/ngx-translate';
 import { ButtonDirective } from '@wawjs/ngx-ui';
 import {
@@ -33,7 +33,7 @@ import { googlePopupTokens } from '../../feature/auth/google-popup';
 					<span translate>Connect this computer to wawCode</span>
 				</h1>
 
-				@if (request) {
+				@if (request()) {
 					<p class="mt-3 text-sm leading-6 text-[var(--c-text)]" translate>
 						The wawCode app or device on this computer gets its own sign-in to your account. A Google window may open for a moment.
 					</p>
@@ -71,7 +71,7 @@ import { googlePopupTokens } from '../../feature/auth/google-popup';
 					<button wbutton class="mt-3 w-full" type="secondary" [text]="true" (wClick)="cancel()">
 						<span translate>Cancel</span>
 					</button>
-				} @else {
+				} @else if (request() === null) {
 					<p class="mt-3 text-sm leading-6 text-[var(--c-text)]" translate>
 						This link has expired. Start again on the computer you want to connect.
 					</p>
@@ -81,16 +81,21 @@ import { googlePopupTokens } from '../../feature/auth/google-popup';
 	`,
 })
 export class DesktopAuthComponent {
-	protected readonly request =
-		typeof window === 'undefined'
-			? null
-			: desktopAuthRequest(new URLSearchParams(window.location.search));
+	protected readonly request = signal<ReturnType<typeof desktopAuthRequest> | undefined>(undefined);
 	protected readonly account = inject(AuthService).account;
 	protected readonly busy = signal(false);
 	protected readonly error = signal('');
 
+	constructor() {
+		// The prerendered shell has no connection request. Read the live query after the first render.
+		afterNextRender(() => {
+			this.request.set(desktopAuthRequest(new URLSearchParams(window.location.search)));
+		});
+	}
+
 	protected async signIn(email?: string) {
-		if (!this.request || this.busy()) {
+		const request = this.request();
+		if (!request || this.busy()) {
 			return;
 		}
 
@@ -104,7 +109,7 @@ export class DesktopAuthComponent {
 				throw new Error('No Google credential');
 			}
 
-			returnToDesktopApp(this.request, tokens);
+			returnToDesktopApp(request, tokens);
 		} catch (error) {
 			const code = (error as { code?: string }).code;
 
@@ -121,8 +126,9 @@ export class DesktopAuthComponent {
 	}
 
 	protected cancel() {
-		if (this.request) {
-			returnToDesktopApp(this.request, { error: 'cancelled' });
+		const request = this.request();
+		if (request) {
+			returnToDesktopApp(request, { error: 'cancelled' });
 		}
 	}
 }

@@ -8,9 +8,34 @@
 	"siteUrl": "https://code.webart.work",
 	"locale": "uk_UA",
 	"defaultSeo": {
-		"image": "/images/social.png",
+		"image": "/images/seo/default.jpg",
 		"twitterCard": "summary_large_image",
 		"robots": "index, follow, max-image-preview:large"
+	},
+	"pageSeo": {
+		"/": {
+			"image": "/images/seo/home.jpg"
+		},
+		"/auth": {
+			"title": "Вхід",
+			"description": "Увійдіть у wawCode через Google, щоб відкрити свої проєкти та під’єднані пристрої.",
+			"image": "/images/seo/auth.jpg"
+		},
+		"/desktop-auth": {
+			"title": "Під’єднати комп’ютер",
+			"description": "Під’єднайте застосунок або пристрій wawCode на цьому комп’ютері до свого акаунта.",
+			"image": "/images/seo/desktop-auth.jpg"
+		},
+		"/link-device": {
+			"title": "Під’єднати сервер",
+			"description": "Отримайте код, щоб під’єднати комп’ютер або сервер до свого акаунта wawCode.",
+			"image": "/images/seo/link-device.jpg"
+		},
+		"/404": {
+			"title": "Сторінку не знайдено",
+			"description": "Цієї сторінки wawCode немає. Поверніться на головну, щоб продовжити.",
+			"image": "/images/seo/not-found.jpg"
+		}
 	},
 	"structuredData": {
 		"type": "WebApplication",

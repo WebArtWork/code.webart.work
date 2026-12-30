@@ -7,6 +7,8 @@ import { RenderMode, ServerRoute } from '@angular/ssr';
 export const serverRoutes: ServerRoute[] = [
 	{ path: '', renderMode: RenderMode.Prerender },
 	{ path: 'auth', renderMode: RenderMode.Prerender },
+	{ path: 'desktop-auth', renderMode: RenderMode.Prerender },
+	{ path: 'link-device', renderMode: RenderMode.Prerender },
 	{ path: '404', renderMode: RenderMode.Prerender },
 	{ path: '**', renderMode: RenderMode.Client },
 ];

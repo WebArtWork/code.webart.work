@@ -8,7 +8,7 @@ import { agentGuard, desktopHomeGuard } from './feature/start/start.guards';
 const PRIVATE = 'noindex, nofollow';
 
 const notFoundRoute = {
-	data: { site: true, meta: { title: 'Сторінку не знайдено', robots: PRIVATE } },
+	data: { site: true, meta: { ...buildRouteMeta(companyProfile, '/404'), robots: PRIVATE } },
 	loadComponent: () =>
 		import('./pages/not-found/not-found.component').then((m) => m.NotFoundComponent),
 };
@@ -32,14 +32,14 @@ export const routes: Routes = [
 	},
 	{
 		path: 'auth',
-		data: { site: true, meta: { title: 'Вхід', robots: PRIVATE } },
+		data: { site: true, meta: { ...buildRouteMeta(companyProfile, '/auth'), robots: PRIVATE } },
 		canActivate: [signedOutGuard],
 		loadComponent: () => import('./pages/auth/auth.component').then((m) => m.AuthComponent),
 	},
 	{
 		// Opened in the system browser by the desktop app to sign in with Google.
 		path: 'desktop-auth',
-		data: { site: true, meta: { title: 'Під’єднати комп’ютер', robots: PRIVATE } },
+		data: { site: true, meta: { ...buildRouteMeta(companyProfile, '/desktop-auth'), robots: PRIVATE } },
 		loadComponent: () =>
 			import('./pages/desktop-auth/desktop-auth.component').then(
 				(m) => m.DesktopAuthComponent,
@@ -48,7 +48,7 @@ export const routes: Routes = [
 	{
 		// Shows the code that links a server without a browser (waw-code-device link).
 		path: 'link-device',
-		data: { site: true, meta: { title: 'Під’єднати сервер', robots: PRIVATE } },
+		data: { site: true, meta: { ...buildRouteMeta(companyProfile, '/link-device'), robots: PRIVATE } },
 		loadComponent: () =>
 			import('./pages/link-device/link-device.component').then((m) => m.LinkDeviceComponent),
 	},
